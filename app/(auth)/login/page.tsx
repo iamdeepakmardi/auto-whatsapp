@@ -43,22 +43,22 @@ function LoginForm() {
   };
 
   return (
-    <div className="bg-slate-900/60 backdrop-blur-xl py-8 px-4 shadow-2xl border border-slate-800/80 sm:rounded-2xl sm:px-10">
+    <div className="bg-zinc-900 border border-zinc-800 py-8 px-6 shadow-xl sm:rounded-xl sm:px-10">
       {error && (
-        <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-lg text-sm text-center">
+        <div className="mb-4 bg-red-950/20 border border-red-900/30 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
           {error === "CredentialsSignin" ? "Invalid email or password" : error}
         </div>
       )}
 
-      <form className="space-y-6" onSubmit={handleSubmit}>
+      <form className="space-y-5" onSubmit={handleSubmit}>
         <div>
           <label
             htmlFor="email"
-            className="block text-sm font-medium text-gray-300"
+            className="block text-xs font-semibold uppercase tracking-wider text-zinc-400"
           >
             Email address
           </label>
-          <div className="mt-1">
+          <div className="mt-1.5">
             <input
               id="email"
               name="email"
@@ -67,7 +67,7 @@ function LoginForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="appearance-none block w-full px-3 py-2.5 border border-slate-800 rounded-lg bg-slate-950/50 placeholder-gray-550 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all sm:text-sm"
+              className="appearance-none block w-full px-3 py-2 border border-zinc-800 rounded-lg bg-zinc-950 placeholder-zinc-600 text-white text-xs focus:outline-none focus:border-zinc-500 transition-colors"
               placeholder="broker@acmerealty.com"
             />
           </div>
@@ -76,11 +76,11 @@ function LoginForm() {
         <div>
           <label
             htmlFor="password"
-            className="block text-sm font-medium text-gray-300"
+            className="block text-xs font-semibold uppercase tracking-wider text-zinc-400"
           >
             Password
           </label>
-          <div className="mt-1">
+          <div className="mt-1.5">
             <input
               id="password"
               name="password"
@@ -89,25 +89,25 @@ function LoginForm() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="appearance-none block w-full px-3 py-2.5 border border-slate-800 rounded-lg bg-slate-950/50 placeholder-gray-550 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all sm:text-sm"
+              className="appearance-none block w-full px-3 py-2 border border-zinc-800 rounded-lg bg-zinc-950 placeholder-zinc-600 text-white text-xs focus:outline-none focus:border-zinc-500 transition-colors"
               placeholder="••••••••"
             />
           </div>
         </div>
 
-        <div>
+        <div className="pt-2">
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:scale-[1.01]"
+            className="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg text-xs font-semibold text-zinc-950 bg-zinc-100 hover:bg-zinc-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? "Signing in..." : "Sign in"}
+            {loading ? "Signing in..." : "Sign In"}
           </button>
         </div>
       </form>
 
-      <div className="mt-6 text-center text-xs text-gray-500">
-        Secure multi-tenant workspace login.
+      <div className="mt-6 text-center text-[10px] text-zinc-500 font-medium">
+        Secure multi-tenant workspace login
       </div>
     </div>
   );
@@ -115,25 +115,24 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex-1 flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-linear-to-tr from-gray-900 via-slate-900 to-indigo-955 relative overflow-hidden min-h-screen">
-      {/* Decorative gradient circles */}
-      <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-[120px]" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] rounded-full bg-indigo-500/10 blur-[120px]" />
-
-      <div className="sm:mx-auto sm:w-full sm:max-w-md z-10">
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-white tracking-tight">
+    <div className="flex-1 flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-zinc-950 relative min-h-screen">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md z-10 text-center">
+        <div className="h-8 w-8 bg-zinc-100 rounded-lg flex items-center justify-center font-bold text-sm text-zinc-950 mx-auto mb-4">
+          AW
+        </div>
+        <h2 className="text-xl font-bold text-white tracking-tight">
           Sign in to your account
         </h2>
-        <p className="mt-2 text-center text-sm text-gray-400">
-          WhatsApp Multi-Tenant Lead SaaS
+        <p className="mt-1 text-xs text-zinc-500">
+          WhatsApp Multi-Tenant Lead SaaS Console
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md z-10">
         <Suspense
           fallback={
-            <div className="bg-slate-900/60 backdrop-blur-xl py-20 px-4 shadow-2xl border border-slate-800/80 sm:rounded-2xl sm:px-10 flex justify-center items-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-500" />
+            <div className="bg-zinc-900 border border-zinc-800 py-20 px-4 shadow-xl sm:rounded-xl sm:px-10 flex justify-center items-center">
+              <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
             </div>
           }
         >

@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   Users,
   MessageSquare,
-  Bot,
   AlertTriangle,
   RefreshCw,
   ArrowUpRight,
@@ -90,7 +89,7 @@ export default function OverviewPage() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500" />
+        <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
       </div>
     );
   }
@@ -100,130 +99,126 @@ export default function OverviewPage() {
       name: "Total Leads Ingested",
       value: metrics?.totalLeads || 0,
       icon: Users,
-      desc: "All imported records",
-      color: "from-blue-650 to-blue-500",
+      desc: "All imported lead records",
     },
     {
       name: "New Leads Today",
       value: metrics?.newLeadsToday || 0,
       icon: ArrowUpRight,
       desc: "Added since midnight",
-      color: "from-emerald-650 to-emerald-500",
     },
     {
       name: "Active WhatsApp Chats",
       value: metrics?.activeChats || 0,
       icon: MessageSquare,
       desc: "Leads actively chatting",
-      color: "from-indigo-650 to-indigo-500",
     },
     {
       name: "Human Takeover Required",
       value: metrics?.takeoverCount || 0,
       icon: AlertTriangle,
-      desc: "AI paused, needs agent",
-      color: "from-amber-600 to-amber-500",
+      desc: "AI paused, needs agent review",
     },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Top Welcome Title */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">
+          <h1 className="text-xl font-bold tracking-tight text-white">
             Overview Dashboard
           </h1>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-zinc-450 mt-1">
             Real-time status of your WhatsApp leads funnel.
           </p>
         </div>
         <div className="flex items-center gap-4">
           {syncMsg && (
-            <span className="text-xs text-blue-400 font-medium">{syncMsg}</span>
+            <span className="text-xs text-zinc-400 font-medium">{syncMsg}</span>
           )}
           <button
             onClick={handleSyncSheets}
             disabled={syncing}
-            className="px-4 py-2 border border-slate-800 hover:bg-slate-800 text-gray-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-all bg-slate-900/40"
+            className="px-3.5 py-1.5 border border-zinc-800 hover:bg-zinc-900 text-zinc-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors bg-zinc-950"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
             />
-            {syncing ? "Syncing Sheets..." : "Sync Sheets Now"}
+            {syncing ? "Syncing..." : "Sync Sheets"}
           </button>
         </div>
       </div>
 
       {/* Metrics Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((card) => (
           <div
             key={card.name}
-            className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between hover:border-slate-700 transition-all shadow-md relative overflow-hidden"
+            className="bg-zinc-900/30 border border-zinc-900 rounded-xl p-5 flex flex-col justify-between hover:border-zinc-800 transition-colors"
           >
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                <p className="text-[10px] font-bold text-zinc-450 uppercase tracking-wider">
                   {card.name}
                 </p>
-                <p className="text-3xl font-extrabold text-white mt-2">
+                <p className="text-2xl font-bold text-white mt-1.5 font-mono">
                   {card.value}
                 </p>
               </div>
-              <div className="p-3 bg-slate-950/60 border border-slate-850 rounded-xl">
-                <card.icon className="h-5 w-5 text-blue-400" />
+              <div className="p-2 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-450">
+                <card.icon className="h-4 w-4" />
               </div>
             </div>
-            <p className="text-[10px] text-gray-500 mt-4">{card.desc}</p>
+            <p className="text-[9px] text-zinc-500 mt-3">{card.desc}</p>
           </div>
         ))}
       </div>
 
       {/* Layout Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Recent Chats needing attention */}
-        <div className="lg:col-span-2 bg-slate-900/20 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-lg flex flex-col justify-between">
+        <div className="lg:col-span-2 bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4 flex flex-col justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white border-b border-slate-800/80 pb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
               Recent Conversations
             </h2>
-            <div className="divide-y divide-slate-850 mt-2">
+            <div className="divide-y divide-zinc-900 mt-1">
               {recent.length === 0 ? (
-                <p className="text-center py-10 text-xs text-gray-500">
+                <p className="text-center py-8 text-xs text-zinc-500">
                   No active conversations found.
                 </p>
               ) : (
                 recent.map((convo) => (
                   <div
                     key={convo.id}
-                    className="py-4 flex justify-between items-center gap-4 hover:bg-slate-900/10 px-2 rounded-lg transition-all"
+                    className="py-3 flex justify-between items-center gap-4 hover:bg-zinc-900/10 px-2.5 rounded-lg transition-colors"
                   >
-                    <div>
-                      <h4 className="text-xs font-semibold text-white">
+                    <div className="truncate">
+                      <h4 className="text-xs font-semibold text-white truncate">
                         {convo.lead.name}
                       </h4>
-                      <p className="text-[10px] text-gray-500 mt-1 line-clamp-1">
+                      <p className="text-[10px] text-zinc-450 mt-1 line-clamp-1">
                         {convo.messages?.[0]?.body || "No messages"}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 shrink-0">
                       <span
                         className={`inline-flex px-1.5 py-0.5 rounded text-[8px] font-bold border ${
                           convo.status === "OPEN"
-                            ? "bg-blue-500/15 border-blue-500/30 text-blue-400"
+                            ? "bg-zinc-900 border-zinc-800 text-zinc-300"
                             : convo.status === "HUMAN"
-                              ? "bg-yellow-500/15 border-yellow-500/30 text-yellow-400"
-                              : "bg-slate-800 border-slate-700 text-gray-400"
+                              ? "bg-yellow-950/20 border-yellow-900/30 text-yellow-400"
+                              : "bg-zinc-900 border-zinc-900 text-zinc-500"
                         }`}
                       >
                         {convo.status === "OPEN" ? "AI Auto" : convo.status}
                       </span>
                       <Link
                         href={`/dashboard/${clientSlug}/conversations`}
-                        className="text-xs font-bold text-blue-400 hover:text-blue-300 hover:underline flex items-center shrink-0"
+                        className="text-xs font-semibold text-blue-500 hover:text-blue-400 hover:underline"
                       >
-                        Open Chat
+                        Open
                       </Link>
                     </div>
                   </div>
@@ -231,34 +226,34 @@ export default function OverviewPage() {
               )}
             </div>
           </div>
-          <div className="text-right pt-4 border-t border-slate-850">
+          <div className="text-right pt-3 border-t border-zinc-900">
             <Link
               href={`/dashboard/${clientSlug}/conversations`}
-              className="text-xs font-bold text-blue-400 hover:text-blue-300 hover:underline"
+              className="text-xs font-semibold text-zinc-400 hover:text-zinc-200"
             >
               Go to inbox →
             </Link>
           </div>
         </div>
 
-        {/* Right Column: Chat Status Distribution & Pricing Plan */}
-        <div className="bg-slate-900/20 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-lg flex flex-col justify-between">
+        {/* Right Column: Chat Status Distribution */}
+        <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-6 flex flex-col justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white border-b border-slate-800/80 pb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
               Conversation Statuses
             </h2>
 
-            <div className="space-y-4 mt-6">
+            <div className="space-y-4.5 mt-5">
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-400">AI Managed (Open)</span>
-                  <span className="font-semibold text-blue-400">
+                  <span className="text-zinc-400">AI Managed (Open)</span>
+                  <span className="font-semibold text-blue-500 font-mono">
                     {statusDist.OPEN || 0}
                   </span>
                 </div>
-                <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-blue-500 h-full rounded-full"
+                    className="bg-blue-600 h-full rounded-full"
                     style={{
                       width: `${
                         ((statusDist.OPEN || 0) /
@@ -274,14 +269,14 @@ export default function OverviewPage() {
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-400">Human Agents Takeover</span>
-                  <span className="font-semibold text-yellow-400">
+                  <span className="text-zinc-400">Human Takeover</span>
+                  <span className="font-semibold text-yellow-500 font-mono">
                     {statusDist.HUMAN || 0}
                   </span>
                 </div>
-                <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-yellow-500 h-full rounded-full"
+                    className="bg-yellow-600 h-full rounded-full"
                     style={{
                       width: `${
                         ((statusDist.HUMAN || 0) /
@@ -297,14 +292,14 @@ export default function OverviewPage() {
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-400">Closed (Resolved)</span>
-                  <span className="font-semibold text-gray-400">
+                  <span className="text-zinc-400">Closed (Resolved)</span>
+                  <span className="font-semibold text-zinc-550 font-mono">
                     {statusDist.CLOSED || 0}
                   </span>
                 </div>
-                <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-slate-700 h-full rounded-full"
+                    className="bg-zinc-700 h-full rounded-full"
                     style={{
                       width: `${
                         ((statusDist.CLOSED || 0) /
@@ -320,15 +315,15 @@ export default function OverviewPage() {
             </div>
           </div>
 
-          <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl text-center text-xs">
-            <span className="text-gray-500 block">
+          <div className="bg-zinc-950 border border-zinc-900 p-4 rounded-xl text-center text-xs">
+            <span className="text-zinc-500 block">
               AI Auto-Response Accuracy
             </span>
-            <span className="text-2xl font-black text-white mt-1 block">
+            <span className="text-xl font-bold text-white mt-1 block font-mono">
               {(metrics?.responseRate || 0.94) * 100}%
             </span>
-            <span className="text-[10px] text-emerald-400 font-semibold block mt-1">
-              Excellent performance
+            <span className="text-[10px] text-zinc-400 font-medium block mt-1.5">
+              Stable RAG Engine performance
             </span>
           </div>
         </div>

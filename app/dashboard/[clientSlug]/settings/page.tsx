@@ -3,17 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import {
-  Settings,
-  HelpCircle,
-  Phone,
-  Sheet,
-  Bot,
-  ShieldAlert,
-  Key,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Phone, Sheet, Bot, Plus, Trash2 } from "lucide-react";
 
 interface WhatsAppConfig {
   phoneNumberId: string;
@@ -68,7 +58,7 @@ export default function BrokerSettingsPage() {
   const [profileData, setProfileData] = useState({
     name: "",
     agentName: "",
-    primaryColor: "#2563EB",
+    primaryColor: "#3b82f6",
     aiModel: "llama-3.3-70b-versatile",
   });
 
@@ -111,7 +101,7 @@ export default function BrokerSettingsPage() {
         setProfileData({
           name: data.client.name,
           agentName: data.client.agentName,
-          primaryColor: data.client.primaryColor || "#2563EB",
+          primaryColor: data.client.primaryColor || "#3b82f6",
           aiModel: data.client.aiModel,
         });
 
@@ -242,83 +232,85 @@ export default function BrokerSettingsPage() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500" />
+        <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">
-          Workspace settings
+        <h1 className="text-xl font-bold tracking-tight text-white">
+          Workspace Settings
         </h1>
-        <p className="text-xs text-gray-400 mt-1">
+        <p className="text-xs text-zinc-450 mt-1">
           Configure Meta integrations, AI parameters, and manage team agents.
         </p>
       </div>
 
       {success && (
-        <div className="bg-green-500/10 border border-green-500/20 text-green-400 p-4 rounded-xl text-center text-xs font-semibold">
-          ✅ settings saved successfully!
+        <div className="bg-zinc-900 border border-zinc-800 text-zinc-200 p-3 rounded-lg text-center text-xs font-semibold">
+          ✅ Settings saved successfully
         </div>
       )}
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl text-center text-xs font-semibold">
+        <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-3 rounded-lg text-center text-xs font-semibold">
           ❌ Error: {error}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="border-b border-slate-800 flex gap-6 text-sm font-semibold mb-6">
+      <div className="border-b border-zinc-900 flex gap-6 text-xs font-semibold mb-6">
         <button
+          type="button"
           onClick={() => setActiveTab("integrations")}
-          className={`pb-3 border-b-2 transition-all ${
+          className={`pb-3 border-b-2 transition-colors ${
             activeTab === "integrations"
-              ? "border-blue-500 text-white"
-              : "border-transparent text-gray-400 hover:text-white"
+              ? "border-white text-white"
+              : "border-transparent text-zinc-500 hover:text-zinc-300"
           }`}
         >
-          Integrations (WhatsApp & Sheets)
+          Integrations
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("ai")}
-          className={`pb-3 border-b-2 transition-all ${
+          className={`pb-3 border-b-2 transition-colors ${
             activeTab === "ai"
-              ? "border-blue-500 text-white"
-              : "border-transparent text-gray-400 hover:text-white"
+              ? "border-white text-white"
+              : "border-transparent text-zinc-500 hover:text-zinc-300"
           }`}
         >
-          AI Persona & Model
+          AI Config
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("team")}
-          className={`pb-3 border-b-2 transition-all ${
+          className={`pb-3 border-b-2 transition-colors ${
             activeTab === "team"
-              ? "border-blue-500 text-white"
-              : "border-transparent text-gray-400 hover:text-white"
+              ? "border-white text-white"
+              : "border-transparent text-zinc-500 hover:text-zinc-300"
           }`}
         >
-          Team/Agents ({client?.users?.length || 0} / {client?.maxAgents || "∞"}
-          )
+          Team ({client?.users?.length || 0} / {client?.maxAgents || "∞"})
         </button>
       </div>
 
       <form onSubmit={handleSaveSettings}>
         {/* Tab 1: Integrations */}
         {activeTab === "integrations" && (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {/* WhatsApp Config */}
-            <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 space-y-6">
-              <h2 className="text-md font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
-                <Phone className="h-4 w-4 text-blue-400" />
+            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
+                <Phone className="h-4 w-4 text-zinc-400" />
                 WhatsApp Cloud API Config
               </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
                     Phone Number ID
                   </label>
                   <input
@@ -331,12 +323,12 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="e.g. 104576395248175"
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
-                    WhatsApp Business Account ID (WABA)
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    WhatsApp Business ID (WABA)
                   </label>
                   <input
                     type="text"
@@ -348,14 +340,14 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="e.g. 293847501928475"
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
                     Display Phone Number
                   </label>
                   <input
@@ -368,12 +360,12 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="e.g. +91 98765 43210"
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
-                    Meta Access Token (Keep blank unless updating)
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    Meta Access Token
                   </label>
                   <input
                     type="password"
@@ -385,14 +377,14 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="••••••••••••••••••••••••••••"
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-400 mb-1">
-                  Initial Greeting Message Template
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Greeting Message Template
                 </label>
                 <textarea
                   rows={2}
@@ -403,26 +395,24 @@ export default function BrokerSettingsPage() {
                       greetingTemplate: e.target.value,
                     })
                   }
-                  placeholder="Hi {name}! Thanks for your interest in our property project. How can I help you?"
-                  className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                  placeholder="Hi {name}! Thanks for your interest in our property. How can I help?"
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                 />
               </div>
 
               {client?.whatsAppConfig && (
-                <div className="bg-slate-950 p-4 border border-slate-850 rounded-xl text-[11px] space-y-2 font-mono">
+                <div className="bg-zinc-950 p-4 border border-zinc-900 rounded-xl text-[10px] space-y-2.5 font-mono">
                   <div>
-                    <span className="text-gray-500">Webhook URL:</span>
-                    <span className="text-white ml-2 block sm:inline select-all">
+                    <span className="text-zinc-500">Webhook Sync URL:</span>
+                    <span className="text-zinc-300 ml-2 block sm:inline select-all">
                       {typeof window !== "undefined"
                         ? `${window.location.origin}/api/webhooks/whatsapp`
                         : "/api/webhooks/whatsapp"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-gray-500">
-                      Verification Secret Token:
-                    </span>
-                    <span className="text-white ml-2 select-all">
+                    <span className="text-zinc-500">Secret Token:</span>
+                    <span className="text-zinc-300 ml-2 select-all">
                       {client.whatsAppConfig.webhookSecret}
                     </span>
                   </div>
@@ -431,15 +421,15 @@ export default function BrokerSettingsPage() {
             </div>
 
             {/* Google Sheets Config */}
-            <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 space-y-6">
-              <h2 className="text-md font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
-                <Sheet className="h-4 w-4 text-emerald-400" />
+            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
+                <Sheet className="h-4 w-4 text-zinc-450" />
                 Google Sheets Lead Sync Setup
               </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
                     Google Sheet ID
                   </label>
                   <input
@@ -449,18 +439,15 @@ export default function BrokerSettingsPage() {
                       setSheetData({ ...sheetData, sheetId: e.target.value })
                     }
                     placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgm..."
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
                   />
-                  <p className="text-[10px] text-gray-500 mt-1">
-                    Ensure the sheet is shared as{" "}
-                    <span className="font-semibold text-gray-400">
-                      "Anyone with the link can view"
-                    </span>
-                    .
+                  <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
+                    Set Google Sheet link access sharing to "Anyone with the
+                    link can view".
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
                     Sheet Tab Name
                   </label>
                   <input
@@ -469,21 +456,21 @@ export default function BrokerSettingsPage() {
                     onChange={(e) =>
                       setSheetData({ ...sheetData, sheetName: e.target.value })
                     }
-                    placeholder="e.g. PropertyLeads"
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                    placeholder="e.g. Leads"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                   />
                 </div>
               </div>
 
               {/* Column mapping configuration */}
-              <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl space-y-4">
-                <h4 className="text-xs font-bold text-blue-400 uppercase tracking-wider text-[10px] border-b border-slate-850 pb-2">
-                  Sync column mappings (0-indexed columns, e.g. A=0, B=1, C=2)
+              <div className="bg-zinc-950 border border-zinc-900 p-4 rounded-xl space-y-4">
+                <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider border-b border-zinc-900 pb-2">
+                  Sync column indices (0-indexed columns, e.g. A=0, B=1, C=2)
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">
-                      Name Target *
+                    <label className="block text-[9px] text-zinc-500 mb-1">
+                      Name Index
                     </label>
                     <input
                       type="number"
@@ -498,12 +485,12 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">
-                      Phone Target *
+                    <label className="block text-[9px] text-zinc-500 mb-1">
+                      Phone Index
                     </label>
                     <input
                       type="number"
@@ -518,12 +505,12 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">
-                      Email Target
+                    <label className="block text-[9px] text-zinc-500 mb-1">
+                      Email Index
                     </label>
                     <input
                       type="number"
@@ -537,12 +524,12 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-gray-400 mb-1">
-                      Notes Target
+                    <label className="block text-[9px] text-zinc-500 mb-1">
+                      Notes Index
                     </label>
                     <input
                       type="number"
@@ -556,7 +543,7 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -565,19 +552,19 @@ export default function BrokerSettingsPage() {
           </div>
         )}
 
-        {/* Tab 2: AI Persona */}
+        {/* Tab 2: AI Config */}
         {activeTab === "ai" && (
           <div className="space-y-6">
-            <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 space-y-6">
-              <h2 className="text-md font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
-                <Bot className="h-4 w-4 text-indigo-400" />
+            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
+                <Bot className="h-4 w-4 text-zinc-450" />
                 AI Agent Customizations
               </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">
-                    AI Agent Name (Signs replies)
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    AI Agent Display Name
                   </label>
                   <input
                     type="text"
@@ -589,16 +576,15 @@ export default function BrokerSettingsPage() {
                         agentName: e.target.value,
                       })
                     }
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                   />
-                  <p className="text-[10px] text-gray-500 mt-1">
-                    This is how the AI bot introduces itself (e.g. "I am Priya
-                    from Acme Realty").
+                  <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
+                    Name the AI assistant introduces itself with in chat.
                   </p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">
-                    LLM Model
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    LLM Model Engine
                   </label>
                   <select
                     value={profileData.aiModel}
@@ -608,16 +594,16 @@ export default function BrokerSettingsPage() {
                         aiModel: e.target.value,
                       })
                     }
-                    className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                   >
                     <option value="llama-3.3-70b-versatile">
-                      Llama 3.3 70B Versatile (Accurate, default)
+                      Llama 3.3 70B (Versatile, default)
                     </option>
                     <option value="llama-3.1-8b-instant">
-                      Llama 3.1 8B Instant (Ultra-fast)
+                      Llama 3.1 8B (Fast response)
                     </option>
                     <option value="mixtral-8x7b-32768">
-                      Mixtral 8x7B (Long context details)
+                      Mixtral 8x7B (Robust details)
                     </option>
                   </select>
                 </div>
@@ -628,13 +614,13 @@ export default function BrokerSettingsPage() {
 
         {/* Save button sticky at bottom */}
         {activeTab !== "team" && (
-          <div className="mt-8 flex justify-end">
+          <div className="mt-6 flex justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-all shadow-lg shadow-blue-550/20"
+              className="px-5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
             >
-              {saving ? "Saving changes..." : "Save settings"}
+              {saving ? "Saving..." : "Save Settings"}
             </button>
           </div>
         )}
@@ -644,20 +630,20 @@ export default function BrokerSettingsPage() {
       {activeTab === "team" && (
         <div className="space-y-6">
           {/* Add Agent */}
-          <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 space-y-6">
-            <h2 className="text-md font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
-              <Plus className="h-4 w-4 text-blue-400" />
-              Invite New Agent / Colleague
+          <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
+              <Plus className="h-4 w-4 text-zinc-400" />
+              Invite New Team Member
             </h2>
 
             {agentSuccess && (
-              <div className="bg-green-500/10 border border-green-500/20 text-green-400 p-2.5 rounded-lg text-xs text-center font-medium">
+              <div className="bg-zinc-950 border border-zinc-900 text-zinc-350 p-2.5 rounded-lg text-xs text-center font-medium">
                 ✅ Agent added successfully!
               </div>
             )}
 
             {agentError && (
-              <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
+              <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
                 ❌ Error: {agentError}
               </div>
             )}
@@ -667,7 +653,7 @@ export default function BrokerSettingsPage() {
               className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
             >
               <div>
-                <label className="block text-[10px] text-gray-400 mb-1">
+                <label className="block text-[10px] text-zinc-450 mb-1">
                   Full Name
                 </label>
                 <input
@@ -678,11 +664,11 @@ export default function BrokerSettingsPage() {
                     setNewAgent({ ...newAgent, name: e.target.value })
                   }
                   placeholder="e.g. Priya Sharma"
-                  className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-gray-400 mb-1">
+                <label className="block text-[10px] text-zinc-450 mb-1">
                   Email Address
                 </label>
                 <input
@@ -693,11 +679,11 @@ export default function BrokerSettingsPage() {
                     setNewAgent({ ...newAgent, email: e.target.value })
                   }
                   placeholder="priya@company.com"
-                  className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-gray-400 mb-1">
+                <label className="block text-[10px] text-zinc-450 mb-1">
                   Password
                 </label>
                 <input
@@ -708,48 +694,48 @@ export default function BrokerSettingsPage() {
                     setNewAgent({ ...newAgent, password: e.target.value })
                   }
                   placeholder="••••••••"
-                  className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2 text-xs text-white focus:outline-none font-mono"
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none font-mono"
                 />
               </div>
               <div className="sm:col-span-3 text-right">
                 <button
                   type="submit"
                   disabled={addingAgent}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
                 >
-                  {addingAgent ? "Inviting..." : "Add Team Member"}
+                  {addingAgent ? "Adding..." : "Add Agent"}
                 </button>
               </div>
             </form>
           </div>
 
           {/* Active Agents list */}
-          <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6">
-            <h3 className="text-sm font-bold text-white mb-4 border-b border-slate-800 pb-3">
+          <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-355 mb-3.5 border-b border-zinc-900 pb-2.5">
               Active Workspace Members
             </h3>
-            <div className="space-y-4">
+            <div className="space-y-2">
               {client?.users?.map((u) => (
                 <div
                   key={u.id}
-                  className="flex justify-between items-center p-3 border border-slate-850 rounded-xl bg-slate-950/20"
+                  className="flex justify-between items-center p-3 border border-zinc-900 rounded-lg bg-zinc-950/20"
                 >
                   <div>
                     <h4 className="text-xs font-semibold text-white">
                       {u.name}
                     </h4>
-                    <span className="text-[10px] text-gray-500 mt-0.5 block">
+                    <span className="text-[10px] text-zinc-500 mt-0.5 block">
                       {u.email}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-[9px] font-bold uppercase tracking-wide bg-slate-800 text-gray-300 px-2 py-0.5 rounded">
+                    <span className="text-[9px] font-semibold uppercase tracking-wide bg-zinc-900 border border-zinc-800 text-zinc-450 px-2 py-0.5 rounded">
                       {u.role.replace("_", " ")}
                     </span>
                     {u.role !== "CLIENT_ADMIN" && (
                       <button
                         onClick={() => handleDeleteAgent(u.id)}
-                        className="p-1.5 rounded-lg border border-slate-850 text-red-400 hover:text-red-300 hover:bg-slate-900"
+                        className="p-1.5 rounded-lg border border-zinc-850 text-red-400 hover:text-red-300 hover:bg-zinc-900 transition-colors"
                         title="Remove agent"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

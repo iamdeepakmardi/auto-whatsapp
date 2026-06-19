@@ -37,16 +37,14 @@ export default function DashboardLayout({
     const fetchClientBrand = async () => {
       try {
         const res = await fetch(`/api/clients/${clientSlug}/brand`);
-        // We will create this simple API route next, but it is safe to fetch
         if (res.ok) {
           const data = await res.json();
           setClientInfo(data.client);
         } else {
-          // Fallback
-          setClientInfo({ name: "Broker Workspace", primaryColor: "#2563EB" });
+          setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6" });
         }
       } catch (err) {
-        setClientInfo({ name: "Broker Workspace", primaryColor: "#2563EB" });
+        setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6" });
       }
     };
     if (clientSlug) fetchClientBrand();
@@ -54,13 +52,13 @@ export default function DashboardLayout({
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500" />
+      <div className="min-h-screen bg-zinc-950 text-zinc-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-zinc-500" />
       </div>
     );
   }
 
-  const primaryColor = clientInfo?.primaryColor || "#2563EB";
+  const primaryColor = clientInfo?.primaryColor || "#3b82f6";
 
   const navigation = [
     {
@@ -94,48 +92,44 @@ export default function DashboardLayout({
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-slate-950 text-white relative">
-      {/* Background blurs */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-500/5 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-indigo-500/5 rounded-full blur-[120px] pointer-events-none" />
-
+    <div className="min-h-screen flex flex-col md:flex-row bg-zinc-950 text-zinc-50 relative">
       {/* Sidebar Desktop */}
-      <aside className="hidden md:flex flex-col w-64 bg-slate-900/60 backdrop-blur-xl border-r border-slate-800/80 z-30">
-        <div className="p-6 flex flex-col justify-between h-full">
+      <aside className="hidden md:flex flex-col w-60 bg-zinc-950 border-r border-zinc-900 z-30">
+        <div className="p-5 flex flex-col justify-between h-full">
           <div>
-            <div className="flex items-center gap-3 mb-8">
+            <div className="flex items-center gap-3 mb-6">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white text-lg shadow-md"
+                className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-white text-sm select-none"
                 style={{ backgroundColor: primaryColor }}
               >
                 {clientInfo?.name?.substring(0, 2).toUpperCase() || "BW"}
               </div>
-              <div>
-                <h2 className="font-bold text-sm tracking-wide line-clamp-1">
+              <div className="truncate">
+                <h2 className="font-semibold text-xs tracking-tight text-white line-clamp-1">
                   {clientInfo?.name || "Workspace"}
                 </h2>
-                <span className="text-[10px] text-gray-400 capitalize bg-slate-850 px-1.5 py-0.5 rounded">
+                <span className="text-[9px] text-zinc-400 capitalize bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded-md mt-1 inline-block">
                   {session?.user?.role?.replace("_", " ").toLowerCase() ||
                     "Agent"}
                 </span>
               </div>
             </div>
 
-            <nav className="space-y-1.5">
+            <nav className="space-y-1">
               {navigation.map((item) => {
                 const active = isActive(item.href);
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all group ${
+                    className={`flex items-center px-3 py-2 text-xs font-semibold rounded-lg transition-colors group ${
                       active
-                        ? "bg-slate-800 text-white border-l-4 border-blue-500 pl-3"
-                        : "text-gray-400 hover:text-white hover:bg-slate-800/40"
+                        ? "bg-zinc-900 text-white"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40"
                     }`}
                   >
                     <item.icon
-                      className={`mr-3 h-5 w-5 ${active ? "text-blue-400" : "text-gray-500 group-hover:text-gray-300"}`}
+                      className={`mr-2.5 h-4 w-4 ${active ? "text-zinc-100" : "text-zinc-500 group-hover:text-zinc-350"}`}
                     />
                     {item.name}
                   </Link>
@@ -144,20 +138,20 @@ export default function DashboardLayout({
             </nav>
           </div>
 
-          <div className="mt-auto border-t border-slate-800/60 pt-4">
-            <div className="flex items-center justify-between mb-4">
+          <div className="mt-auto border-t border-zinc-900 pt-4">
+            <div className="flex items-center justify-between">
               <div className="truncate pr-2">
                 <p className="text-xs font-semibold truncate text-white">
                   {session?.user?.name}
                 </p>
-                <p className="text-[10px] text-gray-500 truncate">
+                <p className="text-[9px] text-zinc-500 truncate">
                   {session?.user?.email}
                 </p>
               </div>
               <button
                 onClick={() => signOut({ callbackUrl: "/login" })}
                 title="Logout"
-                className="p-2 rounded-lg text-gray-500 hover:text-white hover:bg-slate-800/50 transition-all"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 transition-colors"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -167,36 +161,38 @@ export default function DashboardLayout({
       </aside>
 
       {/* Mobile Nav Header */}
-      <header className="md:hidden flex items-center justify-between px-6 py-4 bg-slate-900/80 border-b border-slate-800/80 sticky top-0 z-40 backdrop-blur-md">
-        <span className="font-bold text-md text-white">
+      <header className="md:hidden flex items-center justify-between px-6 py-4 bg-zinc-950 border-b border-zinc-900 sticky top-0 z-40">
+        <span className="font-semibold text-xs text-white uppercase tracking-wider">
           {clientInfo?.name || "Workspace"}
         </span>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-1 rounded-md text-gray-400 hover:text-white focus:outline-none"
+          className="p-1 rounded-md text-zinc-400 hover:text-white focus:outline-none"
         >
           {mobileMenuOpen ? (
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5" />
           ) : (
-            <Menu className="h-6 w-6" />
+            <Menu className="h-5 w-5" />
           )}
         </button>
       </header>
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-30 bg-slate-950/95 backdrop-blur-lg flex flex-col p-6 animate-in fade-in slide-in-from-right duration-250">
-          <div className="flex justify-between items-center mb-8">
-            <span className="font-bold text-lg">{clientInfo?.name}</span>
+        <div className="md:hidden fixed inset-0 z-30 bg-zinc-950/98 flex flex-col p-6 animate-in fade-in duration-200">
+          <div className="flex justify-between items-center mb-6">
+            <span className="font-bold text-sm text-white">
+              {clientInfo?.name}
+            </span>
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="text-gray-400 hover:text-white"
+              className="text-zinc-450 hover:text-white"
             >
-              <X className="h-6 w-6" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          <nav className="flex-1 space-y-4">
+          <nav className="flex-1 space-y-3">
             {navigation.map((item) => {
               const active = isActive(item.href);
               return (
@@ -204,36 +200,40 @@ export default function DashboardLayout({
                   key={item.name}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center px-4 py-3 text-md font-medium rounded-xl ${
+                  className={`flex items-center px-4 py-3.5 text-xs font-semibold rounded-lg ${
                     active
-                      ? "bg-slate-800 text-white"
-                      : "text-gray-400 hover:text-white"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-400 hover:text-white"
                   }`}
                 >
-                  <item.icon className="mr-4 h-6 w-6" />
+                  <item.icon className="mr-3.5 h-5 w-5" />
                   {item.name}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="border-t border-slate-800 pt-6 flex justify-between items-center">
+          <div className="border-t border-zinc-900 pt-6 flex justify-between items-center">
             <div>
-              <p className="text-sm font-semibold">{session?.user?.name}</p>
-              <p className="text-xs text-gray-500">{session?.user?.email}</p>
+              <p className="text-xs font-semibold text-white">
+                {session?.user?.name}
+              </p>
+              <p className="text-[10px] text-zinc-555">
+                {session?.user?.email}
+              </p>
             </div>
             <button
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className="flex items-center px-3 py-1.5 rounded-lg border border-slate-800 text-xs font-semibold text-red-400 hover:bg-slate-900"
+              className="flex items-center px-3 py-1.5 rounded-lg border border-zinc-800 text-[10px] font-semibold text-red-400 hover:bg-zinc-900 transition-colors"
             >
-              <LogOut className="mr-2 h-4 w-4" /> Logout
+              <LogOut className="mr-2 h-3.5 w-3.5" /> Logout
             </button>
           </div>
         </div>
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 p-6 md:p-10 overflow-y-auto z-10">
+      <main className="flex-1 p-6 md:p-8 overflow-y-auto z-10 bg-zinc-950">
         {children}
       </main>
     </div>

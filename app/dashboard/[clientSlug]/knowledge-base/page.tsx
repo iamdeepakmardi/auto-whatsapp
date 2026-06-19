@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { BookOpen, Plus, Trash2, Edit2, Search, FileText } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, FileText } from "lucide-react";
 
 interface KBDoc {
   id: string;
@@ -137,36 +137,36 @@ export default function KnowledgeBasePage() {
       {/* Header Row */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">
+          <h1 className="text-xl font-bold tracking-tight text-white">
             AI Knowledge Base
           </h1>
-          <p className="text-xs text-gray-400 mt-1">
-            Upload FAQs, project files, and pricing rules to feed your WhatsApp
-            bot.
+          <p className="text-xs text-zinc-450 mt-1">
+            Upload FAQs, project files, and pricing rules to train your WhatsApp
+            assistant.
           </p>
         </div>
         <button
           onClick={handleCreateClick}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-lg shadow-blue-550/10"
+          className="px-3.5 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           Add FAQ Document
         </button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-4">
+      <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-4 flex items-center justify-between gap-4">
         <div className="relative w-full md:w-80">
           <input
             type="text"
-            placeholder="Search documents by title or text..."
+            placeholder="Search documents..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-850 rounded-xl py-2 pl-9 pr-4 text-xs focus:outline-none focus:border-blue-500"
+            className="w-full bg-zinc-950 border border-zinc-900 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:border-zinc-550 text-white placeholder-zinc-600"
           />
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-550" />
         </div>
-        <div className="text-xs text-gray-500">
+        <div className="text-xs text-zinc-500 font-medium">
           Total: <span className="text-white font-semibold">{docs.length}</span>{" "}
           documents
         </div>
@@ -175,55 +175,55 @@ export default function KnowledgeBasePage() {
       {/* Main Grid list */}
       {loading ? (
         <div className="flex justify-center items-center py-20">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500" />
+          <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
         </div>
       ) : error ? (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl text-center text-xs text-red-400">
+        <div className="bg-red-955/20 border border-red-900/30 p-4 rounded-xl text-center text-xs text-red-400">
           {error}
         </div>
       ) : filteredDocs.length === 0 ? (
-        <div className="text-center py-20 border border-dashed border-slate-800 rounded-2xl bg-slate-900/10">
-          <p className="text-gray-400 text-sm">No knowledge documents found.</p>
+        <div className="text-center py-20 border border-dashed border-zinc-800 rounded-xl bg-zinc-950/20">
+          <p className="text-zinc-500 text-xs">No knowledge documents found.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredDocs.map((doc) => (
             <div
               key={doc.id}
-              className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between hover:border-slate-700 transition-all group"
+              className="bg-zinc-900/30 border border-zinc-900 rounded-xl p-5 flex flex-col justify-between hover:border-zinc-800 transition-colors"
             >
               <div>
                 <div className="flex items-start justify-between gap-4 mb-3">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-5 w-5 text-blue-400 shrink-0" />
-                    <h3 className="font-bold text-sm text-white line-clamp-1 group-hover:text-blue-400 transition-colors">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FileText className="h-4 w-4 text-zinc-450 shrink-0" />
+                    <h3 className="font-semibold text-xs text-white truncate">
                       {doc.title}
                     </h3>
                   </div>
-                  <span className="text-[10px] text-gray-500 whitespace-nowrap">
+                  <span className="text-[9px] text-zinc-500 font-mono">
                     {doc.fileSizeKB || 1} KB
                   </span>
                 </div>
-                <p className="text-xs text-gray-400 line-clamp-4 leading-relaxed mb-6">
+                <p className="text-xs text-zinc-400 line-clamp-4 leading-relaxed mb-5 font-sans">
                   {doc.content}
                 </p>
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-slate-800/80 pt-4 mt-auto">
+              <div className="flex justify-end gap-2 border-t border-zinc-900/80 pt-3.5 mt-auto">
                 <button
                   onClick={() => handleEditClick(doc)}
-                  className="p-2 rounded-lg border border-slate-800 text-gray-400 hover:text-white hover:bg-slate-850 text-xs flex items-center gap-1.5 transition-all"
+                  className="px-2.5 py-1.5 rounded-lg border border-zinc-800 text-zinc-350 hover:text-white hover:bg-zinc-900 text-[10px] font-semibold flex items-center gap-1 transition-colors"
                   title="Edit document"
                 >
-                  <Edit2 className="h-3.5 w-3.5" />
+                  <Edit2 className="h-3 w-3" />
                   Edit
                 </button>
                 <button
                   onClick={() => handleDelete(doc.id)}
-                  className="p-2 rounded-lg border border-slate-800 text-red-400 hover:text-red-300 hover:bg-slate-850 text-xs flex items-center gap-1.5 transition-all"
+                  className="px-2.5 py-1.5 rounded-lg border border-zinc-800 text-red-400 hover:text-red-300 hover:bg-zinc-900 text-[10px] font-semibold flex items-center gap-1 transition-colors"
                   title="Delete document"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3 w-3" />
                   Delete
                 </button>
               </div>
@@ -234,28 +234,28 @@ export default function KnowledgeBasePage() {
 
       {/* Editor Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/40">
-              <h2 className="text-sm font-bold text-white">
-                {editingId ? "Edit Knowledge Base FAQ" : "Add FAQ Document"}
+        <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl w-full max-w-lg overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+                {editingId ? "Edit KB FAQ Document" : "Add FAQ Document"}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
-                className="text-gray-400 hover:text-white"
+                className="text-zinc-400 hover:text-white"
               >
                 ✕
               </button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               {saveError && (
-                <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-2.5 rounded-lg text-xs text-center">
+                <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
                   {saveError}
                 </div>
               )}
               <div>
-                <label className="block text-xs font-medium text-gray-400 mb-1">
-                  Document Title / FAQ Category
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Document Title / Category
                 </label>
                 <input
                   type="text"
@@ -264,13 +264,13 @@ export default function KnowledgeBasePage() {
                   onChange={(e) =>
                     setDocForm({ ...docForm, title: e.target.value })
                   }
-                  placeholder="e.g. Acme Green Heights Project Details"
-                  className="w-full bg-slate-950 border border-slate-850 rounded-lg p-2 text-xs focus:outline-none focus:border-blue-500"
+                  placeholder="e.g. Project Green Heights FAQ"
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs focus:outline-none focus:border-zinc-550 text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-400 mb-1">
-                  Content (Full Text segment for RAG matching)
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  FAQ Content (For AI Vector Embeddings)
                 </label>
                 <textarea
                   rows={8}
@@ -279,24 +279,24 @@ export default function KnowledgeBasePage() {
                   onChange={(e) =>
                     setDocForm({ ...docForm, content: e.target.value })
                   }
-                  placeholder="Paste details about pricing plans, floor layouts, location descriptions, down-payment milestones..."
-                  className="w-full bg-slate-950 border border-slate-850 rounded-lg p-3 text-xs focus:outline-none focus:border-blue-500 font-mono leading-relaxed"
+                  placeholder="Paste rules, floor layouts, property pricing details..."
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-3 text-xs focus:outline-none focus:border-zinc-550 text-white font-mono leading-relaxed"
                 />
               </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-slate-800 hover:bg-slate-800 rounded-lg text-xs"
+                  className="px-3.5 py-2 border border-zinc-800 hover:bg-zinc-800 rounded-lg text-xs text-zinc-300 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
+                  className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
                 >
-                  {saving ? "Indexing Vector..." : "Save & Index"}
+                  {saving ? "Indexing..." : "Save & Index"}
                 </button>
               </div>
             </form>

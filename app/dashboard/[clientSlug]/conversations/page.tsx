@@ -4,14 +4,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import {
-  Send,
-  User,
-  Bot,
-  AlertCircle,
-  CheckCircle2,
-  ShieldAlert,
-} from "lucide-react";
+import { Send, User, Bot, AlertCircle } from "lucide-react";
 
 interface Message {
   id: string;
@@ -107,13 +100,9 @@ export default function ConversationsPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // 3. Supabase Realtime subscription for incoming/outgoing messages
+  // 3. Supabase Realtime subscription
   useEffect(() => {
     if (!selectedConvoId) return;
-
-    console.log(
-      `🔌 Subscribing to Supabase Realtime updates for conversation: ${selectedConvoId}`,
-    );
 
     const channel = supabase
       .channel(`convo:${selectedConvoId}`)
@@ -127,7 +116,6 @@ export default function ConversationsPage() {
         },
         (payload) => {
           const newMsg = payload.new as Message;
-          // Append new message to local state if not already present
           setMessages((prev) => {
             if (
               prev.some(
@@ -142,19 +130,14 @@ export default function ConversationsPage() {
           });
         },
       )
-      .subscribe((status) => {
-        console.log(`Realtime channel status: ${status}`);
-      });
+      .subscribe();
 
     return () => {
-      console.log(
-        `🔌 Unsubscribing from Realtime for conversation: ${selectedConvoId}`,
-      );
       supabase.removeChannel(channel);
     };
   }, [selectedConvoId]);
 
-  // Also subscribe to changes in the conversations list to re-order/update previews
+  // Subscribe to changes in the conversations list
   useEffect(() => {
     if (!clientSlug) return;
 
@@ -168,7 +151,6 @@ export default function ConversationsPage() {
           table: "conversations",
         },
         () => {
-          // Trigger quick refresh of conversation items
           fetchConversations();
         },
       )
@@ -196,7 +178,6 @@ export default function ConversationsPage() {
 
       if (res.ok) {
         setReplyText("");
-        // Realtime inserts update the thread, but let's toggle list mode instantly
         fetchConversations();
       } else {
         const data = await res.json();
@@ -225,7 +206,6 @@ export default function ConversationsPage() {
 
       if (res.ok) {
         fetchConversations();
-        // Update local object status
         setConversations((prev) =>
           prev.map((c) => (c.id === id ? { ...c, status: targetStatus } : c)),
         );
@@ -240,33 +220,33 @@ export default function ConversationsPage() {
   const selectedConvo = conversations.find((c) => c.id === selectedConvoId);
 
   return (
-    <div className="h-[80vh] flex border border-slate-800/80 bg-slate-900/20 backdrop-blur-xl rounded-2xl overflow-hidden shadow-2xl">
+    <div className="h-[82vh] flex border border-zinc-900 bg-zinc-950 rounded-xl overflow-hidden">
       {/* Left panel - conversations list */}
-      <div className="w-80 border-r border-slate-800 flex flex-col bg-slate-950/40">
-        <div className="p-4 border-b border-slate-800 flex gap-2">
+      <div className="w-76 border-r border-zinc-900 flex flex-col bg-zinc-950 shrink-0">
+        <div className="p-3.5 border-b border-zinc-900 flex gap-1.5 bg-zinc-950">
           {["ALL", "OPEN", "HUMAN", "CLOSED"].map((f: any) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`flex-1 py-1 rounded-md text-[10px] font-bold border transition-all ${
+              className={`flex-1 py-1 rounded text-[9px] font-semibold transition-colors ${
                 filter === f
-                  ? "bg-blue-600 border-transparent text-white"
-                  : "border-slate-800 text-gray-400 hover:text-white bg-slate-900/10"
+                  ? "bg-zinc-100 text-zinc-950"
+                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
               }`}
             >
-              {f}
+              {f === "OPEN" ? "AI" : f}
             </button>
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-850">
+        <div className="flex-1 overflow-y-auto divide-y divide-zinc-900/60">
           {loadingList ? (
             <div className="flex justify-center items-center py-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-blue-500" />
+              <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-zinc-500" />
             </div>
           ) : conversations.length === 0 ? (
-            <div className="text-center py-20 text-gray-500 text-xs">
-              No active chats found.
+            <div className="text-center py-20 text-zinc-500 text-[10px]">
+              No active conversations.
             </div>
           ) : (
             conversations.map((convo) => {
@@ -276,36 +256,36 @@ export default function ConversationsPage() {
                 <div
                   key={convo.id}
                   onClick={() => setSelectedConvoId(convo.id)}
-                  className={`p-4 cursor-pointer hover:bg-slate-900/40 transition-all flex flex-col justify-between ${
+                  className={`p-4 cursor-pointer transition-colors flex flex-col justify-between border-b border-zinc-900/40 ${
                     isSelected
-                      ? "bg-slate-900/60 border-l-4 border-blue-500 pl-3"
-                      : ""
+                      ? "bg-zinc-900 text-white"
+                      : "hover:bg-zinc-900/30 text-zinc-350"
                   }`}
                 >
                   <div className="flex justify-between items-start">
-                    <span className="font-semibold text-xs text-white truncate max-w-[140px]">
+                    <span className="font-semibold text-xs truncate max-w-[130px] text-white">
                       {convo.lead.name}
                     </span>
                     <span
-                      className={`inline-flex px-1.5 py-0.5 rounded text-[8px] font-bold ${
+                      className={`inline-flex px-1.5 py-0.5 rounded text-[8px] font-semibold border ${
                         convo.status === "OPEN"
-                          ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                          ? "bg-zinc-950 border-zinc-800 text-zinc-400"
                           : convo.status === "HUMAN"
-                            ? "bg-yellow-500/10 text-yellow-400 border border-yellow-500/20"
-                            : "bg-gray-500/10 text-gray-400 border border-gray-500/20"
+                            ? "bg-yellow-950/20 border-yellow-900/30 text-yellow-500"
+                            : "bg-zinc-950 border-zinc-900 text-zinc-500"
                       }`}
                     >
                       {convo.status === "OPEN" ? "AI" : convo.status}
                     </span>
                   </div>
-                  <p className="text-[10px] text-gray-400 line-clamp-1 mt-1 font-mono">
+                  <p className="text-[9px] text-zinc-500 mt-1 font-mono">
                     {convo.lead.phone}
                   </p>
-                  <p className="text-xs text-gray-500 line-clamp-1 mt-2">
+                  <p className="text-xs text-zinc-400 line-clamp-1 mt-2.5">
                     {latestMsg ? latestMsg.body : "No messages yet"}
                   </p>
                   {convo.lastMessageAt && (
-                    <span className="text-[9px] text-gray-600 text-right mt-2 block">
+                    <span className="text-[8px] text-zinc-650 text-right mt-2.5 block">
                       {new Date(convo.lastMessageAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -320,16 +300,16 @@ export default function ConversationsPage() {
       </div>
 
       {/* Right panel - active message thread */}
-      <div className="flex-1 flex flex-col bg-slate-950/20">
+      <div className="flex-1 flex flex-col bg-zinc-950">
         {selectedConvo ? (
           <>
             {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/40">
+            <div className="px-6 py-4 border-b border-zinc-900 flex justify-between items-center bg-zinc-950">
               <div>
                 <h3 className="text-sm font-bold text-white">
                   {selectedConvo.lead.name}
                 </h3>
-                <p className="text-[10px] text-gray-400 font-mono mt-0.5">
+                <p className="text-[9px] text-zinc-500 font-mono mt-0.5">
                   {selectedConvo.lead.phone}
                 </p>
               </div>
@@ -340,10 +320,10 @@ export default function ConversationsPage() {
                     handleTakeover(selectedConvo.id, selectedConvo.status)
                   }
                   disabled={takeoverLoading}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
                     selectedConvo.status === "HUMAN"
-                      ? "bg-yellow-600 border-transparent text-white"
-                      : "border-slate-800 text-gray-400 hover:text-white bg-slate-900/20"
+                      ? "bg-yellow-950/20 border-yellow-900/30 text-yellow-500 hover:bg-yellow-950/40"
+                      : "border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-900 bg-zinc-950"
                   }`}
                 >
                   {selectedConvo.status === "HUMAN" ? (
@@ -352,17 +332,17 @@ export default function ConversationsPage() {
                     <Bot className="h-3.5 w-3.5" />
                   )}
                   {selectedConvo.status === "HUMAN"
-                    ? "Takeover Active (Human)"
-                    : "Let AI Handle"}
+                    ? "Handoff Active (Human)"
+                    : "Let AI Respond"}
                 </button>
               </div>
             </div>
 
             {/* Message Feed */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-950/10">
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-zinc-950/20">
               {loadingMessages ? (
                 <div className="flex justify-center items-center py-20">
-                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500" />
+                  <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
                 </div>
               ) : (
                 messages.map((msg) => {
@@ -373,17 +353,17 @@ export default function ConversationsPage() {
                       className={`flex ${isIncoming ? "justify-start" : "justify-end"}`}
                     >
                       <div
-                        className={`max-w-md rounded-2xl px-4 py-2.5 text-xs shadow-md ${
+                        className={`max-w-md rounded-xl px-4 py-2.5 text-xs ${
                           isIncoming
-                            ? "bg-slate-900 border border-slate-850 text-gray-200 rounded-bl-none"
+                            ? "bg-zinc-900 border border-zinc-850 text-zinc-200 rounded-tl-none"
                             : msg.sender === "AI"
-                              ? "bg-blue-600/90 text-white rounded-br-none"
+                              ? "bg-zinc-100 text-zinc-950 rounded-tr-none font-medium"
                               : msg.sender === "SYSTEM"
-                                ? "bg-slate-800/80 text-gray-300 rounded-br-none border border-slate-700"
-                                : "bg-indigo-650/90 text-white rounded-br-none"
+                                ? "bg-zinc-900 border border-zinc-800 text-zinc-400 rounded-tr-none"
+                                : "bg-zinc-800 text-zinc-100 rounded-tr-none"
                         }`}
                       >
-                        <div className="flex justify-between items-center gap-6 mb-1 text-[9px] opacity-70">
+                        <div className="flex justify-between items-center gap-6 mb-1 text-[8px] opacity-70">
                           <span className="font-bold uppercase tracking-wide">
                             {isIncoming ? "Lead" : msg.sender}
                           </span>
@@ -406,18 +386,18 @@ export default function ConversationsPage() {
             </div>
 
             {/* Input Bar */}
-            <div className="p-4 border-t border-slate-850 bg-slate-950/40">
+            <div className="p-4 border-t border-zinc-900 bg-zinc-950">
               {selectedConvo.status === "OPEN" ? (
-                <div className="bg-blue-500/10 border border-blue-500/20 text-blue-400 p-3 rounded-xl flex items-center justify-between text-xs">
+                <div className="bg-zinc-900/60 border border-zinc-900 text-zinc-400 p-3 rounded-lg flex items-center justify-between text-xs">
                   <span className="flex items-center gap-2">
-                    <Bot className="h-4 w-4 shrink-0 animate-pulse" />
-                    AI engine is currently handling replies for this lead.
+                    <Bot className="h-3.5 w-3.5 shrink-0" />
+                    AI engine is managing replies for this lead.
                   </span>
                   <button
                     onClick={() =>
                       handleTakeover(selectedConvo.id, selectedConvo.status)
                     }
-                    className="px-2.5 py-1 bg-blue-600/25 border border-blue-500/40 hover:bg-blue-600 text-white font-semibold rounded-lg transition-all"
+                    className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-200 font-semibold rounded-lg transition-colors"
                   >
                     Takeover
                   </button>
@@ -429,14 +409,14 @@ export default function ConversationsPage() {
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Type message to send via WhatsApp..."
-                    className="flex-1 bg-slate-950 border border-slate-850 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-blue-500 text-white"
+                    className="flex-1 bg-zinc-950 border border-zinc-900 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:border-zinc-550 text-white placeholder-zinc-650"
                   />
                   <button
                     type="submit"
                     disabled={sending || !replyText.trim()}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
-                    <Send className="h-4 w-4" />
+                    <Send className="h-3.5 w-3.5" />
                     Send
                   </button>
                 </form>
@@ -444,9 +424,9 @@ export default function ConversationsPage() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col justify-center items-center text-gray-500">
-            <AlertCircle className="h-10 w-10 text-slate-800 mb-3" />
-            <p className="text-xs">
+          <div className="flex-1 flex flex-col justify-center items-center text-zinc-500">
+            <AlertCircle className="h-8 w-8 text-zinc-800 mb-2.5" />
+            <p className="text-[10px]">
               Select a conversation thread to view the chat feed.
             </p>
           </div>
