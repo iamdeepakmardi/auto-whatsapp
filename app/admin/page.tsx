@@ -53,7 +53,7 @@ export default function AdminDashboard() {
       } else {
         setError(data.error || "Failed to fetch clients");
       }
-    } catch (err) {
+    } catch {
       setError("Network error. Failed to load clients.");
     } finally {
       setLoading(false);
@@ -61,6 +61,7 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchClients();
   }, []);
 
@@ -92,7 +93,7 @@ export default function AdminDashboard() {
       } else {
         setSubmitError(data.error || "Failed to create client");
       }
-    } catch (err) {
+    } catch {
       setSubmitError("Network error. Please try again.");
     } finally {
       setSubmitting(false);

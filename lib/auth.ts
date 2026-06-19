@@ -1,8 +1,8 @@
-// lib/auth.ts
-import { AuthOptions } from "next-auth";
+import { AuthOptions, getServerSession, User } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "./db";
 import * as bcrypt from "bcrypt";
+import { NextResponse } from "next/server";
 
 export const authOptions: AuthOptions = {
   providers: [
@@ -59,10 +59,11 @@ export const authOptions: AuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id;
-        token.role = (user as any).role;
-        token.clientId = (user as any).clientId;
-        token.clientSlug = (user as any).clientSlug;
+        const u = user as User;
+        token.id = u.id;
+        token.role = u.role;
+        token.clientId = u.clientId;
+        token.clientSlug = u.clientSlug;
       }
       return token;
     },
@@ -70,10 +71,10 @@ export const authOptions: AuthOptions = {
       if (token) {
         session.user = {
           ...session.user,
-          id: token.id as string,
-          role: token.role as any,
-          clientId: token.clientId as string | null,
-          clientSlug: token.clientSlug as string | null,
+          id: token.id,
+          role: token.role,
+          clientId: token.clientId,
+          clientSlug: token.clientSlug,
         };
       }
       return session;
@@ -88,3 +89,56 @@ export const authOptions: AuthOptions = {
   },
   secret: process.env.NEXTAUTH_SECRET,
 };
+
+export async function verifySession(
+  request: Request,
+  allowedClientSlug?: string,
+) {
+  void request;
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 },
+      ),
+      session: null,
+    };
+  }
+  if (allowedClientSlug) {
+    if (
+      session.user.role !== "SUPER_ADMIN" &&
+      session.user.clientSlug !== allowedClientSlug
+    ) {
+      return {
+        errorResponse: NextResponse.json(
+          { error: "Forbidden" },
+          { status: 403 },
+        ),
+        session: null,
+      };
+    }
+  }
+  return { errorResponse: null, session };
+}
+
+export async function verifySuperAdminSession(request: Request) {
+  void request;
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 },
+      ),
+      session: null,
+    };
+  }
+  if (session.user.role !== "SUPER_ADMIN") {
+    return {
+      errorResponse: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
+      session: null,
+    };
+  }
+  return { errorResponse: null, session };
+}

@@ -22,7 +22,8 @@ export async function GET(
     }
 
     return NextResponse.json({ client });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

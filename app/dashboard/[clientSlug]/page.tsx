@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -43,7 +43,7 @@ export default function OverviewPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const res = await fetch(`/api/clients/${clientSlug}/analytics`);
       const data = await res.json();
@@ -57,11 +57,12 @@ export default function OverviewPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [clientSlug]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchStats();
-  }, [clientSlug]);
+  }, [fetchStats]);
 
   const handleSyncSheets = async () => {
     setSyncing(true);
@@ -79,7 +80,7 @@ export default function OverviewPage() {
       } else {
         setSyncMsg(`Sync skipped: ${data.error || "Check configuration"}`);
       }
-    } catch (err) {
+    } catch {
       setSyncMsg("Sync error occurred.");
     } finally {
       setSyncing(false);

@@ -1,6 +1,6 @@
-// app/api/clients/[slug]/google-sheets/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { verifySession } from "@/lib/auth";
 
 // GET: Fetch Google Sheet configurations
 export async function GET(
@@ -9,6 +9,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -22,8 +25,9 @@ export async function GET(
     });
 
     return NextResponse.json({ configs });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -34,6 +38,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -81,7 +88,8 @@ export async function POST(
     }
 
     return NextResponse.json({ success: true, config });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

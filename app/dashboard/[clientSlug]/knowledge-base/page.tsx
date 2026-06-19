@@ -42,7 +42,7 @@ export default function KnowledgeBasePage() {
       } else {
         setError(data.error || "Failed to fetch documents");
       }
-    } catch (err) {
+    } catch {
       setError("Network error. Failed to load documents.");
     } finally {
       setLoading(false);
@@ -50,7 +50,9 @@ export default function KnowledgeBasePage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDocs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientSlug]);
 
   const handleDelete = async (id: string) => {
@@ -75,7 +77,7 @@ export default function KnowledgeBasePage() {
         const data = await res.json();
         alert(data.error || "Failed to delete");
       }
-    } catch (err) {
+    } catch {
       alert("Network error. Failed to delete.");
     }
   };
@@ -119,7 +121,7 @@ export default function KnowledgeBasePage() {
       } else {
         setSaveError(data.error || "Failed to save document");
       }
-    } catch (err) {
+    } catch {
       setSaveError("Network error. Please try again.");
     } finally {
       setSaving(false);

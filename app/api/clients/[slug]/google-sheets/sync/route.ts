@@ -1,9 +1,9 @@
-// app/api/clients/[slug]/google-sheets/sync/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { checkLeadQuota } from "@/lib/quotas";
 import { LeadStatus, ConversationStatus } from "@prisma/client";
 import Papa from "papaparse";
+import { verifySession } from "@/lib/auth";
 
 export async function POST(
   request: NextRequest,
@@ -11,6 +11,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -42,7 +45,13 @@ export async function POST(
     }
 
     const { sheetId, sheetName = "Sheet1", columnMapping } = syncConfig;
-    const mapping = columnMapping as any; // format: { name: 0, phone: 1, email: 2, notes: 3 }
+    interface SheetMapping {
+      name?: string | number;
+      phone?: string | number;
+      email?: string | number | null;
+      notes?: string | number | null;
+    }
+    const mapping = columnMapping as unknown as SheetMapping; // format: { name: 0, phone: 1, email: 2, notes: 3 }
 
     // Fetch sheet as CSV using Google Visualization API (GViz) export URL.
     // Sheet must be shared as "Anyone with link can view".
@@ -67,7 +76,7 @@ export async function POST(
       skipEmptyLines: true,
     });
 
-    const rows = parsed.data;
+    const rows = parsed.data as string[][];
     if (rows.length <= 1) {
       return NextResponse.json({
         success: true,
@@ -80,7 +89,7 @@ export async function POST(
 
     // Filter valid rows and map them
     const mappedLeads = dataRows
-      .map((row: any) => {
+      .map((row: string[]) => {
         const nameCol = Number(mapping.name);
         const phoneCol = Number(mapping.phone);
         const emailCol =
@@ -117,8 +126,9 @@ export async function POST(
     // 1. Quota Validation
     try {
       await checkLeadQuota(client.id, mappedLeads.length);
-    } catch (e: any) {
-      return NextResponse.json({ error: e.message }, { status: 429 });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unknown error";
+      return NextResponse.json({ error: message }, { status: 429 });
     }
 
     // 2. Perform bulk ingestion via transaction
@@ -221,7 +231,8 @@ export async function POST(
       success: true,
       summary: syncSummary,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 550 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 550 });
   }
 }

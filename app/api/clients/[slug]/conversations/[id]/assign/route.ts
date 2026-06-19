@@ -1,6 +1,7 @@
 // app/api/clients/[slug]/conversations/[id]/assign/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { verifySession } from "@/lib/auth";
 
 // POST: Assign conversation to an agent
 export async function POST(
@@ -9,6 +10,9 @@ export async function POST(
 ) {
   try {
     const { slug, id: conversationId } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -45,12 +49,12 @@ export async function POST(
       });
     }
 
-    // Verify agent exists and belongs to client
+    // Verify agent/admin exists and belongs to client
     const agent = await prisma.user.findFirst({
       where: {
         id: agentId,
         clientId: client.id,
-        role: "AGENT",
+        role: { in: ["AGENT", "CLIENT_ADMIN"] },
       },
     });
 
@@ -81,7 +85,8 @@ export async function POST(
     });
 
     return NextResponse.json({ success: true, assignment });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

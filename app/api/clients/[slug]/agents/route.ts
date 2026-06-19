@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { checkAgentQuota } from "@/lib/quotas";
 import * as bcrypt from "bcrypt";
 import { UserRole } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 export async function POST(
   request: NextRequest,
@@ -11,6 +12,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -22,8 +26,9 @@ export async function POST(
     // Check agent limits
     try {
       await checkAgentQuota(client.id);
-    } catch (e: any) {
-      return NextResponse.json({ error: e.message }, { status: 429 });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unknown error";
+      return NextResponse.json({ error: message }, { status: 429 });
     }
 
     const body = await request.json();
@@ -72,8 +77,9 @@ export async function POST(
       },
       { status: 201 },
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -84,6 +90,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -95,7 +104,7 @@ export async function GET(
     const agents = await prisma.user.findMany({
       where: {
         clientId: client.id,
-        role: "AGENT",
+        role: { in: [UserRole.AGENT, UserRole.CLIENT_ADMIN] },
       },
       select: {
         id: true,
@@ -108,7 +117,8 @@ export async function GET(
     });
 
     return NextResponse.json({ agents });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

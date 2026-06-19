@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getEmbedding } from "@/lib/ai/embeddings";
 import { checkStorageQuota } from "@/lib/quotas";
+import { verifySession } from "@/lib/auth";
 
 // Helper to resolve client and doc
 async function getClientAndDoc(slug: string, id: string) {
@@ -28,14 +29,18 @@ export async function GET(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const res = await getClientAndDoc(slug, id);
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
     }
 
     return NextResponse.json({ doc: res.doc });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -46,6 +51,9 @@ export async function PUT(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const res = await getClientAndDoc(slug, id);
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
@@ -70,8 +78,9 @@ export async function PUT(
     if (sizeDifference > 0) {
       try {
         await checkStorageQuota(client.id, sizeDifference);
-      } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 413 });
+      } catch (e) {
+        const err = e instanceof Error ? e : new Error(String(e));
+        return NextResponse.json({ error: err.message }, { status: 413 });
       }
     }
 
@@ -80,10 +89,11 @@ export async function PUT(
     if (content !== doc.content) {
       try {
         embeddingVector = await getEmbedding(content);
-      } catch (err: any) {
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
         console.error(
           "⚠️ Re-indexing failed. Embedding will remain unchanged:",
-          err.message,
+          error.message,
         );
       }
     }
@@ -109,8 +119,9 @@ export async function PUT(
     }
 
     return NextResponse.json({ success: true, doc: updated });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -121,6 +132,9 @@ export async function DELETE(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const res = await getClientAndDoc(slug, id);
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
@@ -134,7 +148,8 @@ export async function DELETE(
       success: true,
       message: "Document deleted successfully",
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

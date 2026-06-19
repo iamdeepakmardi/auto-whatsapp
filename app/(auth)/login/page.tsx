@@ -36,7 +36,7 @@ function LoginForm() {
         router.push(callbackUrl);
         router.refresh();
       }
-    } catch (err: any) {
+    } catch (err) {
       setError("An unexpected error occurred. Please try again.");
       setLoading(false);
     }

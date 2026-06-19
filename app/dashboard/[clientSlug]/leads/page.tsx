@@ -53,7 +53,7 @@ export default function LeadsDashboardPage() {
   // Import CSV states
   const [csvText, setCsvText] = useState("");
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-  const [parsedRows, setParsedRows] = useState<any[]>([]);
+  const [parsedRows, setParsedRows] = useState<string[][]>([]);
   const [columnMapping, setColumnMapping] = useState({
     name: "",
     phone: "",
@@ -86,7 +86,7 @@ export default function LeadsDashboardPage() {
       } else {
         setError(data.error || "Failed to fetch leads");
       }
-    } catch (err) {
+    } catch {
       setError("Network error. Failed to load leads.");
     } finally {
       setLoading(false);
@@ -94,7 +94,9 @@ export default function LeadsDashboardPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchLeads();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, statusFilter, clientSlug]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -123,7 +125,7 @@ export default function LeadsDashboardPage() {
       } else {
         setAddError(data.error || "Failed to create lead");
       }
-    } catch (err) {
+    } catch {
       setAddError("Network error. Please try again.");
     } finally {
       setAdding(false);
@@ -248,7 +250,7 @@ export default function LeadsDashboardPage() {
       } else {
         setImportError(data.error || "Failed to import leads");
       }
-    } catch (err) {
+    } catch {
       setImportError("Network error. Failed to run import.");
     } finally {
       setImporting(false);

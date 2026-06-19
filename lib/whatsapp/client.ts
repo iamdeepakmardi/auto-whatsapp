@@ -92,8 +92,9 @@ export async function sendWhatsAppMessage(
       `✅ WhatsApp successfully delivered via Meta. Msg ID: ${messageId}`,
     );
     return messageId;
-  } catch (error: any) {
-    console.error(`❌ sendWhatsAppMessage failed: ${error.message}`);
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error(`❌ sendWhatsAppMessage failed: ${err.message}`);
     throw error;
   }
 }

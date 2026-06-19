@@ -1,7 +1,8 @@
 // app/api/clients/[slug]/conversations/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { ConversationStatus } from "@prisma/client";
+import { ConversationStatus, Prisma } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
@@ -9,8 +10,12 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "ALL"; // ALL, OPEN, HUMAN, CLOSED
+    const query = searchParams.get("query") || "";
 
     const client = await prisma.client.findUnique({
       where: { slug },
@@ -20,12 +25,21 @@ export async function GET(
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    const whereCondition: any = {
+    const whereCondition: Prisma.ConversationWhereInput = {
       clientId: client.id,
     };
 
     if (status !== "ALL") {
       whereCondition.status = status as ConversationStatus;
+    }
+
+    if (query) {
+      whereCondition.lead = {
+        OR: [
+          { name: { contains: query, mode: "insensitive" } },
+          { phone: { contains: query, mode: "insensitive" } },
+        ],
+      };
     }
 
     const conversations = await prisma.conversation.findMany({
@@ -36,6 +50,7 @@ export async function GET(
             name: true,
             phone: true,
             status: true,
+            notes: true, // Fetch lead notes
           },
         },
         messages: {
@@ -57,7 +72,8 @@ export async function GET(
     });
 
     return NextResponse.json({ conversations });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

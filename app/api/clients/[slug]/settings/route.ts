@@ -1,6 +1,10 @@
 // app/api/clients/[slug]/settings/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { verifySession } from "@/lib/auth";
+import { encrypt, decrypt } from "@/lib/crypto";
+import { Prisma } from "@prisma/client";
+import crypto from "crypto";
 
 // GET: Fetch settings for client workspace
 export async function GET(
@@ -9,6 +13,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
       include: {
@@ -31,9 +38,18 @@ export async function GET(
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
+    // Decrypt the webhook secret and mask the access token before sending it to the client
+    if (client.whatsAppConfig) {
+      client.whatsAppConfig.webhookSecret = decrypt(
+        client.whatsAppConfig.webhookSecret,
+      );
+      client.whatsAppConfig.accessToken = ""; // Masked for security
+    }
+
     return NextResponse.json({ client });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -44,6 +60,9 @@ export async function PUT(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -58,6 +77,7 @@ export async function PUT(
       agentName,
       primaryColor,
       aiModel,
+      aiSystemPrompt, // Add custom system prompt extraction
       whatsAppConfig,
       googleSheetSync,
     } = body;
@@ -72,12 +92,13 @@ export async function PUT(
           agentName,
           primaryColor,
           aiModel,
+          aiSystemPrompt, // Add custom system prompt update
         },
       });
 
       // 2. Update WhatsApp Config
       if (whatsAppConfig) {
-        const waData: any = {
+        const waData: Prisma.WhatsAppConfigUpdateInput = {
           phoneNumberId: whatsAppConfig.phoneNumberId || "",
           wabaId: whatsAppConfig.wabaId || "",
           displayPhone: whatsAppConfig.displayPhone || "",
@@ -86,8 +107,12 @@ export async function PUT(
 
         // Update token if provided in body
         if (whatsAppConfig.accessToken) {
-          waData.accessToken = whatsAppConfig.accessToken;
+          waData.accessToken = encrypt(whatsAppConfig.accessToken);
         }
+
+        // Generate secure 32-byte webhook verification token
+        const rawSecret = crypto.randomBytes(32).toString("hex");
+        const encryptedSecret = encrypt(rawSecret);
 
         await tx.whatsAppConfig.upsert({
           where: { clientId: client.id },
@@ -95,8 +120,8 @@ export async function PUT(
             clientId: client.id,
             phoneNumberId: whatsAppConfig.phoneNumberId || "",
             wabaId: whatsAppConfig.wabaId || "",
-            accessToken: whatsAppConfig.accessToken || "",
-            webhookSecret: Math.random().toString(36).substring(2, 15),
+            accessToken: encrypt(whatsAppConfig.accessToken || ""),
+            webhookSecret: encryptedSecret,
             displayPhone: whatsAppConfig.displayPhone || "",
             greetingTemplate: whatsAppConfig.greetingTemplate || "",
           },
@@ -152,7 +177,8 @@ export async function PUT(
     });
 
     return NextResponse.json({ success: true, client: updatedClient });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

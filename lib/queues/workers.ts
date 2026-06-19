@@ -2,49 +2,69 @@
 import { boss } from "./boss";
 import { sendWhatsAppMessage } from "../whatsapp/client";
 import { prisma } from "../db";
+import { Job } from "pg-boss";
 
 export async function registerWorkers() {
   console.log("👷 Registering pg-boss worker handlers...");
 
+  interface OutboundMessagePayload {
+    clientId: string;
+    phone: string;
+    body: string;
+    messageId: string;
+  }
+
   // 1. Worker: outbound-message
   // Sends a compiled outgoing message to WhatsApp API and saves the resulting Meta ID.
   try {
-    await boss.work("outbound-message", async (job: any) => {
-      const { clientId, phone, body, messageId } = job.data;
+    await boss.work(
+      "outbound-message",
+      async (job: Job<unknown> | Job<unknown>[]) => {
+        if (Array.isArray(job)) return;
+        const { clientId, phone, body, messageId } =
+          job.data as OutboundMessagePayload;
 
-      console.log(
-        `[Worker outbound-message] Processing message ID ${messageId} to ${phone}`,
-      );
-
-      try {
-        const waMessageId = await sendWhatsAppMessage(clientId, phone, body);
-
-        if (waMessageId && messageId) {
-          await prisma.message.update({
-            where: { id: messageId },
-            data: { waMessageId },
-          });
-          console.log(
-            `[Worker outbound-message] Successfully updated message ID ${messageId} with Meta ID ${waMessageId}`,
-          );
-        }
-      } catch (err: any) {
-        console.error(
-          `[Worker outbound-message] Error in WhatsApp API call: ${err.message}`,
+        console.log(
+          `[Worker outbound-message] Processing message ID ${messageId} to ${phone}`,
         );
-        throw err; // Let pg-boss handle retry
-      }
-    });
+
+        try {
+          const waMessageId = await sendWhatsAppMessage(clientId, phone, body);
+
+          if (waMessageId && messageId) {
+            await prisma.message.update({
+              where: { id: messageId },
+              data: { waMessageId },
+            });
+            console.log(
+              `[Worker outbound-message] Successfully updated message ID ${messageId} with Meta ID ${waMessageId}`,
+            );
+          }
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error(String(err));
+          console.error(
+            `[Worker outbound-message] Error in WhatsApp API call: ${error.message}`,
+          );
+          throw err; // Let pg-boss handle retry
+        }
+      },
+    );
     console.log('✅ Worker "outbound-message" registered.');
-  } catch (err: any) {
+  } catch (err) {
     console.error('❌ Failed to register "outbound-message" worker:', err);
+  }
+
+  interface AIReplyPayload {
+    conversationId: string;
+    incomingMessage: string;
   }
 
   // 2. Worker: ai-reply
   // Evaluates query against Knowledge Base, checks handoff intent, and computes response using Groq.
   try {
-    await boss.work("ai-reply", async (job: any) => {
-      const { conversationId, incomingMessage } = job.data;
+    await boss.work("ai-reply", async (job: Job<unknown> | Job<unknown>[]) => {
+      if (Array.isArray(job)) return;
+      const { conversationId, incomingMessage } = job.data as AIReplyPayload;
       console.log(
         `[Worker ai-reply] Processing conversation ID ${conversationId}`,
       );
@@ -161,7 +181,7 @@ export async function registerWorkers() {
       );
     });
     console.log('✅ Worker "ai-reply" registered (active).');
-  } catch (err: any) {
+  } catch (err) {
     console.error('❌ Failed to register "ai-reply" worker:', err);
   }
 }

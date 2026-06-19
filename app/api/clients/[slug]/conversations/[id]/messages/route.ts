@@ -6,6 +6,7 @@ import {
   MessageSender,
   ConversationStatus,
 } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 // GET: Fetch message history for conversation
 export async function GET(
@@ -14,6 +15,9 @@ export async function GET(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -31,8 +35,9 @@ export async function GET(
     });
 
     return NextResponse.json({ messages });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -43,6 +48,9 @@ export async function POST(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -111,7 +119,8 @@ export async function POST(
       { success: true, message: result },
       { status: 201 },
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

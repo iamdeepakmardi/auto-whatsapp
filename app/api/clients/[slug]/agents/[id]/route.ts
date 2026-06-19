@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { UserRole } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 export async function DELETE(
   request: NextRequest,
@@ -9,6 +10,9 @@ export async function DELETE(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -40,8 +44,72 @@ export async function DELETE(
       success: true,
       message: "Agent deleted successfully",
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
-// app/api/cron/cleanup/route.ts
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
+    const client = await prisma.client.findUnique({
+      where: { slug },
+    });
+
+    if (!client) {
+      return NextResponse.json({ error: "Client not found" }, { status: 404 });
+    }
+
+    const user = await prisma.user.findFirst({
+      where: { id, clientId: client.id },
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: "Agent not found" }, { status: 404 });
+    }
+
+    const body = await request.json();
+    const { name, email, isActive, password } = body;
+
+    const dataToUpdate: {
+      name?: string;
+      email?: string;
+      isActive?: boolean;
+      passwordHash?: string;
+    } = {};
+    if (name !== undefined) dataToUpdate.name = name;
+    if (email !== undefined) dataToUpdate.email = email;
+    if (isActive !== undefined) dataToUpdate.isActive = isActive;
+
+    if (password) {
+      const bcrypt = await import("bcrypt");
+      dataToUpdate.passwordHash = await bcrypt.hash(password, 10);
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id },
+      data: dataToUpdate,
+    });
+
+    return NextResponse.json({
+      success: true,
+      agent: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        isActive: updatedUser.isActive,
+        role: updatedUser.role,
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

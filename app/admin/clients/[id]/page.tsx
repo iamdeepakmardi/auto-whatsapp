@@ -64,7 +64,7 @@ export default function ClientConfigurePage() {
         } else {
           setError(data.error || "Failed to fetch client details");
         }
-      } catch (err) {
+      } catch {
         setError("Network error. Failed to load client details.");
       } finally {
         setLoading(false);
@@ -101,8 +101,9 @@ export default function ClientConfigurePage() {
         const data = await finalRes.json();
         throw new Error(data.error || "Failed to save configuration");
       }
-    } catch (err: any) {
-      setError(err.message || "An error occurred during update");
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      setError(error.message || "An error occurred during update");
     } finally {
       setSubmitting(false);
     }
@@ -127,7 +128,7 @@ export default function ClientConfigurePage() {
         const data = await res.json();
         setError(data.error || "Failed to delete client");
       }
-    } catch (err) {
+    } catch {
       setError("Network error. Failed to delete.");
     }
   };

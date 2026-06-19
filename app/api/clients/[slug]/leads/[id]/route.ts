@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { LeadStatus } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 // Helper to resolve client and lead
 async function getClientAndLead(slug: string, id: string) {
@@ -28,14 +29,18 @@ export async function GET(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const res = await getClientAndLead(slug, id);
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
     }
 
     return NextResponse.json({ lead: res.lead });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -46,6 +51,9 @@ export async function PUT(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const res = await getClientAndLead(slug, id);
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
@@ -65,8 +73,9 @@ export async function PUT(
     });
 
     return NextResponse.json({ success: true, lead: updated });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -77,6 +86,9 @@ export async function DELETE(
 ) {
   try {
     const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const res = await getClientAndLead(slug, id);
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
@@ -90,7 +102,8 @@ export async function DELETE(
       success: true,
       message: "Lead deleted successfully",
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

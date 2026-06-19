@@ -1,8 +1,8 @@
-// app/api/clients/[slug]/leads/import/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { checkLeadQuota } from "@/lib/quotas";
 import { LeadStatus, ConversationStatus } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 export async function POST(
   request: NextRequest,
@@ -10,6 +10,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -35,11 +38,11 @@ export async function POST(
       );
     }
 
-    // 1. Quota Validation
     try {
       await checkLeadQuota(client.id, leads.length);
-    } catch (e: any) {
-      return NextResponse.json({ error: e.message }, { status: 429 });
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      return NextResponse.json({ error: err.message }, { status: 429 });
     }
 
     // 2. Perform bulk ingestion via transactional loop
@@ -138,7 +141,8 @@ export async function POST(
       success: true,
       summary: importSummary,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 550 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 550 });
   }
 }

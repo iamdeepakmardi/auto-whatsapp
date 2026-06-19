@@ -1,7 +1,8 @@
 // app/api/clients/[slug]/analytics/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { LeadStatus, ConversationStatus } from "@prisma/client";
+import { ConversationStatus } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
@@ -9,6 +10,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -29,6 +33,8 @@ export async function GET(
       humanConversations,
       closedConversations,
       recentConversations,
+      aiOutCount,
+      inCount,
     ] = await prisma.$transaction([
       // Total leads
       prisma.lead.count({ where: { clientId } }),
@@ -70,10 +76,26 @@ export async function GET(
           },
         },
       }),
+      // AI response count
+      prisma.message.count({
+        where: {
+          conversation: { clientId },
+          sender: "AI",
+          direction: "OUT",
+        },
+      }),
+      // Incoming message count
+      prisma.message.count({
+        where: {
+          conversation: { clientId },
+          direction: "IN",
+        },
+      }),
     ]);
 
-    // Calculate response rate (fake estimation or count AI messages relative to user messages)
-    const responseRate = 0.94; // MVP estimation
+    // Calculate real response rate
+    const responseRate =
+      inCount > 0 ? Number((aiOutCount / inCount).toFixed(2)) : 0.0;
 
     return NextResponse.json({
       metrics: {
@@ -90,7 +112,8 @@ export async function GET(
       },
       recentConversations,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

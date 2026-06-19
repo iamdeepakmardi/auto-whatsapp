@@ -8,6 +8,7 @@ import {
   MessageDirection,
   MessageSender,
 } from "@prisma/client";
+import { decrypt } from "@/lib/crypto";
 
 // GET: Verification for Meta Webhook setup
 export async function GET(request: NextRequest) {
@@ -17,9 +18,14 @@ export async function GET(request: NextRequest) {
   const challenge = searchParams.get("hub.challenge");
 
   if (mode === "subscribe" && token) {
-    // Locate client matching the verification token (webhookSecret)
-    const config = await prisma.whatsAppConfig.findFirst({
-      where: { webhookSecret: token },
+    // Locate client matching the verification token (webhookSecret) by checking all configs
+    const configs = await prisma.whatsAppConfig.findMany();
+    const config = configs.find((c) => {
+      try {
+        return decrypt(c.webhookSecret) === token;
+      } catch {
+        return false;
+      }
     });
 
     if (config) {
@@ -72,11 +78,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true }); // Acknowledge Meta to prevent webhook retries
     }
 
+    // Decrypt the webhook secret
+    const decryptedWebhookSecret = decrypt(config.webhookSecret);
+
     // Verify HMAC SHA256 Signature using client's webhook secret
     const expectedSignature =
       "sha256=" +
       crypto
-        .createHmac("sha256", config.webhookSecret)
+        .createHmac("sha256", decryptedWebhookSecret)
         .update(rawBody)
         .digest("hex");
 
@@ -95,6 +104,11 @@ export async function POST(request: NextRequest) {
     const bodyText = message.text?.body || "";
     const waMessageId = message.id;
 
+    // Get profile contact name if any
+    const contactName =
+      payload?.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name ||
+      fromPhone;
+
     // Atomically find/create lead + conversation and write message
     const result = await prisma.$transaction(async (tx) => {
       // 1. Get or create Lead
@@ -107,15 +121,22 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      let isNewLead = false;
       if (!lead) {
+        isNewLead = true;
         lead = await tx.lead.create({
           data: {
             clientId: config.clientId,
-            name: fromPhone, // Temporary placeholder name
+            name: contactName,
             phone: fromPhone,
             source: "WhatsApp Webhook",
-            status: LeadStatus.NEW,
+            status: LeadStatus.CONTACTED,
           },
+        });
+      } else if (lead.status === LeadStatus.NEW) {
+        lead = await tx.lead.update({
+          where: { id: lead.id },
+          data: { status: LeadStatus.CONTACTED },
         });
       }
 
@@ -144,15 +165,35 @@ export async function POST(request: NextRequest) {
       }
 
       // 3. Write incoming Message
-      const incomingMessage = await tx.message.create({
+      await tx.message.create({
         data: {
           conversationId: conversation.id,
           direction: MessageDirection.IN,
-          sender: MessageSender.AGENT, // Direction dictates sender, but default Agent/AI handles roles
+          sender: MessageSender.SYSTEM, // Inbound WhatsApp messages are set to SYSTEM role, avoiding AGENT/AI confusion
           body: bodyText,
           waMessageId,
         },
       });
+
+      // If it is a new lead, write the initial greeting message
+      let greetingMsg = null;
+      if (isNewLead) {
+        const greetingText = (
+          config.greetingTemplate ||
+          "Hi {name}! Thanks for your interest in {clientName}. How can I help you today?"
+        )
+          .replace("{name}", contactName)
+          .replace("{clientName}", config.client.name);
+
+        greetingMsg = await tx.message.create({
+          data: {
+            conversationId: conversation.id,
+            direction: MessageDirection.OUT,
+            sender: MessageSender.SYSTEM,
+            body: greetingText,
+          },
+        });
+      }
 
       // 4. Update Conversation timestamp
       await tx.conversation.update({
@@ -160,7 +201,13 @@ export async function POST(request: NextRequest) {
         data: { lastMessageAt: new Date() },
       });
 
-      return { conversation, lead, alreadyProcessed: false, bodyText };
+      return {
+        conversation,
+        lead,
+        alreadyProcessed: false,
+        bodyText,
+        greetingMsg,
+      };
     });
 
     if (result.alreadyProcessed) {
@@ -168,12 +215,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    const { queueOutboundMessage, queueAIReply } =
+      await import("@/lib/queues/workers");
+
+    // If we have a greeting message, queue it first
+    if (result.greetingMsg) {
+      console.log(
+        `✉️ Queuing automated greeting template for new lead: ${result.lead.phone}`,
+      );
+      await queueOutboundMessage(
+        config.clientId,
+        result.lead.phone,
+        result.greetingMsg.body,
+        result.greetingMsg.id,
+      );
+    }
+
     // 5. If conversation is OPEN (handled by AI), queue AI reply job
     if (
       result.conversation.status === ConversationStatus.OPEN &&
       config.client.aiEnabled
     ) {
-      const { queueAIReply } = await import("@/lib/queues/workers");
       await queueAIReply(result.conversation.id, result.bodyText || "");
     } else {
       console.log(
@@ -182,8 +244,9 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ ok: true });
-  } catch (error: any) {
-    console.error("❌ Inbound Webhook Handler Failed:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error("❌ Inbound Webhook Handler Failed:", err.message);
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

@@ -2,7 +2,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { checkLeadQuota } from "@/lib/quotas";
-import { LeadStatus, ConversationStatus } from "@prisma/client";
+import { LeadStatus, ConversationStatus, Prisma } from "@prisma/client";
+import { verifySession } from "@/lib/auth";
 
 // GET: Fetch paginated leads for client
 export async function GET(
@@ -11,6 +12,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const { searchParams } = new URL(request.url);
     const page = Number(searchParams.get("page")) || 1;
     const limit = Number(searchParams.get("limit")) || 25;
@@ -26,7 +30,7 @@ export async function GET(
     }
 
     // Build query conditions
-    const whereCondition: any = {
+    const whereCondition: Prisma.LeadWhereInput = {
       clientId: client.id,
     };
 
@@ -61,8 +65,9 @@ export async function GET(
         totalPages: Math.ceil(total / limit),
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -73,6 +78,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -84,8 +92,9 @@ export async function POST(
     // Quota validation
     try {
       await checkLeadQuota(client.id);
-    } catch (e: any) {
-      return NextResponse.json({ error: e.message }, { status: 429 });
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      return NextResponse.json({ error: err.message }, { status: 429 });
     }
 
     const body = await request.json();
@@ -171,7 +180,8 @@ export async function POST(
       { success: true, lead: result.lead },
       { status: 201 },
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

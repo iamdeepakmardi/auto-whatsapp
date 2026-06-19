@@ -16,7 +16,7 @@ async function checkSuperAdmin() {
 }
 
 // GET: List all clients with user/lead counts
-export async function GET(request: NextRequest) {
+export async function GET() {
   if (!(await checkSuperAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -36,8 +36,9 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json({ clients });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -156,7 +157,8 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 },
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

@@ -60,8 +60,9 @@ export async function retrieveRelevantContext(
       .join("\n\n---\n\n");
 
     return contextSegments;
-  } catch (err: any) {
-    console.error(`❌ retrieveRelevantContext failed: ${err.message}`);
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    console.error(`❌ retrieveRelevantContext failed: ${error.message}`);
     return ""; // Return empty context so fallback conversational answers can be returned
   }
 }

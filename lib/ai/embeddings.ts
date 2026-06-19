@@ -53,8 +53,9 @@ export async function getEmbedding(text: string): Promise<number[]> {
     throw new Error(
       "Invalid response structure from HuggingFace embeddings API",
     );
-  } catch (error: any) {
-    console.error(`❌ getEmbedding failed: ${error.message}`);
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error(`❌ getEmbedding failed: ${err.message}`);
     throw error;
   }
 }

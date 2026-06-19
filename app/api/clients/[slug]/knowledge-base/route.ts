@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { checkKBDocQuota, checkStorageQuota } from "@/lib/quotas";
 import { getEmbedding } from "@/lib/ai/embeddings";
+import { verifySession } from "@/lib/auth";
 
 // GET: List all knowledge base documents for a client
 export async function GET(
@@ -11,6 +12,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -34,8 +38,9 @@ export async function GET(
     });
 
     return NextResponse.json({ docs });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
@@ -46,6 +51,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
     const client = await prisma.client.findUnique({
       where: { slug },
     });
@@ -57,8 +65,9 @@ export async function POST(
     // Quotas check
     try {
       await checkKBDocQuota(client.id);
-    } catch (e: any) {
-      return NextResponse.json({ error: e.message }, { status: 429 });
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      return NextResponse.json({ error: err.message }, { status: 429 });
     }
 
     const body = await request.json();
@@ -76,18 +85,20 @@ export async function POST(
 
     try {
       await checkStorageQuota(client.id, fileSizeKB);
-    } catch (e: any) {
-      return NextResponse.json({ error: e.message }, { status: 413 });
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      return NextResponse.json({ error: err.message }, { status: 413 });
     }
 
     // Generate HuggingFace Vector embedding
     let embeddingVector: number[] | null = null;
     try {
       embeddingVector = await getEmbedding(content);
-    } catch (err: any) {
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
       console.error(
         "⚠️ Embedding generation failed. Document will be saved without embedding:",
-        err.message,
+        error.message,
       );
     }
 
@@ -113,7 +124,8 @@ export async function POST(
     }
 
     return NextResponse.json({ success: true, doc }, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

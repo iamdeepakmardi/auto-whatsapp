@@ -20,6 +20,7 @@ interface Lead {
   name: string;
   phone: string;
   status: string;
+  notes?: string | null;
 }
 
 interface Agent {
@@ -55,6 +56,7 @@ export default function ConversationsPage() {
   const [filter, setFilter] = useState<"ALL" | "OPEN" | "HUMAN" | "CLOSED">(
     "ALL",
   );
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Send state
   const [replyText, setReplyText] = useState("");
@@ -67,7 +69,7 @@ export default function ConversationsPage() {
   const fetchConversations = async () => {
     try {
       const res = await fetch(
-        `/api/clients/${clientSlug}/conversations?status=${filter}`,
+        `/api/clients/${clientSlug}/conversations?status=${filter}&query=${searchQuery}`,
       );
       const data = await res.json();
       if (res.ok) {
@@ -81,8 +83,10 @@ export default function ConversationsPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchConversations();
-  }, [filter, clientSlug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, clientSlug, searchQuery]);
 
   // 1.5. Fetch Agents list
   const fetchAgents = async () => {
@@ -99,8 +103,10 @@ export default function ConversationsPage() {
 
   useEffect(() => {
     if (clientSlug) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchAgents();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientSlug]);
 
   // 2. Fetch selected conversation messages
@@ -123,8 +129,10 @@ export default function ConversationsPage() {
 
   useEffect(() => {
     if (selectedConvoId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchMessages(selectedConvoId);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedConvoId]);
 
   // Scroll anchoring
@@ -191,6 +199,7 @@ export default function ConversationsPage() {
     return () => {
       supabase.removeChannel(channel);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientSlug]);
 
   const handleSendReply = async (e: React.FormEvent) => {
@@ -215,7 +224,7 @@ export default function ConversationsPage() {
         const data = await res.json();
         alert(data.error || "Failed to send message");
       }
-    } catch (err) {
+    } catch {
       alert("Network error. Failed to reply.");
     } finally {
       setSending(false);
@@ -244,9 +253,7 @@ export default function ConversationsPage() {
       if (res.ok) {
         fetchConversations();
         setConversations((prev) =>
-          prev.map((c) =>
-            c.id === id ? { ...c, status: targetStatus as any } : c,
-          ),
+          prev.map((c) => (c.id === id ? { ...c, status: targetStatus } : c)),
         );
       }
     } catch (err) {
@@ -284,12 +291,16 @@ export default function ConversationsPage() {
   return (
     <div className="h-[82vh] flex border border-zinc-900 bg-zinc-950 rounded-xl overflow-hidden">
       {/* Left panel - conversations list */}
-      <div className="w-76 border-r border-zinc-900 flex flex-col bg-zinc-950 shrink-0">
+      <div
+        className={`w-full md:w-76 border-r border-zinc-900 flex flex-col bg-zinc-950 shrink-0 ${selectedConvoId ? "hidden md:flex" : "flex"}`}
+      >
         <div className="p-3.5 border-b border-zinc-900 flex gap-1.5 bg-zinc-950">
-          {["ALL", "OPEN", "HUMAN", "CLOSED"].map((f: any) => (
+          {["ALL", "OPEN", "HUMAN", "CLOSED"].map((f) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() =>
+                setFilter(f as "OPEN" | "HUMAN" | "CLOSED" | "ALL")
+              }
               className={`flex-1 py-1 rounded text-[9px] font-semibold transition-colors ${
                 filter === f
                   ? "bg-zinc-100 text-zinc-950"
@@ -299,6 +310,15 @@ export default function ConversationsPage() {
               {f === "OPEN" ? "AI" : f}
             </button>
           ))}
+        </div>
+        <div className="p-3.5 border-b border-zinc-900 bg-zinc-950">
+          <input
+            type="text"
+            placeholder="Search leads..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-zinc-950 border border-zinc-900 rounded-lg py-1.5 px-3 text-xs focus:outline-none focus:border-zinc-550 text-white placeholder-zinc-650"
+          />
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-zinc-900/60">
@@ -362,18 +382,40 @@ export default function ConversationsPage() {
       </div>
 
       {/* Right panel - active message thread */}
-      <div className="flex-1 flex flex-col bg-zinc-950">
+      <div
+        className={`flex-1 flex flex-col bg-zinc-950 ${selectedConvoId ? "flex" : "hidden md:flex"}`}
+      >
         {selectedConvo ? (
           <>
             {/* Header */}
             <div className="px-6 py-4 border-b border-zinc-900 flex justify-between items-center bg-zinc-950">
-              <div>
-                <h3 className="text-sm font-bold text-white">
-                  {selectedConvo.lead.name}
-                </h3>
-                <p className="text-[9px] text-zinc-500 font-mono mt-0.5">
-                  {selectedConvo.lead.phone}
-                </p>
+              <div className="flex items-center gap-3">
+                {/* Back button for mobile */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedConvoId(null)}
+                  className="md:hidden p-1.5 rounded-lg border border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-900 text-xs font-semibold mr-1.5 transition-colors"
+                >
+                  ← Back
+                </button>
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    {selectedConvo.lead.name}
+                  </h3>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 mt-0.5">
+                    <span className="text-[9px] text-zinc-500 font-mono">
+                      {selectedConvo.lead.phone}
+                    </span>
+                    {selectedConvo.lead.notes && (
+                      <span className="text-[9px] text-zinc-400 bg-zinc-900 border border-zinc-850 px-2 py-0.5 rounded sm:ml-2">
+                        <span className="text-zinc-550 font-bold uppercase mr-1">
+                          Note:
+                        </span>
+                        {selectedConvo.lead.notes}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center gap-3">

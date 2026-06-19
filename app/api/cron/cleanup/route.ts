@@ -27,12 +27,32 @@ export async function POST(request: NextRequest) {
       `✅ Automated cleanup finished. Disabled ${result.count} expired clients.`,
     );
 
+    // Close conversations that have been inactive (lastMessageAt older than 30 days)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const closedConvos = await prisma.conversation.updateMany({
+      where: {
+        status: { in: ["OPEN", "HUMAN"] },
+        lastMessageAt: { lt: thirtyDaysAgo },
+      },
+      data: {
+        status: "CLOSED",
+      },
+    });
+
+    console.log(
+      `✅ Stale conversations cleanup finished. Closed ${closedConvos.count} conversations.`,
+    );
+
     return NextResponse.json({
       success: true,
       disabledCount: result.count,
+      closedConversationsCount: closedConvos.count,
     });
-  } catch (error: any) {
-    console.error("❌ Client cleanup cron failed:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 550 });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error("❌ Client cleanup cron failed:", err.message);
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

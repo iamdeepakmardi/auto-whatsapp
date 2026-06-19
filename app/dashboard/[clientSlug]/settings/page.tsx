@@ -1,9 +1,9 @@
 // app/dashboard/[clientSlug]/settings/page.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Phone, Sheet, Bot, Plus, Trash2 } from "lucide-react";
+import { Phone, Sheet, Bot, Plus, Trash2, Edit2 } from "lucide-react";
 
 interface WhatsAppConfig {
   phoneNumberId: string;
@@ -17,7 +17,7 @@ interface SheetSync {
   id: string;
   sheetId: string;
   sheetName: string;
-  columnMapping: any;
+  columnMapping: Record<string, string | number | null>;
 }
 
 interface AgentUser {
@@ -33,6 +33,7 @@ interface ClientInfo {
   agentName: string;
   primaryColor: string;
   aiModel: string;
+  aiSystemPrompt: string | null;
   maxAgents: number | null;
   whatsAppConfig: WhatsAppConfig | null;
   googleSheetSyncs: SheetSync[];
@@ -60,6 +61,7 @@ export default function BrokerSettingsPage() {
     agentName: "",
     primaryColor: "#3b82f6",
     aiModel: "llama-3.3-70b-versatile",
+    aiSystemPrompt: "",
   });
 
   const [whatsappData, setWhatsappData] = useState({
@@ -92,7 +94,74 @@ export default function BrokerSettingsPage() {
   const [agentSuccess, setAgentSuccess] = useState(false);
   const [addingAgent, setAddingAgent] = useState(false);
 
-  const fetchSettings = async () => {
+  // Agent edit states
+  const [showEditAgentModal, setShowEditAgentModal] = useState(false);
+  const [editingAgentId, setEditingAgentId] = useState<string | null>(null);
+  const [editAgentForm, setEditAgentForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    isActive: true,
+  });
+  const [editingAgentSaving, setEditingAgentSaving] = useState(false);
+  const [editAgentError, setEditAgentError] = useState<string | null>(null);
+
+  const handleEditAgentClick = (agent: AgentUser) => {
+    setEditingAgentId(agent.id);
+    setEditAgentForm({
+      name: agent.name,
+      email: agent.email,
+      password: "",
+      isActive: agent.isActive,
+    });
+    setEditAgentError(null);
+    setShowEditAgentModal(true);
+  };
+
+  const handleEditAgentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEditingAgentSaving(true);
+    setEditAgentError(null);
+
+    try {
+      const payload: {
+        name: string;
+        email: string;
+        isActive: boolean;
+        password?: string;
+      } = {
+        name: editAgentForm.name,
+        email: editAgentForm.email,
+        isActive: editAgentForm.isActive,
+      };
+      if (editAgentForm.password) {
+        payload.password = editAgentForm.password;
+      }
+
+      const res = await fetch(
+        `/api/clients/${clientSlug}/agents/${editingAgentId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+
+      if (res.ok) {
+        setShowEditAgentModal(false);
+        fetchSettings();
+      } else {
+        const data = await res.json();
+        setEditAgentError(data.error || "Failed to update agent");
+      }
+    } catch {
+      setEditAgentError("Network error. Please try again.");
+    } finally {
+      setEditingAgentSaving(false);
+    }
+  };
+
+  const fetchSettings = useCallback(async () => {
     try {
       const res = await fetch(`/api/clients/${clientSlug}/settings`);
       const data = await res.json();
@@ -103,6 +172,7 @@ export default function BrokerSettingsPage() {
           agentName: data.client.agentName,
           primaryColor: data.client.primaryColor || "#3b82f6",
           aiModel: data.client.aiModel,
+          aiSystemPrompt: data.client.aiSystemPrompt || "",
         });
 
         if (data.client.whatsAppConfig) {
@@ -132,16 +202,16 @@ export default function BrokerSettingsPage() {
       } else {
         setError(data.error || "Failed to load settings");
       }
-    } catch (err) {
+    } catch {
       setError("Network error. Failed to load configuration.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [clientSlug]);
 
   useEffect(() => {
     fetchSettings();
-  }, [clientSlug]);
+  }, [fetchSettings]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,7 +240,7 @@ export default function BrokerSettingsPage() {
         const data = await res.json();
         setError(data.error || "Failed to update settings");
       }
-    } catch (err) {
+    } catch {
       setError("Network error. Failed to save changes.");
     } finally {
       setSaving(false);
@@ -198,7 +268,7 @@ export default function BrokerSettingsPage() {
       } else {
         setAgentError(data.error || "Failed to add agent");
       }
-    } catch (err) {
+    } catch {
       setAgentError("Network error. Please try again.");
     } finally {
       setAddingAgent(false);
@@ -224,7 +294,7 @@ export default function BrokerSettingsPage() {
         const data = await res.json();
         alert(data.error || "Failed to delete");
       }
-    } catch (err) {
+    } catch {
       alert("Network error.");
     }
   };
@@ -442,8 +512,8 @@ export default function BrokerSettingsPage() {
                     className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
                   />
                   <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
-                    Set Google Sheet link access sharing to "Anyone with the
-                    link can view".
+                    Set Google Sheet link access sharing to &quot;Anyone with
+                    the link can view&quot;.
                   </p>
                 </div>
                 <div>
@@ -607,6 +677,27 @@ export default function BrokerSettingsPage() {
                     </option>
                   </select>
                 </div>
+                <div className="md:col-span-2">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    Custom AI System Prompt
+                  </label>
+                  <textarea
+                    rows={6}
+                    value={profileData.aiSystemPrompt}
+                    onChange={(e) =>
+                      setProfileData({
+                        ...profileData,
+                        aiSystemPrompt: e.target.value,
+                      })
+                    }
+                    placeholder="Enter custom directives, property lists, agent guidelines..."
+                    className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono leading-relaxed"
+                  />
+                  <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
+                    Overrides the default system instructions. Define custom
+                    business logic, FAQs, or rules for the AI.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -732,19 +823,152 @@ export default function BrokerSettingsPage() {
                     <span className="text-[9px] font-semibold uppercase tracking-wide bg-zinc-900 border border-zinc-800 text-zinc-450 px-2 py-0.5 rounded">
                       {u.role.replace("_", " ")}
                     </span>
-                    {u.role !== "CLIENT_ADMIN" && (
+                    {u.role !== "CLIENT_ADMIN" ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEditAgentClick(u)}
+                          className="p-1.5 rounded-lg border border-zinc-850 text-zinc-350 hover:text-white hover:bg-zinc-900 transition-colors"
+                          title="Edit agent details"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAgent(u.id)}
+                          className="p-1.5 rounded-lg border border-zinc-850 text-red-400 hover:text-red-300 hover:bg-zinc-900 transition-colors"
+                          title="Remove agent"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
                       <button
-                        onClick={() => handleDeleteAgent(u.id)}
-                        className="p-1.5 rounded-lg border border-zinc-850 text-red-400 hover:text-red-300 hover:bg-zinc-900 transition-colors"
-                        title="Remove agent"
+                        type="button"
+                        onClick={() => handleEditAgentClick(u)}
+                        className="p-1.5 rounded-lg border border-zinc-850 text-zinc-350 hover:text-white hover:bg-zinc-900 transition-colors"
+                        title="Edit details"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Edit2 className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Agent Modal */}
+      {showEditAgentModal && (
+        <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl w-full max-w-md overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+                Edit Agent Details
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowEditAgentModal(false)}
+                className="text-zinc-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleEditAgentSubmit} className="p-6 space-y-4">
+              {editAgentError && (
+                <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
+                  {editAgentError}
+                </div>
+              )}
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editAgentForm.name}
+                  onChange={(e) =>
+                    setEditAgentForm({ ...editAgentForm, name: e.target.value })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={editAgentForm.email}
+                  onChange={(e) =>
+                    setEditAgentForm({
+                      ...editAgentForm,
+                      email: e.target.value,
+                    })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  New Password (leave blank to keep current)
+                </label>
+                <input
+                  type="password"
+                  value={editAgentForm.password}
+                  onChange={(e) =>
+                    setEditAgentForm({
+                      ...editAgentForm,
+                      password: e.target.value,
+                    })
+                  }
+                  placeholder="••••••••"
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white font-mono"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="agent-active"
+                  checked={editAgentForm.isActive}
+                  onChange={(e) =>
+                    setEditAgentForm({
+                      ...editAgentForm,
+                      isActive: e.target.checked,
+                    })
+                  }
+                  className="rounded border-zinc-850 bg-zinc-950 text-white"
+                />
+                <label
+                  htmlFor="agent-active"
+                  className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
+                >
+                  Account Active / Enabled
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setShowEditAgentModal(false)}
+                  className="px-3.5 py-2 border border-zinc-800 hover:bg-zinc-800 rounded-lg text-xs text-zinc-300 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editingAgentSaving}
+                  className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
+                >
+                  {editingAgentSaving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

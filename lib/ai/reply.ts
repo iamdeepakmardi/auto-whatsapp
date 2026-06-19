@@ -16,7 +16,6 @@ interface GenerateReplyParams {
 export async function generateAIReply({
   clientId,
   leadName,
-  leadPhone,
   conversationHistory,
   context,
   userMessage,
@@ -58,7 +57,14 @@ ${context ? context : "No specific property documents found for this question."}
   const systemPrompt = client.aiSystemPrompt || defaultSystemPrompt;
 
   // 3. Assemble full prompt message arrays
-  const messages: any[] = [{ role: "system", content: systemPrompt }];
+  interface ChatCompletionMessage {
+    role: "system" | "user" | "assistant";
+    content: string;
+  }
+
+  const messages: ChatCompletionMessage[] = [
+    { role: "system", content: systemPrompt },
+  ];
 
   // Append history (last 8 messages to prevent context overflow)
   const historySlice = conversationHistory.slice(-8);
@@ -114,8 +120,9 @@ ${context ? context : "No specific property documents found for this question."}
     }
 
     return cleanedReply;
-  } catch (error: any) {
-    console.error(`❌ generateAIReply failed: ${error.message}`);
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error(`❌ generateAIReply failed: ${err.message}`);
     throw error;
   }
 }

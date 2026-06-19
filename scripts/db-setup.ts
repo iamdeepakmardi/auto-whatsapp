@@ -35,8 +35,9 @@ async function runSetup() {
         WITH (lists = 50);
       `);
       console.log("✅ Vector index verified.");
-    } catch (e: any) {
-      console.log(`⚠️ Notice on index creation: ${e.message}`);
+    } catch (e) {
+      const errMessage = e instanceof Error ? e.message : String(e);
+      console.log(`⚠️ Notice on index creation: ${errMessage}`);
     }
 
     // 3. Configure Supabase Realtime replication publication
@@ -63,25 +64,28 @@ async function runSetup() {
           console.log(
             `✅ Added table "${table}" to supabase_realtime publication.`,
           );
-        } catch (err: any) {
-          if (err.message.includes("already exists in publication")) {
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error(String(err));
+          if (error.message.includes("already exists in publication")) {
             console.log(
               `ℹ️ Table "${table}" is already in supabase_realtime publication.`,
             );
           } else {
             console.warn(
-              `⚠️ Warning adding table "${table}" to replication: ${err.message}`,
+              `⚠️ Warning adding table "${table}" to replication: ${error.message}`,
             );
           }
         }
       }
-    } catch (e: any) {
-      console.error(`❌ Failed to configure Realtime: ${e.message}`);
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      console.error(`❌ Failed to configure Realtime: ${error.message}`);
     }
 
     console.log("🎉 Database setup complete!");
-  } catch (err: any) {
-    console.error("❌ Database setup failed:", err);
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    console.error("❌ Database setup failed:", error.message);
   } finally {
     await client.end();
   }
