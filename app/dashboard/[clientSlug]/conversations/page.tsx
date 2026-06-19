@@ -22,12 +22,24 @@ interface Lead {
   status: string;
 }
 
+interface Agent {
+  id: string;
+  name: string;
+  email: string;
+}
+
 interface Conversation {
   id: string;
   status: "OPEN" | "HUMAN" | "CLOSED";
   lastMessageAt: string;
   lead: Lead;
   messages: Message[];
+  agentAssignment?: {
+    agent: {
+      id: string;
+      name: string;
+    };
+  } | null;
 }
 
 export default function ConversationsPage() {
@@ -35,6 +47,7 @@ export default function ConversationsPage() {
   const clientSlug = params.clientSlug as string;
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
   const [selectedConvoId, setSelectedConvoId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -70,6 +83,25 @@ export default function ConversationsPage() {
   useEffect(() => {
     fetchConversations();
   }, [filter, clientSlug]);
+
+  // 1.5. Fetch Agents list
+  const fetchAgents = async () => {
+    try {
+      const res = await fetch(`/api/clients/${clientSlug}/agents`);
+      const data = await res.json();
+      if (res.ok) {
+        setAgents(data.agents || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch agents:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (clientSlug) {
+      fetchAgents();
+    }
+  }, [clientSlug]);
 
   // 2. Fetch selected conversation messages
   const fetchMessages = async (convoId: string) => {
@@ -190,9 +222,14 @@ export default function ConversationsPage() {
     }
   };
 
-  const handleTakeover = async (id: string, currentStatus: string) => {
+  const handleTakeover = async (
+    id: string,
+    currentStatus: string,
+    explicitStatus?: "OPEN" | "HUMAN" | "CLOSED",
+  ) => {
     setTakeoverLoading(true);
-    const targetStatus = currentStatus === "HUMAN" ? "OPEN" : "HUMAN";
+    const targetStatus =
+      explicitStatus || (currentStatus === "HUMAN" ? "OPEN" : "HUMAN");
 
     try {
       const res = await fetch(
@@ -207,13 +244,38 @@ export default function ConversationsPage() {
       if (res.ok) {
         fetchConversations();
         setConversations((prev) =>
-          prev.map((c) => (c.id === id ? { ...c, status: targetStatus } : c)),
+          prev.map((c) =>
+            c.id === id ? { ...c, status: targetStatus as any } : c,
+          ),
         );
       }
     } catch (err) {
       console.error(err);
     } finally {
       setTakeoverLoading(false);
+    }
+  };
+
+  const handleAssignAgent = async (convoId: string, agentId: string) => {
+    try {
+      const res = await fetch(
+        `/api/clients/${clientSlug}/conversations/${convoId}/assign`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ agentId, note: "Assigned via dashboard" }),
+        },
+      );
+
+      if (res.ok) {
+        fetchConversations();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Failed to assign agent");
+      }
+    } catch (err) {
+      console.error("Error assigning agent:", err);
+      alert("Network error. Failed to assign agent.");
     }
   };
 
@@ -315,6 +377,28 @@ export default function ConversationsPage() {
               </div>
 
               <div className="flex items-center gap-3">
+                {/* Agent Assignment Dropdown */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider">
+                    Assign:
+                  </span>
+                  <select
+                    value={selectedConvo.agentAssignment?.agent?.id || ""}
+                    onChange={(e) =>
+                      handleAssignAgent(selectedConvo.id, e.target.value)
+                    }
+                    className="bg-zinc-950 border border-zinc-850 rounded-lg py-1 px-2.5 text-xs text-zinc-300 focus:outline-none focus:border-zinc-550 font-sans"
+                  >
+                    <option value="">Unassigned</option>
+                    {agents.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Takeover Toggle */}
                 <button
                   onClick={() =>
                     handleTakeover(selectedConvo.id, selectedConvo.status)
@@ -335,6 +419,37 @@ export default function ConversationsPage() {
                     ? "Handoff Active (Human)"
                     : "Let AI Respond"}
                 </button>
+
+                {/* Close/Reopen Toggle */}
+                {selectedConvo.status !== "CLOSED" ? (
+                  <button
+                    onClick={() =>
+                      handleTakeover(
+                        selectedConvo.id,
+                        selectedConvo.status,
+                        "CLOSED",
+                      )
+                    }
+                    disabled={takeoverLoading}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-zinc-800 text-red-400 hover:text-red-300 hover:bg-zinc-900 bg-zinc-950 transition-colors"
+                  >
+                    Close Chat
+                  </button>
+                ) : (
+                  <button
+                    onClick={() =>
+                      handleTakeover(
+                        selectedConvo.id,
+                        selectedConvo.status,
+                        "OPEN",
+                      )
+                    }
+                    disabled={takeoverLoading}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-zinc-800 text-green-400 hover:text-green-300 hover:bg-zinc-900 bg-zinc-950 transition-colors"
+                  >
+                    Reopen Chat
+                  </button>
+                )}
               </div>
             </div>
 
