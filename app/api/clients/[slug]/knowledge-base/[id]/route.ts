@@ -1,0 +1,140 @@
+// app/api/clients/[slug]/knowledge-base/[id]/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getEmbedding } from "@/lib/ai/embeddings";
+import { checkStorageQuota } from "@/lib/quotas";
+
+// Helper to resolve client and doc
+async function getClientAndDoc(slug: string, id: string) {
+  const client = await prisma.client.findUnique({
+    where: { slug },
+  });
+
+  if (!client) return { error: "Client not found", status: 404 };
+
+  const doc = await prisma.knowledgeBaseDoc.findFirst({
+    where: { id, clientId: client.id },
+  });
+
+  if (!doc) return { error: "Document not found", status: 404 };
+
+  return { client, doc };
+}
+
+// GET: Fetch individual document
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const res = await getClientAndDoc(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    return NextResponse.json({ doc: res.doc });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// PUT: Update document and recompute vector embedding
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const res = await getClientAndDoc(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    const { client, doc } = res;
+    const body = await request.json();
+    const { title, content, fileUrl } = body;
+
+    if (!title || !content) {
+      return NextResponse.json(
+        { error: "Title and content are required" },
+        { status: 400 },
+      );
+    }
+
+    const newFileSizeKB =
+      Math.round(Buffer.byteLength(content, "utf8") / 1024) || 1;
+    const sizeDifference = newFileSizeKB - (doc.fileSizeKB || 0);
+
+    // Validate storage quota if file size increased
+    if (sizeDifference > 0) {
+      try {
+        await checkStorageQuota(client.id, sizeDifference);
+      } catch (e: any) {
+        return NextResponse.json({ error: e.message }, { status: 413 });
+      }
+    }
+
+    // Re-generate vector embedding if content changed
+    let embeddingVector: number[] | null = null;
+    if (content !== doc.content) {
+      try {
+        embeddingVector = await getEmbedding(content);
+      } catch (err: any) {
+        console.error(
+          "⚠️ Re-indexing failed. Embedding will remain unchanged:",
+          err.message,
+        );
+      }
+    }
+
+    const updated = await prisma.knowledgeBaseDoc.update({
+      where: { id },
+      data: {
+        title,
+        content,
+        fileUrl: fileUrl || null,
+        fileSizeKB: newFileSizeKB,
+      },
+    });
+
+    // Write updated vector embedding to pgvector column
+    if (embeddingVector && embeddingVector.length > 0) {
+      const vectorString = `[${embeddingVector.join(",")}]`;
+      await prisma.$executeRawUnsafe(
+        `UPDATE knowledge_base_docs SET embedding = $1::vector WHERE id = $2;`,
+        vectorString,
+        id,
+      );
+    }
+
+    return NextResponse.json({ success: true, doc: updated });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// DELETE: Deletes document
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const res = await getClientAndDoc(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    await prisma.knowledgeBaseDoc.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Document deleted successfully",
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

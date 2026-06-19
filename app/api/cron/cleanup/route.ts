@@ -1,0 +1,38 @@
+// app/api/cron/cleanup/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+
+export async function POST(request: NextRequest) {
+  try {
+    const cronSecret = request.headers.get("x-cron-secret");
+
+    if (!cronSecret || cronSecret !== process.env.CRON_SECRET) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    console.log("🧹 Running automated client expiry cleanup cron...");
+
+    const now = new Date();
+    const result = await prisma.client.updateMany({
+      where: {
+        expiresAt: { lt: now },
+        isActive: true,
+      },
+      data: {
+        isActive: false, // Automatically disable expired accounts
+      },
+    });
+
+    console.log(
+      `✅ Automated cleanup finished. Disabled ${result.count} expired clients.`,
+    );
+
+    return NextResponse.json({
+      success: true,
+      disabledCount: result.count,
+    });
+  } catch (error: any) {
+    console.error("❌ Client cleanup cron failed:", error.message);
+    return NextResponse.json({ error: error.message }, { status: 550 });
+  }
+}

@@ -1,0 +1,96 @@
+// app/api/clients/[slug]/leads/[id]/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { LeadStatus } from "@prisma/client";
+
+// Helper to resolve client and lead
+async function getClientAndLead(slug: string, id: string) {
+  const client = await prisma.client.findUnique({
+    where: { slug },
+  });
+
+  if (!client) return { error: "Client not found", status: 404 };
+
+  const lead = await prisma.lead.findFirst({
+    where: { id, clientId: client.id },
+    include: { conversation: true },
+  });
+
+  if (!lead) return { error: "Lead not found", status: 404 };
+
+  return { client, lead };
+}
+
+// GET: Fetch individual lead details
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const res = await getClientAndLead(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    return NextResponse.json({ lead: res.lead });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// PUT: Update lead details (e.g. status, notes, tags)
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const res = await getClientAndLead(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    const body = await request.json();
+    const { name, email, notes, status } = body;
+
+    const updated = await prisma.lead.update({
+      where: { id },
+      data: {
+        name,
+        email: email || null,
+        notes: notes || null,
+        status: status ? (status as LeadStatus) : undefined,
+      },
+    });
+
+    return NextResponse.json({ success: true, lead: updated });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// DELETE: Deletes lead and cascades to conversation / messages
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const res = await getClientAndLead(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    await prisma.lead.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Lead deleted successfully",
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
