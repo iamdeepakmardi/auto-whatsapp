@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Plus, Trash2, Edit2, Search, FileText } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 interface KBDoc {
   id: string;
@@ -36,6 +37,58 @@ export default function KnowledgeBasePage() {
   });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [imageUploading, setImageUploading] = useState(false);
+  const [videoUploading, setVideoUploading] = useState(false);
+
+  const handleFileUpload = async (file: File, type: "image" | "video") => {
+    const isImage = type === "image";
+    if (isImage) {
+      setImageUploading(true);
+    } else {
+      setVideoUploading(true);
+    }
+    setSaveError(null);
+
+    try {
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${clientSlug}-${type}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
+      const filePath = `${fileName}`;
+
+      // Upload file to Supabase storage bucket "kb-media"
+      const { error: uploadError } = await supabase.storage
+        .from("kb-media")
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from("kb-media")
+        .getPublicUrl(filePath);
+
+      const publicUrl = urlData.publicUrl;
+
+      setDocForm((prev) => ({
+        ...prev,
+        [isImage ? "imageUrl" : "videoUrl"]: publicUrl,
+      }));
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      setSaveError(`Failed to upload ${type}: ${errorMsg}`);
+    } finally {
+      if (isImage) {
+        setImageUploading(false);
+      } else {
+        setVideoUploading(false);
+      }
+    }
+  };
 
   const fetchDocs = async () => {
     setLoading(true);
@@ -325,33 +378,91 @@ export default function KnowledgeBasePage() {
                 />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Image Upload Area */}
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    Property Image URL (Optional)
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                    Property Image (Supabase Storage)
                   </label>
-                  <input
-                    type="url"
-                    value={docForm.imageUrl}
-                    onChange={(e) =>
-                      setDocForm({ ...docForm, imageUrl: e.target.value })
-                    }
-                    placeholder="https://example.com/property.jpg"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
-                  />
+                  {docForm.imageUrl ? (
+                    <div className="flex items-center gap-3 bg-zinc-950 border border-zinc-850 rounded-lg p-2.5">
+                      <div className="relative h-12 w-20 rounded border border-zinc-800 overflow-hidden shrink-0 bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={docForm.imageUrl}
+                          alt="Uploaded Preview"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[10px] text-green-400 font-semibold">✓ Uploaded successfully</p>
+                        <button
+                          type="button"
+                          onClick={() => setDocForm((prev) => ({ ...prev, imageUrl: "" }))}
+                          className="text-[10px] text-red-400 hover:text-red-300 font-medium mt-0.5 underline transition-colors"
+                        >
+                          Remove image
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center border border-dashed border-zinc-800 hover:border-zinc-700 bg-zinc-950 rounded-lg p-5 cursor-pointer transition-colors text-center">
+                      <span className="text-[11px] font-semibold text-zinc-300">
+                        {imageUploading ? "Uploading image..." : "Upload Property Image"}
+                      </span>
+                      <span className="text-[9px] text-zinc-500 mt-1">PNG, JPG, WebP up to 10MB</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload(file, "image");
+                        }}
+                        className="hidden"
+                        disabled={imageUploading}
+                      />
+                    </label>
+                  )}
                 </div>
+
+                {/* Video Upload Area */}
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    Property Video URL (Optional)
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                    Property Walkthrough Video (Supabase Storage)
                   </label>
-                  <input
-                    type="url"
-                    value={docForm.videoUrl}
-                    onChange={(e) =>
-                      setDocForm({ ...docForm, videoUrl: e.target.value })
-                    }
-                    placeholder="https://example.com/walkthrough.mp4"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
-                  />
+                  {docForm.videoUrl ? (
+                    <div className="flex items-center gap-3 bg-zinc-950 border border-zinc-850 rounded-lg p-2.5">
+                      <div className="h-12 w-20 rounded border border-zinc-800 bg-zinc-900 flex items-center justify-center shrink-0 text-lg">
+                        🎥
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[10px] text-green-400 font-semibold">✓ Video uploaded</p>
+                        <button
+                          type="button"
+                          onClick={() => setDocForm((prev) => ({ ...prev, videoUrl: "" }))}
+                          className="text-[10px] text-red-400 hover:text-red-300 font-medium mt-0.5 underline transition-colors"
+                        >
+                          Remove video
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center border border-dashed border-zinc-800 hover:border-zinc-700 bg-zinc-950 rounded-lg p-5 cursor-pointer transition-colors text-center">
+                      <span className="text-[11px] font-semibold text-zinc-300">
+                        {videoUploading ? "Uploading video..." : "Upload Walkthrough Video"}
+                      </span>
+                      <span className="text-[9px] text-zinc-550 mt-1">MP4 up to 50MB</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload(file, "video");
+                        }}
+                        className="hidden"
+                        disabled={videoUploading}
+                      />
+                    </label>
+                  )}
                 </div>
               </div>
               <div className="flex justify-end gap-2.5 pt-4 border-t border-zinc-800">
