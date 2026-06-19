@@ -592,7 +592,7 @@ export default function LeadsDashboardPage() {
                 {/* Headers preview & Column mapping dropdowns */}
                 {csvHeaders.length > 0 && (
                   <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl space-y-4">
-                    <h3 className="text-xs font-bold text-white uppercase tracking-wider text-[10px] text-blue-400 border-b border-slate-850 pb-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[10px] text-blue-400 border-b border-slate-850 pb-2">
                       Header Column Mapping
                     </h3>
                     <div className="grid grid-cols-2 gap-4">

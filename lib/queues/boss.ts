@@ -21,6 +21,13 @@ export async function startQueue() {
     await boss.start();
     isStarted = true;
     console.log("✅ Task queue started.");
+
+    // Explicitly initialize/declare queues
+    console.log("📦 Creating pg-boss queues...");
+    await boss.createQueue("outbound-message");
+    await boss.createQueue("ai-reply");
+    console.log("✅ Queues created successfully.");
+
     return boss;
   } catch (err) {
     console.error("❌ Failed to start pg-boss task queue:", err);
