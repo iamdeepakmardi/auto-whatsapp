@@ -1,10 +1,12 @@
-# Database Schema
+# Database Schema (Updated for Free Stack)
 
 ## Technology
-- **PostgreSQL 16** with **pgvector** extension (for KB embeddings)
+- **Supabase** (PostgreSQL 15 + pgvector built-in)
 - **Prisma ORM** for type-safe queries and migrations
+- **pgvector** for knowledge-base embedding search (already enabled in Supabase)
+- **pg-boss** uses its own tables (auto-created) in the same database
 
-## Full Prisma Schema
+## Updated Prisma Schema
 
 ```prisma
 // packages/db/schema.prisma
@@ -56,19 +58,42 @@ enum MessageSender {
 }
 
 // ─────────────────────────────────────────────
-// CLIENT (Tenant)
+// CLIENT (Tenant) — includes admin quota fields
 // ─────────────────────────────────────────────
 
 model Client {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique  // used in URLs: /dashboard/acme-realty
-  logoUrl     String?
-  primaryColor String? @default("#2563EB")
-  agentName   String   @default("Alex")  // AI persona name
-  timezone    String   @default("Asia/Kolkata")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String    @id @default(cuid())
+  name         String
+  slug         String    @unique  // URL slug: /dashboard/acme-realty
+  logoUrl      String?
+  primaryColor String?   @default("#2563EB")
+  agentName    String    @default("Alex")  // AI persona name
+  timezone     String    @default("Asia/Kolkata")
+
+  // ── Admin-controlled quota fields ─────────────
+  isActive       Boolean   @default(true)    // Master on/off switch
+  expiresAt      DateTime?                   // Auto-disable after this date
+  plan           String    @default("starter") // Label: starter/growth/pro/custom
+  billingNote    String?                     // Your private note: "Paying ₹2000/mo UPI"
+  
+  // Feature flags (you toggle these per client)
+  aiEnabled          Boolean @default(true)
+  whatsappEnabled    Boolean @default(true)
+  sheetsEnabled      Boolean @default(true)
+  csvImportEnabled   Boolean @default(true)
+  
+  // Usage limits (null = unlimited)
+  maxLeads      Int?     // e.g. 500
+  maxAgents     Int?     // e.g. 3
+  maxKBDocs     Int?     // e.g. 20
+  maxStorageMB  Int?     // e.g. 100 (for file uploads in KB)
+
+  // AI config (per-client model selection)
+  aiModel       String   @default("llama-3.3-70b-versatile")
+  aiSystemPrompt String? // Override the default prompt template
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   // Relations
   users              User[]
@@ -76,7 +101,7 @@ model Client {
   conversations      Conversation[]
   knowledgeBaseDocs  KnowledgeBaseDoc[]
   whatsAppConfig     WhatsAppConfig?
-  googleSheetSync    GoogleSheetSync[]
+  googleSheetSyncs   GoogleSheetSync[]
 
   @@map("clients")
 }
@@ -93,11 +118,12 @@ model User {
   name         String
   role         UserRole @default(AGENT)
   avatarUrl    String?
+  isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   // Relations
-  client          Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client           Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   agentAssignments AgentAssignment[]
 
   @@map("users")
@@ -108,24 +134,24 @@ model User {
 // ─────────────────────────────────────────────
 
 model Lead {
-  id           String     @id @default(cuid())
-  clientId     String
-  name         String
-  phone        String                // normalized E.164 format e.g. +919876543210
-  email        String?
-  source       String?               // "Google Sheets", "Manual", etc.
-  status       LeadStatus @default(NEW)
-  metadata     Json?                 // arbitrary extra fields from sheet
-  notes        String?
-  sheetRowId   String?               // original sheet row identifier for dedup
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id         String     @id @default(cuid())
+  clientId   String
+  name       String
+  phone      String     // normalized E.164 e.g. +919876543210
+  email      String?
+  source     String?    // "Google Sheets", "CSV", "Manual", "WhatsApp"
+  status     LeadStatus @default(NEW)
+  metadata   Json?      // extra fields from sheet/CSV
+  notes      String?
+  sheetRowId String?    // for Google Sheets dedup
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
 
   // Relations
   client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
   conversation Conversation?
 
-  @@unique([clientId, phone])        // dedup by phone per client
+  @@unique([clientId, phone])   // dedup by phone per client
   @@map("leads")
 }
 
@@ -134,13 +160,13 @@ model Lead {
 // ─────────────────────────────────────────────
 
 model Conversation {
-  id          String             @id @default(cuid())
-  leadId      String             @unique
-  clientId    String
-  status      ConversationStatus @default(OPEN)
+  id            String             @id @default(cuid())
+  leadId        String             @unique
+  clientId      String
+  status        ConversationStatus @default(OPEN)
   lastMessageAt DateTime?
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
   // Relations
   lead            Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
@@ -176,14 +202,16 @@ model Message {
 // ─────────────────────────────────────────────
 
 model KnowledgeBaseDoc {
-  id        String                       @id @default(cuid())
+  id        String                        @id @default(cuid())
   clientId  String
   title     String
-  content   String                       // Full text
-  embedding Unsupported("vector(1536)")? // OpenAI text-embedding-3-small
-  fileUrl   String?                      // If uploaded as file
-  createdAt DateTime                     @default(now())
-  updatedAt DateTime                     @updatedAt
+  content   String                        // Full text
+  // 384-dim vector from HuggingFace all-MiniLM-L6-v2
+  embedding Unsupported("vector(384)")?
+  fileUrl   String?                       // Supabase Storage URL if uploaded
+  fileSizeKB Int?                         // Track storage usage
+  createdAt DateTime                      @default(now())
+  updatedAt DateTime                      @updatedAt
 
   // Relations
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
@@ -196,15 +224,16 @@ model KnowledgeBaseDoc {
 // ─────────────────────────────────────────────
 
 model WhatsAppConfig {
-  id             String   @id @default(cuid())
-  clientId       String   @unique
-  phoneNumberId  String   // Meta phone number ID
-  wabaId         String   // WhatsApp Business Account ID
-  accessToken    String   // Meta access token (encrypted at rest)
-  webhookSecret  String   // For HMAC verification
-  displayPhone   String   // Human-readable phone e.g. +91 98765 43210
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String   @id @default(cuid())
+  clientId      String   @unique
+  phoneNumberId String   // Meta phone number ID
+  wabaId        String   // WhatsApp Business Account ID
+  accessToken   String   // Meta access token (store encrypted)
+  webhookSecret String   // For HMAC verification
+  displayPhone  String   // Human-readable: +91 98765 43210
+  greetingTemplate String @default("Hi {name}! Thanks for your interest in {clientName}. How can I help you today?")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relations
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
@@ -237,11 +266,12 @@ model AgentAssignment {
 model GoogleSheetSync {
   id            String    @id @default(cuid())
   clientId      String
-  sheetId       String                 // Google Sheet ID from URL
+  sheetId       String    // Google Sheet ID from URL
   sheetName     String    @default("Sheet1")
-  columnMapping Json                   // { name: "A", phone: "B", email: "C", ... }
+  columnMapping Json      // { "name": 0, "phone": 1, "email": 2, "source": 3 }
   lastSyncedAt  DateTime?
   lastSyncCount Int?
+  isActive      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -252,30 +282,49 @@ model GoogleSheetSync {
 }
 ```
 
-## Column Mapping Format
+## Key Schema Changes from v1
 
-```json
-{
-  "name": 0,
-  "phone": 1,
-  "email": 2,
-  "source": 3,
-  "notes": 4
-}
-```
+| Change | Reason |
+|---|---|
+| Added `isActive`, `expiresAt`, `plan`, `billingNote` to `Client` | Admin control without payments |
+| Added `maxLeads`, `maxAgents`, `maxKBDocs`, `maxStorageMB` to `Client` | Quota enforcement |
+| Added `aiEnabled`, `whatsappEnabled`, `sheetsEnabled` flags | Feature toggling per client |
+| Added `aiModel`, `aiSystemPrompt` to `Client` | Per-client AI customization |
+| Changed embedding to `vector(384)` from `vector(1536)` | HuggingFace MiniLM vs OpenAI |
+| Added `greetingTemplate` to `WhatsAppConfig` | Per-client first-message customization |
+| Added `fileSizeKB` to `KnowledgeBaseDoc` | Track storage usage against quota |
 
-Zero-indexed column numbers. The sync job uses this map to normalize each row.
-
-## pgvector Setup
+## Supabase Setup (one-time)
 
 ```sql
--- Run once after DB creation
-CREATE EXTENSION IF NOT EXISTS vector;
+-- pgvector is already enabled in Supabase
+-- Run after migrations:
 
--- Similarity search index (IVFFlat, tune lists based on doc count)
+-- Cosine similarity index for KB search (tune lists to doc count)
 CREATE INDEX ON knowledge_base_docs 
 USING ivfflat (embedding vector_cosine_ops) 
-WITH (lists = 100);
+WITH (lists = 50);
+
+-- Enable Realtime for these tables
+ALTER PUBLICATION supabase_realtime ADD TABLE messages;
+ALTER PUBLICATION supabase_realtime ADD TABLE conversations;
+ALTER PUBLICATION supabase_realtime ADD TABLE leads;
+```
+
+## Admin Quota Fields — Full Explanation
+
+```
+isActive: false         → Login blocked, API returns 403 for all client routes
+expiresAt: past date    → Same as isActive=false, but auto-expires
+plan: "starter"         → Your label only, no automated behavior
+billingNote: "..."      → Visible only in super-admin panel
+maxLeads: 500           → 501st lead import returns 429 Too Many Requests  
+maxAgents: 3            → 4th agent invite returns 429
+maxKBDocs: 20           → 21st doc create returns 429
+maxStorageMB: 100       → File upload returns 413 if total exceeds limit
+aiEnabled: false        → AI replies disabled; incoming msgs notify agent only
+whatsappEnabled: false  → All WhatsApp sends blocked
+sheetsEnabled: false    → Sheet sync UI hidden + API returns 403
 ```
 
 ## ER Diagram
@@ -288,3 +337,17 @@ Client ──┬── User (many)
          ├── WhatsAppConfig (1)
          └── GoogleSheetSync (many)
 ```
+
+## Column Mapping Format (Sheets + CSV)
+
+Both Google Sheets and CSV import use the same mapping format:
+```json
+{
+  "name": 0,
+  "phone": 1,
+  "email": 2,
+  "source": 3,
+  "notes": 4
+}
+```
+Zero-indexed column numbers. Null means that field is not in the source.
