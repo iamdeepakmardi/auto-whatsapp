@@ -135,11 +135,17 @@ async function main() {
       title: "Acme Green Heights Project Details",
       content:
         "Acme Green Heights is a luxury residential project located in Whitefield, Bangalore. It offers spacious 2 BHK (1200 sqft) and 3 BHK (1800 sqft) apartments. The pricing starts at ₹1.2 Crores for 2 BHK and ₹1.8 Crores for 3 BHK. Amenities include a swimming pool, clubhouse, state-of-the-art gym, and 24/7 security. Possession is scheduled for December 2027.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80",
+      videoUrl:
+        "https://assets.mixkit.co/videos/preview/mixkit-modern-apartment-building-exterior-41559-large.mp4",
     },
     {
       title: "Acme Green Heights Pricing and Payment Plans",
       content:
         "Payment plan is construction-linked. Booking amount is 10%. 20% on foundation. 10% on casting of first slab. 10% on brickwork. Rest on possession. Dedicated covered parking is included in the base price. GST is 5% extra. Registry and stamp duty charges are extra as per actual government rates.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80",
     },
   ];
 
@@ -149,6 +155,8 @@ async function main() {
         clientId: client.id,
         title: doc.title,
         content: doc.content,
+        imageUrl: doc.imageUrl || null,
+        videoUrl: doc.videoUrl || null,
       },
     });
   }

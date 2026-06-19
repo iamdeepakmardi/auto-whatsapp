@@ -191,6 +191,8 @@ model Message {
   waMessageId    String?          @unique  // Meta's message ID
   isRead         Boolean          @default(false)
   timestamp      DateTime         @default(now())
+  mediaUrl       String?
+  mediaType      String?          // "image" | "video" | "document"
 
   // Relations
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -211,6 +213,8 @@ model KnowledgeBaseDoc {
   embedding Unsupported("vector(384)")?
   fileUrl   String?                       // Supabase Storage URL if uploaded
   fileSizeKB Int?                         // Track storage usage
+  imageUrl  String?                       // Image URL (optional)
+  videoUrl  String?                       // Video URL (optional)
   createdAt DateTime                      @default(now())
   updatedAt DateTime                      @updatedAt
 

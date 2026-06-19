@@ -30,6 +30,8 @@ export async function GET(
         title: true,
         content: true,
         fileUrl: true,
+        imageUrl: true,
+        videoUrl: true,
         fileSizeKB: true,
         createdAt: true,
         updatedAt: true,
@@ -71,7 +73,7 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { title, content, fileUrl } = body;
+    const { title, content, fileUrl, imageUrl, videoUrl } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -109,6 +111,8 @@ export async function POST(
         title,
         content,
         fileUrl: fileUrl || null,
+        imageUrl: imageUrl || null,
+        videoUrl: videoUrl || null,
         fileSizeKB,
       },
     });

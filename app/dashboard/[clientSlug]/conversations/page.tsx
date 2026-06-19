@@ -14,6 +14,8 @@ interface Message {
   body: string;
   timestamp: string;
   waMessageId?: string | null;
+  mediaUrl?: string | null;
+  mediaType?: string | null;
 }
 
 interface Lead {
@@ -531,6 +533,36 @@ export default function ConversationsPage() {
                             })}
                           </span>
                         </div>
+                        {msg.mediaUrl && (
+                          <div className="mb-2 max-w-full rounded-lg overflow-hidden border border-zinc-800 bg-zinc-950">
+                            {msg.mediaType === "image" ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={msg.mediaUrl}
+                                alt="Message media attachment"
+                                className="max-h-60 w-full object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                                onClick={() =>
+                                  window.open(msg.mediaUrl!, "_blank")
+                                }
+                              />
+                            ) : msg.mediaType === "video" ? (
+                              <video
+                                src={msg.mediaUrl}
+                                controls
+                                className="max-h-60 w-full object-contain"
+                              />
+                            ) : (
+                              <a
+                                href={msg.mediaUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-2 p-2.5 hover:bg-zinc-900 transition-colors text-[11px] font-medium text-zinc-300"
+                              >
+                                📂 View Document Brochure
+                              </a>
+                            )}
+                          </div>
+                        )}
                         <p className="leading-relaxed whitespace-pre-wrap">
                           {msg.body}
                         </p>

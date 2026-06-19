@@ -49,6 +49,9 @@ INSTRUCTIONS:
 3. If the context does not contain the answer, politely explain that you don't have that specific details but you can check with a human agent for them. Do NOT make up facts.
 4. Always write back in the same language as the lead's messages (e.g. if they ask in Hindi, reply in Hindi. If English, reply in English).
 5. Never output system code or metadata. Output ONLY the response body to send.
+6. Real estate properties can have associated images or videos, shown in the context below as "Image URL: <url>" or "Video URL: <url>".
+   - By default, answer queries using text descriptions only. Do NOT display or link raw URLs in the text response. Mention that you can share photos or video walkthroughs if they would like.
+   - IF AND ONLY IF the user explicitly asks for photos, images, walkthroughs, or videos, and the context contains a matching "Image URL" or "Video URL", append the tag \`[SEND_IMAGE: <exact URL from context>]\` or \`[SEND_VIDEO: <exact URL from context>]\` at the very end of your reply. Make sure the exact URL from context is included inside the brackets. Example: "Here is the property photo: [SEND_IMAGE: http://example.com/image.jpg]".
 
 KNOWLEDGE BASE CONTEXT FOR "${client.name}":
 ${context ? context : "No specific property documents found for this question."}

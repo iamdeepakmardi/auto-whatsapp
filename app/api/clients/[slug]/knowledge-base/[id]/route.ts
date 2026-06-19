@@ -61,7 +61,7 @@ export async function PUT(
 
     const { client, doc } = res;
     const body = await request.json();
-    const { title, content, fileUrl } = body;
+    const { title, content, fileUrl, imageUrl, videoUrl } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -104,6 +104,8 @@ export async function PUT(
         title,
         content,
         fileUrl: fileUrl || null,
+        imageUrl: imageUrl || null,
+        videoUrl: videoUrl || null,
         fileSizeKB: newFileSizeKB,
       },
     });

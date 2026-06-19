@@ -87,13 +87,15 @@
 6. pg-boss ai-reply worker:
    a. Fetch last 10 messages for context
    b. Embed user message via HuggingFace API
-   c. Similarity search KnowledgeBaseDoc for this client (pgvector)
+   c. Similarity search KnowledgeBaseDoc for this client (pgvector) - includes imageUrl and videoUrl in RAG search context
    d. Detect handoff intent (keywords + LLM)
    e. If handoff → set status=HUMAN, broadcast to Supabase Realtime
-   f. If no handoff → call Groq API → store AI reply as Message (OUT)
-   g. Insert outbound-message job via pg-boss
-7. pg-boss outbound-message worker → POST to Meta Cloud API
-8. Supabase Realtime broadcasts new message to dashboard
+   f. If no handoff → call Groq API. Prompt instructs agent to append `[SEND_IMAGE: <url>]` or `[SEND_VIDEO: <url>]` only if explicitly requested.
+   g. Parse AI reply for media trigger tags. Extract `mediaUrl` and `mediaType` and strip tags from text.
+   h. Store AI reply as Message (OUT) in DB with `mediaUrl` and `mediaType` columns populated.
+   i. Insert outbound-message job (including media properties) via pg-boss
+7. pg-boss outbound-message worker → POST to Meta Cloud API (sends image/video message with caption if media is present, else standard text)
+8. Supabase Realtime broadcasts new message (rendering media directly in dashboard inbox) to client browser
 ```
 
 ## Request Lifecycle — Lead Import (CSV Paste)

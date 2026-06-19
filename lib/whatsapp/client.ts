@@ -19,6 +19,8 @@ export async function sendWhatsAppMessage(
   clientId: string,
   toPhone: string,
   messageText: string,
+  mediaUrl?: string | null,
+  mediaType?: "image" | "video" | "document" | null,
 ): Promise<string | null> {
   try {
     // 1. Fetch Client status and WhatsApp configurations
@@ -51,18 +53,39 @@ export async function sendWhatsAppMessage(
     const normalizedPhone = toPhone.replace(/\D/g, "");
 
     console.log(
-      `📱 Sending WhatsApp to ${normalizedPhone} for client ${client.name}...`,
+      `📱 Sending WhatsApp to ${normalizedPhone} for client ${client.name} (media: ${mediaType || "none"})...`,
     );
 
     const url = `https://graph.facebook.com/v18.0/${config.phoneNumberId}/messages`;
 
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${config.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    let bodyPayload: {
+      messaging_product: string;
+      recipient_type: string;
+      to: string;
+      type: "text" | "image" | "video" | "document";
+      text?: { preview_url: boolean; body: string };
+      image?: { link: string; caption?: string };
+      video?: { link: string; caption?: string };
+      document?: { link: string; filename?: string; caption?: string };
+    };
+
+    if (mediaUrl && mediaType) {
+      const mediaObj = {
+        link: mediaUrl,
+        ...(messageText ? { caption: messageText } : {}),
+      };
+
+      bodyPayload = {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: normalizedPhone,
+        type: mediaType,
+        ...(mediaType === "image" ? { image: mediaObj } : {}),
+        ...(mediaType === "video" ? { video: mediaObj } : {}),
+        ...(mediaType === "document" ? { document: { ...mediaObj, filename: "brochure" } } : {}),
+      };
+    } else {
+      bodyPayload = {
         messaging_product: "whatsapp",
         recipient_type: "individual",
         to: normalizedPhone,
@@ -71,7 +94,16 @@ export async function sendWhatsAppMessage(
           preview_url: false,
           body: messageText,
         },
-      }),
+      };
+    }
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(bodyPayload),
     });
 
     const data = await response.json();

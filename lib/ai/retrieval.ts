@@ -6,6 +6,8 @@ interface RetrievalResult {
   id: string;
   title: string;
   content: string;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
   similarity: number;
 }
 
@@ -35,6 +37,8 @@ export async function retrieveRelevantContext(
         id, 
         title, 
         content, 
+        "imageUrl",
+        "videoUrl",
         1 - (embedding <=> $1::vector) AS similarity 
       FROM knowledge_base_docs 
       WHERE "clientId" = $2 AND embedding IS NOT NULL
@@ -56,7 +60,16 @@ export async function retrieveRelevantContext(
     // 3. Filter by similarity threshold (e.g. 0.40) and join
     const contextSegments = results
       .filter((r) => r.similarity > 0.4)
-      .map((r) => `Document Title: ${r.title}\nContent:\n${r.content}`)
+      .map((r) => {
+        let docStr = `Document Title: ${r.title}\nContent:\n${r.content}`;
+        if (r.imageUrl) {
+          docStr += `\nImage URL: ${r.imageUrl}`;
+        }
+        if (r.videoUrl) {
+          docStr += `\nVideo URL: ${r.videoUrl}`;
+        }
+        return docStr;
+      })
       .join("\n\n---\n\n");
 
     return contextSegments;

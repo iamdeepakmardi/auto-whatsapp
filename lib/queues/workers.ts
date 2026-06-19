@@ -12,6 +12,8 @@ export async function registerWorkers() {
     phone: string;
     body: string;
     messageId: string;
+    mediaUrl?: string | null;
+    mediaType?: "image" | "video" | "document" | null;
   }
 
   // 1. Worker: outbound-message
@@ -21,15 +23,21 @@ export async function registerWorkers() {
       "outbound-message",
       async (job: Job<unknown> | Job<unknown>[]) => {
         if (Array.isArray(job)) return;
-        const { clientId, phone, body, messageId } =
+        const { clientId, phone, body, messageId, mediaUrl, mediaType } =
           job.data as OutboundMessagePayload;
 
         console.log(
-          `[Worker outbound-message] Processing message ID ${messageId} to ${phone}`,
+          `[Worker outbound-message] Processing message ID ${messageId} to ${phone} (media: ${mediaType || "none"})`,
         );
 
         try {
-          const waMessageId = await sendWhatsAppMessage(clientId, phone, body);
+          const waMessageId = await sendWhatsAppMessage(
+            clientId,
+            phone,
+            body,
+            mediaUrl,
+            mediaType,
+          );
 
           if (waMessageId && messageId) {
             await prisma.message.update({
@@ -156,13 +164,36 @@ export async function registerWorkers() {
         userMessage: incomingMessage,
       });
 
+      // Parse and extract mediaUrl and mediaType from replyText
+      let mediaUrl: string | null = null;
+      let mediaType: "image" | "video" | "document" | null = null;
+      let cleanReplyText = replyText;
+
+      const imageRegex = /\[SEND_IMAGE:\s*([^\s\]]+)\]/i;
+      const videoRegex = /\[SEND_VIDEO:\s*([^\s\]]+)\]/i;
+
+      const imageMatch = replyText.match(imageRegex);
+      const videoMatch = replyText.match(videoRegex);
+
+      if (imageMatch) {
+        mediaUrl = imageMatch[1];
+        mediaType = "image";
+        cleanReplyText = replyText.replace(imageRegex, "").trim();
+      } else if (videoMatch) {
+        mediaUrl = videoMatch[1];
+        mediaType = "video";
+        cleanReplyText = replyText.replace(videoRegex, "").trim();
+      }
+
       // 5. Save AI message
       const aiMsg = await prisma.message.create({
         data: {
           conversationId,
           direction: MessageDirection.OUT,
           sender: MessageSender.AI,
-          body: replyText,
+          body: cleanReplyText,
+          mediaUrl,
+          mediaType,
         },
       });
 
@@ -176,8 +207,10 @@ export async function registerWorkers() {
       await queueOutboundMessage(
         conversation.clientId,
         conversation.lead.phone,
-        replyText,
+        cleanReplyText,
         aiMsg.id,
+        mediaUrl,
+        mediaType,
       );
     });
     console.log('✅ Worker "ai-reply" registered (active).');
@@ -190,10 +223,12 @@ export async function queueOutboundMessage(
   phone: string,
   body: string,
   messageId: string,
+  mediaUrl?: string | null,
+  mediaType?: "image" | "video" | "document" | null,
 ) {
   const jobId = await boss.send(
     "outbound-message",
-    { clientId, phone, body, messageId },
+    { clientId, phone, body, messageId, mediaUrl, mediaType },
     { retryLimit: 3, retryDelay: 10 },
   );
   console.log(`[Queue] Queued outbound-message job. Job ID: ${jobId}`);

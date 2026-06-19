@@ -9,6 +9,9 @@ interface KBDoc {
   id: string;
   title: string;
   content: string;
+  fileUrl?: string | null;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
   fileSizeKB: number | null;
   createdAt: string;
 }
@@ -28,6 +31,8 @@ export default function KnowledgeBasePage() {
   const [docForm, setDocForm] = useState({
     title: "",
     content: "",
+    imageUrl: "",
+    videoUrl: "",
   });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -87,13 +92,15 @@ export default function KnowledgeBasePage() {
     setDocForm({
       title: doc.title,
       content: doc.content,
+      imageUrl: doc.imageUrl || "",
+      videoUrl: doc.videoUrl || "",
     });
     setShowModal(true);
   };
 
   const handleCreateClick = () => {
     setEditingId(null);
-    setDocForm({ title: "", content: "" });
+    setDocForm({ title: "", content: "", imageUrl: "", videoUrl: "" });
     setShowModal(true);
   };
 
@@ -206,9 +213,41 @@ export default function KnowledgeBasePage() {
                     {doc.fileSizeKB || 1} KB
                   </span>
                 </div>
-                <p className="text-xs text-zinc-400 line-clamp-4 leading-relaxed mb-5 font-sans">
+                <p className="text-xs text-zinc-400 line-clamp-4 leading-relaxed mb-4 font-sans">
                   {doc.content}
                 </p>
+                {(doc.imageUrl || doc.videoUrl) && (
+                  <div className="flex gap-3 mb-4 items-center bg-zinc-950/45 p-2.5 rounded-lg border border-zinc-900/60">
+                    {doc.imageUrl && (
+                      <div className="relative h-12 w-20 rounded border border-zinc-800 overflow-hidden shrink-0 bg-zinc-950">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={doc.imageUrl}
+                          alt="Property Thumbnail"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      {doc.imageUrl && (
+                        <span
+                          className="text-[9px] text-zinc-400 font-sans truncate max-w-[150px]"
+                          title={doc.imageUrl}
+                        >
+                          🖼️ Image Attached
+                        </span>
+                      )}
+                      {doc.videoUrl && (
+                        <span
+                          className="text-[9px] text-zinc-400 font-sans truncate max-w-[150px]"
+                          title={doc.videoUrl}
+                        >
+                          🎥 Video Attached
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 border-t border-zinc-900/80 pt-3.5 mt-auto">
@@ -284,6 +323,36 @@ export default function KnowledgeBasePage() {
                   placeholder="Paste rules, floor layouts, property pricing details..."
                   className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-3 text-xs focus:outline-none focus:border-zinc-550 text-white font-mono leading-relaxed"
                 />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    Property Image URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={docForm.imageUrl}
+                    onChange={(e) =>
+                      setDocForm({ ...docForm, imageUrl: e.target.value })
+                    }
+                    placeholder="https://example.com/property.jpg"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                    Property Video URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={docForm.videoUrl}
+                    onChange={(e) =>
+                      setDocForm({ ...docForm, videoUrl: e.target.value })
+                    }
+                    placeholder="https://example.com/walkthrough.mp4"
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2.5 pt-4 border-t border-zinc-800">
                 <button
