@@ -31,7 +31,7 @@
 │ Cloud API       │  │  Llama 3.3 70B│  │ Embeddings │  │ API            │
 │ (free webhook)  │  │  (free tier)  │  │ (free)     │  │ (free)         │
 └─────────────────┘  └───────────────┘  └────────────┘  └────────────────┘
-         
+
                     ┌──────────────────────┐
                     │  cron-job.org (free) │
                     │  → /api/cron/sync    │
@@ -41,28 +41,28 @@
 
 ## Free Stack Summary
 
-| Layer | Technology | Why |
-|---|---|---|
-| Frontend + API | Next.js 14 (App Router) | Single codebase |
-| Hosting | Koyeb free nano | Always-on (no sleep) |
-| Database | Supabase PostgreSQL | Free + pgvector + Realtime |
-| Real-time | Supabase Realtime | Replaces Socket.io |
-| Job Queue | pg-boss | PostgreSQL-based, no Redis |
-| Cron | cron-job.org | Calls API endpoints for free |
-| AI (LLM) | Groq (Llama 3.3 70B) | Free tier, very fast |
-| Embeddings | HuggingFace API | Free, `all-MiniLM-L6-v2` |
-| WhatsApp | Meta Cloud API | Free sending + webhook |
-| Lead Import | Google Sheets API + CSV paste | Both methods |
-| File Storage | Supabase Storage | 1 GB free |
+| Layer          | Technology                    | Why                          |
+| -------------- | ----------------------------- | ---------------------------- |
+| Frontend + API | Next.js 14 (App Router)       | Single codebase              |
+| Hosting        | Koyeb free nano               | Always-on (no sleep)         |
+| Database       | Supabase PostgreSQL           | Free + pgvector + Realtime   |
+| Real-time      | Supabase Realtime             | Replaces Socket.io           |
+| Job Queue      | pg-boss                       | PostgreSQL-based, no Redis   |
+| Cron           | cron-job.org                  | Calls API endpoints for free |
+| AI (LLM)       | Groq (Llama 3.3 70B)          | Free tier, very fast         |
+| Embeddings     | HuggingFace API               | Free, `all-MiniLM-L6-v2`     |
+| WhatsApp       | Meta Cloud API                | Free sending + webhook       |
+| Lead Import    | Google Sheets API + CSV paste | Both methods                 |
+| File Storage   | Supabase Storage              | 1 GB free                    |
 
 ## What Was Removed vs v1 Plan
 
-| Removed | Replaced With | Saving |
-|---|---|---|
-| Redis + BullMQ | pg-boss | No Redis cost |
-| Socket.io | Supabase Realtime | Works on serverless |
-| OpenAI | Groq + HuggingFace | $0/month |
-| Vercel | Koyeb | No sleep, no Socket.io limits |
+| Removed        | Replaced With      | Saving                        |
+| -------------- | ------------------ | ----------------------------- |
+| Redis + BullMQ | pg-boss            | No Redis cost                 |
+| Socket.io      | Supabase Realtime  | Works on serverless           |
+| OpenAI         | Groq + HuggingFace | $0/month                      |
+| Vercel         | Koyeb              | No sleep, no Socket.io limits |
 
 ## Multi-Tenancy Design
 
@@ -115,15 +115,19 @@
 // Client subscribes to their client's conversation channel
 const channel = supabase
   .channel(`client:${clientSlug}`)
-  .on('postgres_changes', {
-    event: 'INSERT',
-    schema: 'public',
-    table: 'messages',
-    filter: `client_id=eq.${clientId}`
-  }, (payload) => {
-    updateConversationThread(payload.new)
-  })
-  .subscribe()
+  .on(
+    "postgres_changes",
+    {
+      event: "INSERT",
+      schema: "public",
+      table: "messages",
+      filter: `client_id=eq.${clientId}`,
+    },
+    (payload) => {
+      updateConversationThread(payload.new);
+    },
+  )
+  .subscribe();
 ```
 
 No Socket.io server needed. Supabase handles all of this on their infrastructure.
@@ -133,14 +137,18 @@ No Socket.io server needed. Supabase handles all of this on their infrastructure
 ```typescript
 // Runs before every Lead create
 async function checkLeadQuota(clientId: string) {
-  const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId } })
-  
-  if (!client.isActive) throw new Error('Client account is disabled')
-  if (client.expiresAt && client.expiresAt < new Date()) throw new Error('Client plan expired')
-  
+  const client = await prisma.client.findUniqueOrThrow({
+    where: { id: clientId },
+  });
+
+  if (!client.isActive) throw new Error("Client account is disabled");
+  if (client.expiresAt && client.expiresAt < new Date())
+    throw new Error("Client plan expired");
+
   if (client.maxLeads !== null) {
-    const count = await prisma.lead.count({ where: { clientId } })
-    if (count >= client.maxLeads) throw new Error(`Lead limit reached (${client.maxLeads})`)
+    const count = await prisma.lead.count({ where: { clientId } });
+    if (count >= client.maxLeads)
+      throw new Error(`Lead limit reached (${client.maxLeads})`);
   }
 }
 ```

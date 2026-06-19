@@ -1,6 +1,7 @@
 # Database Schema (Updated for Free Stack)
 
 ## Technology
+
 - **Supabase** (PostgreSQL 15 + pgvector built-in)
 - **Prisma ORM** for type-safe queries and migrations
 - **pgvector** for knowledge-base embedding search (already enabled in Supabase)
@@ -75,13 +76,13 @@ model Client {
   expiresAt      DateTime?                   // Auto-disable after this date
   plan           String    @default("starter") // Label: starter/growth/pro/custom
   billingNote    String?                     // Your private note: "Paying ₹2000/mo UPI"
-  
+
   // Feature flags (you toggle these per client)
   aiEnabled          Boolean @default(true)
   whatsappEnabled    Boolean @default(true)
   sheetsEnabled      Boolean @default(true)
   csvImportEnabled   Boolean @default(true)
-  
+
   // Usage limits (null = unlimited)
   maxLeads      Int?     // e.g. 500
   maxAgents     Int?     // e.g. 3
@@ -284,15 +285,15 @@ model GoogleSheetSync {
 
 ## Key Schema Changes from v1
 
-| Change | Reason |
-|---|---|
-| Added `isActive`, `expiresAt`, `plan`, `billingNote` to `Client` | Admin control without payments |
-| Added `maxLeads`, `maxAgents`, `maxKBDocs`, `maxStorageMB` to `Client` | Quota enforcement |
-| Added `aiEnabled`, `whatsappEnabled`, `sheetsEnabled` flags | Feature toggling per client |
-| Added `aiModel`, `aiSystemPrompt` to `Client` | Per-client AI customization |
-| Changed embedding to `vector(384)` from `vector(1536)` | HuggingFace MiniLM vs OpenAI |
-| Added `greetingTemplate` to `WhatsAppConfig` | Per-client first-message customization |
-| Added `fileSizeKB` to `KnowledgeBaseDoc` | Track storage usage against quota |
+| Change                                                                 | Reason                                 |
+| ---------------------------------------------------------------------- | -------------------------------------- |
+| Added `isActive`, `expiresAt`, `plan`, `billingNote` to `Client`       | Admin control without payments         |
+| Added `maxLeads`, `maxAgents`, `maxKBDocs`, `maxStorageMB` to `Client` | Quota enforcement                      |
+| Added `aiEnabled`, `whatsappEnabled`, `sheetsEnabled` flags            | Feature toggling per client            |
+| Added `aiModel`, `aiSystemPrompt` to `Client`                          | Per-client AI customization            |
+| Changed embedding to `vector(384)` from `vector(1536)`                 | HuggingFace MiniLM vs OpenAI           |
+| Added `greetingTemplate` to `WhatsAppConfig`                           | Per-client first-message customization |
+| Added `fileSizeKB` to `KnowledgeBaseDoc`                               | Track storage usage against quota      |
 
 ## Supabase Setup (one-time)
 
@@ -301,8 +302,8 @@ model GoogleSheetSync {
 -- Run after migrations:
 
 -- Cosine similarity index for KB search (tune lists to doc count)
-CREATE INDEX ON knowledge_base_docs 
-USING ivfflat (embedding vector_cosine_ops) 
+CREATE INDEX ON knowledge_base_docs
+USING ivfflat (embedding vector_cosine_ops)
 WITH (lists = 50);
 
 -- Enable Realtime for these tables
@@ -318,7 +319,7 @@ isActive: false         → Login blocked, API returns 403 for all client routes
 expiresAt: past date    → Same as isActive=false, but auto-expires
 plan: "starter"         → Your label only, no automated behavior
 billingNote: "..."      → Visible only in super-admin panel
-maxLeads: 500           → 501st lead import returns 429 Too Many Requests  
+maxLeads: 500           → 501st lead import returns 429 Too Many Requests
 maxAgents: 3            → 4th agent invite returns 429
 maxKBDocs: 20           → 21st doc create returns 429
 maxStorageMB: 100       → File upload returns 413 if total exceeds limit
@@ -341,6 +342,7 @@ Client ──┬── User (many)
 ## Column Mapping Format (Sheets + CSV)
 
 Both Google Sheets and CSV import use the same mapping format:
+
 ```json
 {
   "name": 0,
@@ -350,4 +352,5 @@ Both Google Sheets and CSV import use the same mapping format:
   "notes": 4
 }
 ```
+
 Zero-indexed column numbers. Null means that field is not in the source.

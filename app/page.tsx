@@ -50,10 +50,10 @@ export default function LandingPage() {
               Demo
             </a>
             <a
-              href="#pricing"
+              href="#contact"
               className="hover:text-zinc-200 transition-colors"
             >
-              Pricing
+              Contact Sales
             </a>
           </div>
 
@@ -265,137 +265,48 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing Section */}
-      <section id="pricing" className="py-16 border-t border-zinc-900">
+      {/* Contact Sales Section */}
+      <section id="contact" className="py-16 border-t border-zinc-900">
         <div className="max-w-6xl mx-auto px-6">
           <div className="text-left space-y-3 max-w-2xl mb-12">
             <h2 className="text-2xl font-semibold text-white tracking-tight">
-              Admin-Managed SaaS Allocations
+              Ready to Scale Your Property Sales?
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              Super Admin manually configures client quotas, plans, and API
-              accesses. No payment gateways needed.
+            <p className="text-xs text-zinc-450 leading-relaxed">
+              Get in touch with our sales team to customize quotas, agent seats,
+              and WhatsApp configurations tailored specifically for your real
+              estate brokerage.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl">
-            {/* Starter Plan */}
-            <div className="bg-zinc-900/20 border border-zinc-900 rounded-2xl p-6 flex flex-col justify-between hover:border-zinc-850 transition-colors">
-              <div className="space-y-4">
-                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Starter
+          <div className="bg-zinc-900/20 border border-zinc-900 rounded-2xl p-8 max-w-2xl hover:border-zinc-850 transition-colors">
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-sm font-semibold text-white uppercase tracking-wider">
+                  Contact Our Sales Team
+                </h3>
+                <p className="text-xs text-zinc-400 mt-2">
+                  Drop us an email, and our team will get back to you within 24
+                  hours to set up your custom client portal and WhatsApp
+                  automation quota.
                 </p>
-                <div className="flex items-baseline text-white">
-                  <span className="text-2xl font-bold font-mono">₹1999</span>
-                  <span className="text-[10px] text-zinc-500 ml-1.5">/ mo</span>
-                </div>
-                <div className="border-t border-zinc-900 pt-4" />
-                <ul className="space-y-2.5 text-xs text-zinc-400">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> Max 100
-                    leads
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> 1 Agent
-                    Seats
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> 5 KB
-                    Documents
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> WhatsApp
-                    Channel
-                  </li>
-                </ul>
               </div>
-              <Link
-                href="/login"
-                className="w-full text-center mt-6 py-2 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-xs font-semibold rounded-lg text-zinc-200 transition-colors block"
-              >
-                Get Started
-              </Link>
-            </div>
 
-            {/* Growth Plan */}
-            <div className="bg-zinc-900/40 border border-zinc-800 rounded-2xl p-6 flex flex-col justify-between hover:border-zinc-700 transition-colors relative">
-              <div className="absolute top-[-10px] right-4 px-2 py-0.5 bg-zinc-100 rounded text-zinc-950 text-[7px] font-bold uppercase tracking-wider">
-                Popular
+              <div className="flex flex-col sm:flex-row gap-4">
+                <a
+                  href="mailto:sales@autowhatsapp.com"
+                  className="px-5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5"
+                >
+                  Email Sales Team
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </a>
+                <Link
+                  href="/login"
+                  className="px-5 py-2.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 hover:text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center"
+                >
+                  Sign In to Portal
+                </Link>
               </div>
-              <div className="space-y-4">
-                <p className="text-[10px] font-bold text-zinc-300 uppercase tracking-widest">
-                  Growth
-                </p>
-                <div className="flex items-baseline text-white">
-                  <span className="text-2xl font-bold font-mono">₹3999</span>
-                  <span className="text-[10px] text-zinc-500 ml-1.5">/ mo</span>
-                </div>
-                <div className="border-t border-zinc-900 pt-4" />
-                <ul className="space-y-2.5 text-xs text-zinc-350">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-350" /> Max 500
-                    leads
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-350" /> 3 Agent
-                    Seats
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-350" /> 20 KB
-                    Documents
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-350" /> Realtime
-                    Takeover
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-350" /> Sheets sync
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/login"
-                className="w-full text-center mt-6 py-2 bg-zinc-100 hover:bg-zinc-200 text-xs font-semibold rounded-lg text-zinc-950 transition-colors block"
-              >
-                Get Started
-              </Link>
-            </div>
-
-            {/* Custom Plan */}
-            <div className="bg-zinc-900/20 border border-zinc-900 rounded-2xl p-6 flex flex-col justify-between hover:border-zinc-850 transition-colors">
-              <div className="space-y-4">
-                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Pro / Custom
-                </p>
-                <div className="flex items-baseline text-white">
-                  <span className="text-2xl font-bold font-mono">Custom</span>
-                </div>
-                <div className="border-t border-zinc-900 pt-4" />
-                <ul className="space-y-2.5 text-xs text-zinc-400">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> Unlimited
-                    leads
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> Unlimited
-                    Agents
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> Custom
-                    system prompts
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-zinc-500" /> API Database
-                    export
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/login"
-                className="w-full text-center mt-6 py-2 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-xs font-semibold rounded-lg text-zinc-200 transition-colors block"
-              >
-                Contact Admin
-              </Link>
             </div>
           </div>
         </div>

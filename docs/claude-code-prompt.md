@@ -187,205 +187,231 @@ IMPORTANT RULES:
 
 ```typescript
 // apps/web/middleware.ts
-import { getToken } from 'next-auth/jwt'
-import { NextRequest, NextResponse } from 'next/server'
+import { getToken } from "next-auth/jwt";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function middleware(request: NextRequest) {
-  const token = await getToken({ req: request })
-  const { pathname } = request.nextUrl
+  const token = await getToken({ req: request });
+  const { pathname } = request.nextUrl;
 
   // Not logged in
-  if (!token && !pathname.startsWith('/login')) {
-    return NextResponse.redirect(new URL('/login', request.url))
+  if (!token && !pathname.startsWith("/login")) {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   // Admin routes: SUPER_ADMIN only
-  if (pathname.startsWith('/admin') && token?.role !== 'SUPER_ADMIN') {
-    return NextResponse.redirect(new URL('/dashboard/' + token?.clientSlug, request.url))
+  if (pathname.startsWith("/admin") && token?.role !== "SUPER_ADMIN") {
+    return NextResponse.redirect(
+      new URL("/dashboard/" + token?.clientSlug, request.url),
+    );
   }
 
   // Dashboard routes: validate slug matches token
-  const slugMatch = pathname.match(/^\/dashboard\/([^\/]+)/)
+  const slugMatch = pathname.match(/^\/dashboard\/([^\/]+)/);
   if (slugMatch) {
-    const urlSlug = slugMatch[1]
-    if (token?.role !== 'SUPER_ADMIN' && token?.clientSlug !== urlSlug) {
-      return NextResponse.redirect(new URL('/dashboard/' + token?.clientSlug, request.url))
+    const urlSlug = slugMatch[1];
+    if (token?.role !== "SUPER_ADMIN" && token?.clientSlug !== urlSlug) {
+      return NextResponse.redirect(
+        new URL("/dashboard/" + token?.clientSlug, request.url),
+      );
     }
   }
 
-  return NextResponse.next()
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/dashboard/:path*', '/api/clients/:path*', '/api/admin/:path*']
-}
+  matcher: [
+    "/admin/:path*",
+    "/dashboard/:path*",
+    "/api/clients/:path*",
+    "/api/admin/:path*",
+  ],
+};
 ```
 
 ### AI Reply Worker
 
 ```typescript
 // apps/web/lib/queues/ai-reply.ts
-import { Worker } from 'bullmq'
-import { prisma } from '../db'
-import { searchKnowledgeBase } from '../ai/retrieval'
-import { generateReply } from '../ai/reply'
-import { detectHandoff } from '../ai/handoff'
-import { outboundQueue } from './index'
+import { Worker } from "bullmq";
+import { prisma } from "../db";
+import { searchKnowledgeBase } from "../ai/retrieval";
+import { generateReply } from "../ai/reply";
+import { detectHandoff } from "../ai/handoff";
+import { outboundQueue } from "./index";
 
-export const aiReplyWorker = new Worker('ai-reply', async (job) => {
-  const { conversationId, incomingMessage } = job.data
+export const aiReplyWorker = new Worker(
+  "ai-reply",
+  async (job) => {
+    const { conversationId, incomingMessage } = job.data;
 
-  const conversation = await prisma.conversation.findUniqueOrThrow({
-    where: { id: conversationId },
-    include: {
-      messages: { orderBy: { timestamp: 'asc' }, take: 10 },
-      client: true,
-      lead: true
-    }
-  })
-
-  // Don't reply if human has taken over
-  if (conversation.status === 'HUMAN') return
-
-  // Retrieve relevant KB docs
-  const relevantDocs = await searchKnowledgeBase(conversation.clientId, incomingMessage)
-
-  // Detect if user wants human agent
-  const needsHandoff = detectHandoff(incomingMessage)
-  if (needsHandoff) {
-    await prisma.conversation.update({
+    const conversation = await prisma.conversation.findUniqueOrThrow({
       where: { id: conversationId },
-      data: { status: 'HUMAN' }
-    })
-    // Notify agents via push/email here
-    return
-  }
+      include: {
+        messages: { orderBy: { timestamp: "asc" }, take: 10 },
+        client: true,
+        lead: true,
+      },
+    });
 
-  // Generate AI reply
-  const reply = await generateReply({
-    client: conversation.client,
-    lead: conversation.lead,
-    history: conversation.messages,
-    context: relevantDocs,
-    userMessage: incomingMessage
-  })
+    // Don't reply if human has taken over
+    if (conversation.status === "HUMAN") return;
 
-  // Store AI message
-  const message = await prisma.message.create({
-    data: {
-      conversationId,
-      direction: 'OUT',
-      sender: 'AI',
-      body: reply
+    // Retrieve relevant KB docs
+    const relevantDocs = await searchKnowledgeBase(
+      conversation.clientId,
+      incomingMessage,
+    );
+
+    // Detect if user wants human agent
+    const needsHandoff = detectHandoff(incomingMessage);
+    if (needsHandoff) {
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { status: "HUMAN" },
+      });
+      // Notify agents via push/email here
+      return;
     }
-  })
 
-  // Queue for sending
-  await outboundQueue.add('send', {
-    clientId: conversation.clientId,
-    phone: conversation.lead.phone,
-    body: reply
-  })
-}, { connection: { url: process.env.REDIS_URL } })
+    // Generate AI reply
+    const reply = await generateReply({
+      client: conversation.client,
+      lead: conversation.lead,
+      history: conversation.messages,
+      context: relevantDocs,
+      userMessage: incomingMessage,
+    });
+
+    // Store AI message
+    const message = await prisma.message.create({
+      data: {
+        conversationId,
+        direction: "OUT",
+        sender: "AI",
+        body: reply,
+      },
+    });
+
+    // Queue for sending
+    await outboundQueue.add("send", {
+      clientId: conversation.clientId,
+      phone: conversation.lead.phone,
+      body: reply,
+    });
+  },
+  { connection: { url: process.env.REDIS_URL } },
+);
 ```
 
 ### WhatsApp Webhook Handler
 
 ```typescript
 // apps/web/app/api/webhooks/whatsapp/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-import crypto from 'crypto'
-import { prisma } from '@/lib/db'
-import { aiReplyQueue } from '@/lib/queues'
+import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
+import { prisma } from "@/lib/db";
+import { aiReplyQueue } from "@/lib/queues";
 
 // Webhook verification (GET)
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const mode = searchParams.get('hub.mode')
-  const token = searchParams.get('hub.verify_token')
-  const challenge = searchParams.get('hub.challenge')
+  const { searchParams } = new URL(request.url);
+  const mode = searchParams.get("hub.mode");
+  const token = searchParams.get("hub.verify_token");
+  const challenge = searchParams.get("hub.challenge");
 
   // Find client by verify token
   const config = await prisma.whatsAppConfig.findFirst({
-    where: { webhookSecret: token }
-  })
+    where: { webhookSecret: token },
+  });
 
-  if (mode === 'subscribe' && config) {
-    return new Response(challenge)
+  if (mode === "subscribe" && config) {
+    return new Response(challenge);
   }
-  return new Response('Forbidden', { status: 403 })
+  return new Response("Forbidden", { status: 403 });
 }
 
 // Inbound messages (POST)
 export async function POST(request: NextRequest) {
-  const body = await request.text()
-  const signature = request.headers.get('x-hub-signature-256')
+  const body = await request.text();
+  const signature = request.headers.get("x-hub-signature-256");
 
-  const payload = JSON.parse(body)
-  const phoneNumberId = payload?.entry?.[0]?.changes?.[0]?.value?.metadata?.phone_number_id
+  const payload = JSON.parse(body);
+  const phoneNumberId =
+    payload?.entry?.[0]?.changes?.[0]?.value?.metadata?.phone_number_id;
 
   // Find client by phoneNumberId
   const config = await prisma.whatsAppConfig.findFirst({
-    where: { phoneNumberId }
-  })
-  if (!config) return NextResponse.json({ ok: true }) // ignore unknown numbers
+    where: { phoneNumberId },
+  });
+  if (!config) return NextResponse.json({ ok: true }); // ignore unknown numbers
 
   // Verify HMAC
-  const expected = 'sha256=' + crypto
-    .createHmac('sha256', config.webhookSecret)
-    .update(body)
-    .digest('hex')
+  const expected =
+    "sha256=" +
+    crypto
+      .createHmac("sha256", config.webhookSecret)
+      .update(body)
+      .digest("hex");
   if (signature !== expected) {
-    return new Response('Unauthorized', { status: 401 })
+    return new Response("Unauthorized", { status: 401 });
   }
 
   // Parse message
-  const msg = payload.entry[0].changes[0].value.messages?.[0]
-  if (!msg || msg.type !== 'text') return NextResponse.json({ ok: true })
+  const msg = payload.entry[0].changes[0].value.messages?.[0];
+  if (!msg || msg.type !== "text") return NextResponse.json({ ok: true });
 
-  const fromPhone = '+' + msg.from
-  const messageText = msg.text.body
+  const fromPhone = "+" + msg.from;
+  const messageText = msg.text.body;
 
   // Find or create lead + conversation
   let lead = await prisma.lead.findUnique({
-    where: { clientId_phone: { clientId: config.clientId, phone: fromPhone } }
-  })
+    where: { clientId_phone: { clientId: config.clientId, phone: fromPhone } },
+  });
 
   if (!lead) {
     lead = await prisma.lead.create({
-      data: { clientId: config.clientId, name: fromPhone, phone: fromPhone, source: 'WhatsApp' }
-    })
+      data: {
+        clientId: config.clientId,
+        name: fromPhone,
+        phone: fromPhone,
+        source: "WhatsApp",
+      },
+    });
   }
 
-  let conversation = await prisma.conversation.findUnique({ where: { leadId: lead.id } })
+  let conversation = await prisma.conversation.findUnique({
+    where: { leadId: lead.id },
+  });
   if (!conversation) {
     conversation = await prisma.conversation.create({
-      data: { leadId: lead.id, clientId: config.clientId }
-    })
+      data: { leadId: lead.id, clientId: config.clientId },
+    });
   }
 
   // Store incoming message
   await prisma.message.create({
     data: {
       conversationId: conversation.id,
-      direction: 'IN',
+      direction: "IN",
       body: messageText,
-      waMessageId: msg.id
-    }
-  })
+      waMessageId: msg.id,
+    },
+  });
 
   // Update conversation lastMessageAt
   await prisma.conversation.update({
     where: { id: conversation.id },
-    data: { lastMessageAt: new Date() }
-  })
+    data: { lastMessageAt: new Date() },
+  });
 
   // Enqueue AI reply
-  await aiReplyQueue.add('reply', {
+  await aiReplyQueue.add("reply", {
     conversationId: conversation.id,
-    incomingMessage: messageText
-  })
+    incomingMessage: messageText,
+  });
 
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true });
 }
 ```

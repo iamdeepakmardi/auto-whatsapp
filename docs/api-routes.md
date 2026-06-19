@@ -9,17 +9,25 @@ All protected routes require `Authorization: Bearer <jwt>` or active session coo
 ## Authentication
 
 ### POST `/api/auth/login`
+
 Login and receive a session JWT.
 
 **Body:**
+
 ```json
 { "email": "admin@broker.com", "password": "secret" }
 ```
 
 **Response:**
+
 ```json
 {
-  "user": { "id": "...", "name": "...", "role": "CLIENT_ADMIN", "clientId": "..." },
+  "user": {
+    "id": "...",
+    "name": "...",
+    "role": "CLIENT_ADMIN",
+    "clientId": "..."
+  },
   "token": "eyJ..."
 }
 ```
@@ -29,13 +37,20 @@ Login and receive a session JWT.
 ## Admin Routes (SUPER_ADMIN only)
 
 ### GET `/api/admin/clients`
+
 List all client accounts.
 
 **Response:**
+
 ```json
 {
   "clients": [
-    { "id": "...", "name": "Acme Realty", "slug": "acme-realty", "createdAt": "..." }
+    {
+      "id": "...",
+      "name": "Acme Realty",
+      "slug": "acme-realty",
+      "createdAt": "..."
+    }
   ]
 }
 ```
@@ -43,9 +58,11 @@ List all client accounts.
 ---
 
 ### POST `/api/admin/clients`
+
 Create a new client account.
 
 **Body:**
+
 ```json
 {
   "name": "Acme Realty",
@@ -63,9 +80,11 @@ Create a new client account.
 ---
 
 ### PUT `/api/admin/clients/[id]`
+
 Update client settings (logo, colors, agent persona).
 
 ### DELETE `/api/admin/clients/[id]`
+
 Soft-delete a client (sets `deletedAt`).
 
 ---
@@ -73,6 +92,7 @@ Soft-delete a client (sets `deletedAt`).
 ## Client: Leads
 
 ### GET `/api/clients/[slug]/leads`
+
 List leads for a client.
 
 **Query params:**
@@ -84,6 +104,7 @@ List leads for a client.
 | `search` | string | - | Search by name/phone |
 
 **Response:**
+
 ```json
 {
   "leads": [...],
@@ -95,9 +116,11 @@ List leads for a client.
 ---
 
 ### POST `/api/clients/[slug]/leads`
+
 Manually create a single lead.
 
 **Body:**
+
 ```json
 {
   "name": "Suresh Patel",
@@ -113,9 +136,11 @@ Manually create a single lead.
 ---
 
 ### GET `/api/clients/[slug]/leads/[id]`
+
 Get a single lead with their conversation summary.
 
 ### PUT `/api/clients/[slug]/leads/[id]`
+
 Update lead status or notes.
 
 ---
@@ -123,9 +148,11 @@ Update lead status or notes.
 ## Client: Google Sheets Sync
 
 ### POST `/api/clients/[slug]/google-sheets`
+
 Configure a Google Sheet for lead import.
 
 **Body:**
+
 ```json
 {
   "sheetId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms",
@@ -137,9 +164,11 @@ Configure a Google Sheet for lead import.
 ---
 
 ### POST `/api/clients/[slug]/google-sheets/sync`
+
 Trigger an immediate sync.
 
 **Response:**
+
 ```json
 { "jobId": "sheet-sync-abc123", "status": "queued" }
 ```
@@ -149,6 +178,7 @@ Trigger an immediate sync.
 ## Client: Conversations
 
 ### GET `/api/clients/[slug]/conversations`
+
 List conversations (inbox view).
 
 **Query params:**
@@ -159,6 +189,7 @@ List conversations (inbox view).
 | `page` | int | - |
 
 **Response:**
+
 ```json
 {
   "conversations": [
@@ -176,9 +207,11 @@ List conversations (inbox view).
 ---
 
 ### GET `/api/clients/[slug]/conversations/[id]/messages`
+
 Get message history for a conversation.
 
 **Response:**
+
 ```json
 {
   "messages": [
@@ -202,9 +235,11 @@ Get message history for a conversation.
 ---
 
 ### POST `/api/clients/[slug]/conversations/[id]/messages`
+
 Agent sends a manual message.
 
 **Body:**
+
 ```json
 { "body": "Yes, covered parking is available for all units." }
 ```
@@ -214,19 +249,23 @@ Agent sends a manual message.
 ---
 
 ### POST `/api/clients/[slug]/conversations/[id]/takeover`
+
 Toggle human/AI mode.
 
 **Body:**
+
 ```json
-{ "mode": "HUMAN" }   // or "OPEN" to hand back to AI
+{ "mode": "HUMAN" } // or "OPEN" to hand back to AI
 ```
 
 ---
 
 ### POST `/api/clients/[slug]/conversations/[id]/assign`
+
 Assign conversation to an agent.
 
 **Body:**
+
 ```json
 { "agentId": "user_xyz", "note": "Handle this one personally" }
 ```
@@ -236,12 +275,15 @@ Assign conversation to an agent.
 ## Client: Knowledge Base
 
 ### GET `/api/clients/[slug]/knowledge-base`
+
 List all KB documents.
 
 ### POST `/api/clients/[slug]/knowledge-base`
+
 Create a new KB document.
 
 **Body:**
+
 ```json
 {
   "title": "Parking & Amenities FAQ",
@@ -252,9 +294,11 @@ Create a new KB document.
 **Side effect:** Queues `embedding-index` job to compute and store vector embedding.
 
 ### PUT `/api/clients/[slug]/knowledge-base/[id]`
+
 Update document content (re-queues embedding job).
 
 ### DELETE `/api/clients/[slug]/knowledge-base/[id]`
+
 Delete a KB document.
 
 ---
@@ -262,9 +306,11 @@ Delete a KB document.
 ## Client: Analytics
 
 ### GET `/api/clients/[slug]/analytics`
+
 Dashboard stats.
 
 **Response:**
+
 ```json
 {
   "totalLeads": 142,
@@ -286,11 +332,14 @@ Dashboard stats.
 ## Webhooks
 
 ### POST `/api/webhooks/whatsapp`
+
 Meta Cloud API inbound webhook. Handles both:
+
 - `GET` — webhook verification (returns hub.challenge)
 - `POST` — inbound message events
 
 **Headers:**
+
 ```
 X-Hub-Signature-256: sha256=<hmac>
 ```
@@ -302,15 +351,19 @@ X-Hub-Signature-256: sha256=<hmac>
 ## Client: Users (Agents)
 
 ### GET `/api/clients/[slug]/users`
+
 List agents for this client.
 
 ### POST `/api/clients/[slug]/users`
+
 Invite a new agent.
 
 **Body:**
+
 ```json
 { "name": "Priya", "email": "priya@acmerealty.com", "role": "AGENT" }
 ```
 
 ### DELETE `/api/clients/[slug]/users/[id]`
+
 Remove an agent.

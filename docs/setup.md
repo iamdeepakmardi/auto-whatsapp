@@ -2,17 +2,17 @@
 
 ## Prerequisites
 
-| Tool | Version | Notes |
-|---|---|---|
-| Node.js | ≥ 20 | `nvm install 20` |
-| Docker Desktop | latest | For local Postgres + pg-boss |
-| pnpm | ≥ 9 | `npm install -g pnpm` |
-| ngrok | latest | For local WhatsApp webhook testing |
-| Meta Developer Account | - | WhatsApp Cloud API |
-| Supabase Account | - | Free at supabase.com |
-| Groq Account | - | Free at console.groq.com |
-| HuggingFace Account | - | Free at huggingface.co |
-| Google Cloud Project | - | For Sheets API |
+| Tool                   | Version | Notes                              |
+| ---------------------- | ------- | ---------------------------------- |
+| Node.js                | ≥ 20    | `nvm install 20`                   |
+| Docker Desktop         | latest  | For local Postgres + pg-boss       |
+| pnpm                   | ≥ 9     | `npm install -g pnpm`              |
+| ngrok                  | latest  | For local WhatsApp webhook testing |
+| Meta Developer Account | -       | WhatsApp Cloud API                 |
+| Supabase Account       | -       | Free at supabase.com               |
+| Groq Account           | -       | Free at console.groq.com           |
+| HuggingFace Account    | -       | Free at huggingface.co             |
+| Google Cloud Project   | -       | For Sheets API                     |
 
 ---
 
@@ -20,15 +20,15 @@
 
 Create these before you start — all are free:
 
-| Service | Signup URL | What you need from it |
-|---|---|---|
-| Supabase | supabase.com | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
-| Groq | console.groq.com | `GROQ_API_KEY` |
-| HuggingFace | huggingface.co | `HUGGINGFACE_API_KEY` |
-| Meta Developers | developers.facebook.com | `PHONE_NUMBER_ID`, `WABA_ID`, `ACCESS_TOKEN` |
-| Google Cloud | console.cloud.google.com | OAuth credentials for Sheets API |
-| cron-job.org | cron-job.org | No key needed — configure via dashboard |
-| Koyeb | koyeb.com | For deployment (later) |
+| Service         | Signup URL               | What you need from it                               |
+| --------------- | ------------------------ | --------------------------------------------------- |
+| Supabase        | supabase.com             | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
+| Groq            | console.groq.com         | `GROQ_API_KEY`                                      |
+| HuggingFace     | huggingface.co           | `HUGGINGFACE_API_KEY`                               |
+| Meta Developers | developers.facebook.com  | `PHONE_NUMBER_ID`, `WABA_ID`, `ACCESS_TOKEN`        |
+| Google Cloud    | console.cloud.google.com | OAuth credentials for Sheets API                    |
+| cron-job.org    | cron-job.org             | No key needed — configure via dashboard             |
+| Koyeb           | koyeb.com                | For deployment (later)                              |
 
 ---
 
@@ -106,6 +106,7 @@ docker-compose up -d
 ```
 
 `docker-compose.yml` for local dev:
+
 ```yaml
 services:
   postgres:
@@ -137,6 +138,7 @@ pnpm db:seed
 ```
 
 After seed:
+
 ```
 ✅ Super admin: you@yourdomain.com
 ✅ Sample client: Acme Realty (slug: acme-realty)
@@ -152,11 +154,13 @@ After seed:
 In Supabase Dashboard → Database → Replication:
 
 Enable realtime for tables:
+
 - ✅ `messages`
 - ✅ `conversations`
 - ✅ `leads`
 
 Or run via SQL editor:
+
 ```sql
 ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 ALTER PUBLICATION supabase_realtime ADD TABLE conversations;
@@ -168,31 +172,38 @@ ALTER PUBLICATION supabase_realtime ADD TABLE leads;
 ## 6. WhatsApp Business API Setup
 
 ### Step 1: Create Meta App
+
 1. Go to [developers.facebook.com](https://developers.facebook.com)
 2. My Apps → Create App → Business type
 3. Add **WhatsApp** product
 
 ### Step 2: Get credentials
+
 From WhatsApp → Getting Started in Meta console:
+
 - Copy **Phone Number ID** (format: `1234567890`)
 - Copy **WhatsApp Business Account ID**
 - Copy **Temporary Access Token** (expires in 24h for testing)
 - For production: generate a **permanent system user token** in Business Manager
 
 ### Step 3: Local webhook via ngrok
+
 ```bash
 ngrok http 3000
 # Copy the https URL e.g. https://abc123.ngrok.io
 ```
 
 ### Step 4: Configure webhook in Meta console
+
 - WhatsApp → Configuration → Webhook
 - Callback URL: `https://abc123.ngrok.io/api/webhooks/whatsapp`
 - Verify token: any string (e.g. `mywebhooksecret`)
 - Subscribe to: `messages`
 
 ### Step 5: Add in Admin Panel
+
 After local app is running:
+
 1. Login as super admin
 2. Go to client → WhatsApp Config
 3. Fill in: Phone Number ID, Access Token, Webhook Secret
@@ -206,11 +217,11 @@ After deploying to Koyeb:
 1. Go to [cron-job.org](https://cron-job.org) → Create cronjob
 2. Create these 3 jobs:
 
-| Job | URL | Schedule | Auth Header |
-|---|---|---|---|
-| Sheet sync | `POST https://yourapp.koyeb.app/api/cron/sheet-sync` | Every 15 min | `x-cron-secret: YOUR_CRON_SECRET` |
-| Supabase keepalive | `GET https://yourapp.koyeb.app/api/health` | Every 6 days | none |
-| Expired client cleanup | `POST https://yourapp.koyeb.app/api/cron/cleanup` | Daily at midnight | `x-cron-secret: YOUR_CRON_SECRET` |
+| Job                    | URL                                                  | Schedule          | Auth Header                       |
+| ---------------------- | ---------------------------------------------------- | ----------------- | --------------------------------- |
+| Sheet sync             | `POST https://yourapp.koyeb.app/api/cron/sheet-sync` | Every 15 min      | `x-cron-secret: YOUR_CRON_SECRET` |
+| Supabase keepalive     | `GET https://yourapp.koyeb.app/api/health`           | Every 6 days      | none                              |
+| Expired client cleanup | `POST https://yourapp.koyeb.app/api/cron/cleanup`    | Daily at midnight | `x-cron-secret: YOUR_CRON_SECRET` |
 
 The cleanup job automatically disables clients where `expiresAt` has passed.
 
@@ -273,6 +284,7 @@ App at `http://localhost:3000`
 Your app gets a URL like `https://auto-whatsapp-xxx.koyeb.app`
 
 Update:
+
 - `NEXTAUTH_URL` → your Koyeb URL
 - Meta webhook URL → your Koyeb URL
 - Google OAuth redirect → your Koyeb URL
@@ -297,27 +309,27 @@ pnpm lint             # ESLint
 
 ## Troubleshooting
 
-| Issue | Fix |
-|---|---|
-| Supabase project paused | Hit `/api/health` endpoint or use cron-job.org keepalive |
-| WhatsApp webhook 403 | HMAC mismatch — check webhookSecret in DB matches Meta config |
-| Groq rate limit | Switch to `llama-3.1-8b-instant` (faster, lighter) |
-| HuggingFace 503 | Model is loading — retry after 20s; or pre-warm on startup |
-| `clientId` mismatch | Log out and back in; JWT token has wrong slug |
-| pg-boss jobs stuck | Check `pgboss.job` table in Supabase; requeue stuck jobs |
-| Koyeb build fails | Check `Dockerfile` + ensure `DATABASE_URL` is set in env |
+| Issue                   | Fix                                                           |
+| ----------------------- | ------------------------------------------------------------- |
+| Supabase project paused | Hit `/api/health` endpoint or use cron-job.org keepalive      |
+| WhatsApp webhook 403    | HMAC mismatch — check webhookSecret in DB matches Meta config |
+| Groq rate limit         | Switch to `llama-3.1-8b-instant` (faster, lighter)            |
+| HuggingFace 503         | Model is loading — retry after 20s; or pre-warm on startup    |
+| `clientId` mismatch     | Log out and back in; JWT token has wrong slug                 |
+| pg-boss jobs stuck      | Check `pgboss.job` table in Supabase; requeue stuck jobs      |
+| Koyeb build fails       | Check `Dockerfile` + ensure `DATABASE_URL` is set in env      |
 
 ---
 
 ## Free Tier Limits — Know Before You Scale
 
-| Service | Free Limit | When you'll hit it |
-|---|---|---|
-| Supabase DB | 500 MB | ~500K leads OR heavy KB docs |
-| Supabase Realtime | 2M msg/month | ~65K incoming WhatsApp msgs/day |
-| Groq | 14,400 req/day (varies by model) | ~14K AI replies/day |
-| HuggingFace | ~100 req/min | ~6K KB doc embeddings/hour |
-| Koyeb | 1 service, 512 MB RAM | 1 app instance |
-| cron-job.org | Unlimited | No limit on free |
+| Service           | Free Limit                       | When you'll hit it              |
+| ----------------- | -------------------------------- | ------------------------------- |
+| Supabase DB       | 500 MB                           | ~500K leads OR heavy KB docs    |
+| Supabase Realtime | 2M msg/month                     | ~65K incoming WhatsApp msgs/day |
+| Groq              | 14,400 req/day (varies by model) | ~14K AI replies/day             |
+| HuggingFace       | ~100 req/min                     | ~6K KB doc embeddings/hour      |
+| Koyeb             | 1 service, 512 MB RAM            | 1 app instance                  |
+| cron-job.org      | Unlimited                        | No limit on free                |
 
 When you're ready to scale: move to Supabase Pro ($25/mo) + paid Groq/HF.
