@@ -201,8 +201,8 @@ model KnowledgeBaseDoc {
   embedding Unsupported("vector(384)")?
   fileUrl   String?                       // Supabase Storage URL if uploaded
   fileSizeKB Int?                         // Track storage usage
-  imageUrl  String?                       // Image URL (optional)
-  videoUrl  String?                       // Video URL (optional)
+  imageUrls String[]                      // List of image URLs
+  videoUrls String[]                      // List of video URLs
   createdAt DateTime                      @default(now())
   updatedAt DateTime                      @updatedAt
 

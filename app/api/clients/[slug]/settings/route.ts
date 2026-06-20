@@ -38,6 +38,14 @@ export async function GET(
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
+    // Calculate actual storage usage across all knowledge base docs
+    const docs = await prisma.knowledgeBaseDoc.findMany({
+      where: { clientId: client.id },
+      select: { fileSizeKB: true },
+    });
+    const totalSizeKB = docs.reduce((acc, d) => acc + (d.fileSizeKB || 0), 0);
+    const storageUsedMB = Number((totalSizeKB / 1024).toFixed(2));
+
     // Decrypt the webhook secret and mask the access token before sending it to the client
     if (client.whatsAppConfig) {
       client.whatsAppConfig.webhookSecret = decrypt(
@@ -46,7 +54,12 @@ export async function GET(
       client.whatsAppConfig.accessToken = ""; // Masked for security
     }
 
-    return NextResponse.json({ client });
+    return NextResponse.json({
+      client: {
+        ...client,
+        storageUsedMB,
+      },
+    });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     return NextResponse.json({ error: err.message }, { status: 500 });

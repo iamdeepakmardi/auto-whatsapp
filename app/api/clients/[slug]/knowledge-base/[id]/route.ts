@@ -61,7 +61,8 @@ export async function PUT(
 
     const { client, doc } = res;
     const body = await request.json();
-    const { title, content, fileUrl, imageUrl, videoUrl } = body;
+    const { title, content, fileUrl, imageUrls, videoUrls, customFileSizeKB } =
+      body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -71,7 +72,9 @@ export async function PUT(
     }
 
     const newFileSizeKB =
-      Math.round(Buffer.byteLength(content, "utf8") / 1024) || 1;
+      customFileSizeKB ||
+      Math.round(Buffer.byteLength(content, "utf8") / 1024) ||
+      1;
     const sizeDifference = newFileSizeKB - (doc.fileSizeKB || 0);
 
     // Validate storage quota if file size increased
@@ -104,8 +107,8 @@ export async function PUT(
         title,
         content,
         fileUrl: fileUrl || null,
-        imageUrl: imageUrl || null,
-        videoUrl: videoUrl || null,
+        imageUrls: imageUrls || [],
+        videoUrls: videoUrls || [],
         fileSizeKB: newFileSizeKB,
       },
     });

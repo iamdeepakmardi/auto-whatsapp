@@ -164,36 +164,32 @@ export async function registerWorkers() {
         userMessage: incomingMessage,
       });
 
-      // Parse and extract mediaUrl and mediaType from replyText
-      let mediaUrl: string | null = null;
-      let mediaType: "image" | "video" | "document" | null = null;
+      // Parse and extract all image/video URLs from replyText
+      const imageUrls: string[] = [];
+      const videoUrls: string[] = [];
       let cleanReplyText = replyText;
 
-      const imageRegex = /\[SEND_IMAGE:\s*([^\s\]]+)\]/i;
-      const videoRegex = /\[SEND_VIDEO:\s*([^\s\]]+)\]/i;
+      const imageGlobalRegex = /\[SEND_IMAGE:\s*([^\s\]]+)\]/gi;
+      const videoGlobalRegex = /\[SEND_VIDEO:\s*([^\s\]]+)\]/gi;
 
-      const imageMatch = replyText.match(imageRegex);
-      const videoMatch = replyText.match(videoRegex);
-
-      if (imageMatch) {
-        mediaUrl = imageMatch[1];
-        mediaType = "image";
-        cleanReplyText = replyText.replace(imageRegex, "").trim();
-      } else if (videoMatch) {
-        mediaUrl = videoMatch[1];
-        mediaType = "video";
-        cleanReplyText = replyText.replace(videoRegex, "").trim();
+      let match;
+      while ((match = imageGlobalRegex.exec(replyText)) !== null) {
+        imageUrls.push(match[1]);
       }
+      cleanReplyText = cleanReplyText.replace(imageGlobalRegex, "").trim();
 
-      // 5. Save AI message
+      while ((match = videoGlobalRegex.exec(replyText)) !== null) {
+        videoUrls.push(match[1]);
+      }
+      cleanReplyText = cleanReplyText.replace(videoGlobalRegex, "").trim();
+
+      // 5. Save main AI text message
       const aiMsg = await prisma.message.create({
         data: {
           conversationId,
           direction: MessageDirection.OUT,
           sender: MessageSender.AI,
           body: cleanReplyText,
-          mediaUrl,
-          mediaType,
         },
       });
 
@@ -203,15 +199,57 @@ export async function registerWorkers() {
         data: { lastMessageAt: new Date() },
       });
 
-      // 6. Queue outbound delivery
+      // 6. Queue outbound text message delivery
       await queueOutboundMessage(
         conversation.clientId,
         conversation.lead.phone,
         cleanReplyText,
         aiMsg.id,
-        mediaUrl,
-        mediaType,
       );
+
+      // Save and queue separate messages for each image attachment
+      for (const imgUrl of imageUrls) {
+        const imgMsg = await prisma.message.create({
+          data: {
+            conversationId,
+            direction: MessageDirection.OUT,
+            sender: MessageSender.AI,
+            body: "", // empty body, pure media
+            mediaUrl: imgUrl,
+            mediaType: "image",
+          },
+        });
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          "",
+          imgMsg.id,
+          imgUrl,
+          "image",
+        );
+      }
+
+      // Save and queue separate messages for each video attachment
+      for (const vidUrl of videoUrls) {
+        const vidMsg = await prisma.message.create({
+          data: {
+            conversationId,
+            direction: MessageDirection.OUT,
+            sender: MessageSender.AI,
+            body: "", // empty body, pure media
+            mediaUrl: vidUrl,
+            mediaType: "video",
+          },
+        });
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          "",
+          vidMsg.id,
+          vidUrl,
+          "video",
+        );
+      }
     });
     console.log('✅ Worker "ai-reply" registered (active).');
   } catch (err) {

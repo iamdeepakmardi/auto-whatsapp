@@ -35,6 +35,9 @@ interface ClientInfo {
   aiModel: string;
   aiSystemPrompt: string | null;
   maxAgents: number | null;
+  maxStorageMB: number | null;
+  storageUsedMB?: number;
+  plan: string;
   whatsAppConfig: WhatsAppConfig | null;
   googleSheetSyncs: SheetSync[];
   users: AgentUser[];
@@ -317,6 +320,52 @@ export default function BrokerSettingsPage() {
           Configure Meta integrations, AI parameters, and manage team agents.
         </p>
       </div>
+
+      {/* Plan & Storage Usage Widget */}
+      {client && (
+        <div className="bg-zinc-900/30 border border-zinc-900 rounded-xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+          <div className="space-y-1.5 flex-1 w-full">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
+                Plan Limit & Usage
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 border border-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full">
+                {client.plan || "starter"} Plan
+              </span>
+            </div>
+            <div className="flex justify-between items-center text-xs text-zinc-400">
+              <span>Media & File Storage</span>
+              <span className="font-mono font-semibold text-white">
+                {client.storageUsedMB ?? 0} MB of{" "}
+                {client.maxStorageMB !== null
+                  ? `${client.maxStorageMB} MB`
+                  : "Unlimited"}
+              </span>
+            </div>
+
+            {client.maxStorageMB !== null && client.maxStorageMB > 0 ? (
+              <div className="w-full bg-zinc-950 h-2.5 rounded-full overflow-hidden border border-zinc-900 relative">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500 rounded-full"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      ((client.storageUsedMB ?? 0) / client.maxStorageMB) * 100,
+                    )}%`,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="w-full bg-zinc-950 h-2.5 rounded-full overflow-hidden border border-zinc-900 relative">
+                <div
+                  className="h-full bg-zinc-800 transition-all duration-500 rounded-full"
+                  style={{ width: "100%" }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {success && (
         <div className="bg-zinc-900 border border-zinc-800 text-zinc-200 p-3 rounded-lg text-center text-xs font-semibold">

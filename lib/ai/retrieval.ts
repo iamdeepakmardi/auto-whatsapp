@@ -6,8 +6,8 @@ interface RetrievalResult {
   id: string;
   title: string;
   content: string;
-  imageUrl?: string | null;
-  videoUrl?: string | null;
+  imageUrls: string[];
+  videoUrls: string[];
   similarity: number;
 }
 
@@ -37,8 +37,8 @@ export async function retrieveRelevantContext(
         id, 
         title, 
         content, 
-        "imageUrl",
-        "videoUrl",
+        "imageUrls",
+        "videoUrls",
         1 - (embedding <=> $1::vector) AS similarity 
       FROM knowledge_base_docs 
       WHERE "clientId" = $2 AND embedding IS NOT NULL
@@ -62,11 +62,15 @@ export async function retrieveRelevantContext(
       .filter((r) => r.similarity > 0.4)
       .map((r) => {
         let docStr = `Document Title: ${r.title}\nContent:\n${r.content}`;
-        if (r.imageUrl) {
-          docStr += `\nImage URL: ${r.imageUrl}`;
+        if (r.imageUrls && r.imageUrls.length > 0) {
+          r.imageUrls.forEach((url) => {
+            docStr += `\nImage URL: ${url}`;
+          });
         }
-        if (r.videoUrl) {
-          docStr += `\nVideo URL: ${r.videoUrl}`;
+        if (r.videoUrls && r.videoUrls.length > 0) {
+          r.videoUrls.forEach((url) => {
+            docStr += `\nVideo URL: ${url}`;
+          });
         }
         return docStr;
       })

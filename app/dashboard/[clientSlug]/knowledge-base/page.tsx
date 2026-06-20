@@ -11,8 +11,8 @@ interface KBDoc {
   title: string;
   content: string;
   fileUrl?: string | null;
-  imageUrl?: string | null;
-  videoUrl?: string | null;
+  imageUrls: string[];
+  videoUrls: string[];
   fileSizeKB: number | null;
   createdAt: string;
 }
@@ -32,14 +32,32 @@ export default function KnowledgeBasePage() {
   const [docForm, setDocForm] = useState({
     title: "",
     content: "",
-    imageUrl: "",
-    videoUrl: "",
+    imageUrls: [] as string[],
+    videoUrls: [] as string[],
   });
+  const [mediaSizes, setMediaSizes] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const [imageUploading, setImageUploading] = useState(false);
   const [videoUploading, setVideoUploading] = useState(false);
+
+  const fetchMediaSizes = async (urls: string[]) => {
+    const sizes: Record<string, number> = {};
+    await Promise.all(
+      urls.map(async (url) => {
+        if (!url || sizes[url] !== undefined) return;
+        try {
+          const res = await fetch(url, { method: "HEAD" });
+          const size = res.headers.get("content-length");
+          sizes[url] = size ? Math.round(parseInt(size) / 1024) : 500;
+        } catch {
+          sizes[url] = 500; // fallback to 500 KB
+        }
+      }),
+    );
+    setMediaSizes((prev) => ({ ...prev, ...sizes }));
+  };
 
   const handleFileUpload = async (file: File, type: "image" | "video") => {
     const isImage = type === "image";
@@ -74,9 +92,15 @@ export default function KnowledgeBasePage() {
 
       const publicUrl = urlData.publicUrl;
 
+      const sizeKB = Math.round(file.size / 1024) || 1;
+      setMediaSizes((prev) => ({ ...prev, [publicUrl]: sizeKB }));
+
       setDocForm((prev) => ({
         ...prev,
-        [isImage ? "imageUrl" : "videoUrl"]: publicUrl,
+        [isImage ? "imageUrls" : "videoUrls"]: [
+          ...(isImage ? prev.imageUrls : prev.videoUrls),
+          publicUrl,
+        ],
       }));
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
@@ -142,18 +166,22 @@ export default function KnowledgeBasePage() {
 
   const handleEditClick = (doc: KBDoc) => {
     setEditingId(doc.id);
+    const imgs = doc.imageUrls || [];
+    const vids = doc.videoUrls || [];
     setDocForm({
       title: doc.title,
       content: doc.content,
-      imageUrl: doc.imageUrl || "",
-      videoUrl: doc.videoUrl || "",
+      imageUrls: imgs,
+      videoUrls: vids,
     });
+    fetchMediaSizes([...imgs, ...vids]);
     setShowModal(true);
   };
 
   const handleCreateClick = () => {
     setEditingId(null);
-    setDocForm({ title: "", content: "", imageUrl: "", videoUrl: "" });
+    setDocForm({ title: "", content: "", imageUrls: [], videoUrls: [] });
+    setMediaSizes({});
     setShowModal(true);
   };
 
@@ -167,11 +195,21 @@ export default function KnowledgeBasePage() {
       ? `/api/clients/${clientSlug}/knowledge-base/${editingId}`
       : `/api/clients/${clientSlug}/knowledge-base`;
 
+    const textKB = Math.round(new Blob([docForm.content]).size / 1024) || 1;
+    const mediaKB = [...docForm.imageUrls, ...docForm.videoUrls].reduce(
+      (acc, url) => acc + (mediaSizes[url] || 0),
+      0,
+    );
+    const customFileSizeKB = textKB + mediaKB;
+
     try {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(docForm),
+        body: JSON.stringify({
+          ...docForm,
+          customFileSizeKB,
+        }),
       });
       const data = await res.json();
 
@@ -269,34 +307,50 @@ export default function KnowledgeBasePage() {
                 <p className="text-xs text-zinc-400 line-clamp-4 leading-relaxed mb-4 font-sans">
                   {doc.content}
                 </p>
-                {(doc.imageUrl || doc.videoUrl) && (
-                  <div className="flex gap-3 mb-4 items-center bg-zinc-950/45 p-2.5 rounded-lg border border-zinc-900/60">
-                    {doc.imageUrl && (
-                      <div className="relative h-12 w-20 rounded border border-zinc-800 overflow-hidden shrink-0 bg-zinc-950">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={doc.imageUrl}
-                          alt="Property Thumbnail"
-                          className="h-full w-full object-cover"
-                        />
+                {((doc.imageUrls && doc.imageUrls.length > 0) ||
+                  (doc.videoUrls && doc.videoUrls.length > 0)) && (
+                  <div className="flex flex-col gap-2 mb-4 bg-zinc-950/45 p-2.5 rounded-lg border border-zinc-900/60">
+                    {/* Render Image Grid */}
+                    {doc.imageUrls && doc.imageUrls.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {doc.imageUrls.map((url, i) => (
+                          <div
+                            key={i}
+                            className="relative h-12 w-20 rounded border border-zinc-800 overflow-hidden shrink-0 bg-zinc-950"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`Property ${i + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        ))}
                       </div>
                     )}
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      {doc.imageUrl && (
-                        <span
-                          className="text-[9px] text-zinc-400 font-sans truncate max-w-[150px]"
-                          title={doc.imageUrl}
-                        >
-                          🖼️ Image Attached
-                        </span>
+                    {/* Render Video Indicators */}
+                    {doc.videoUrls && doc.videoUrls.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {doc.videoUrls.map((url, i) => (
+                          <div
+                            key={i}
+                            className="h-12 w-20 rounded border border-zinc-800 bg-zinc-900 flex items-center justify-center shrink-0 text-sm relative"
+                            title={url}
+                          >
+                            🎥{" "}
+                            <span className="absolute bottom-0 right-0 bg-black/75 px-1 py-0.5 text-[8px] text-zinc-400 font-mono">
+                              V-{i + 1}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="text-[9px] text-zinc-500 font-mono flex gap-3">
+                      {doc.imageUrls && doc.imageUrls.length > 0 && (
+                        <span>🖼️ {doc.imageUrls.length} images</span>
                       )}
-                      {doc.videoUrl && (
-                        <span
-                          className="text-[9px] text-zinc-400 font-sans truncate max-w-[150px]"
-                          title={doc.videoUrl}
-                        >
-                          🎥 Video Attached
-                        </span>
+                      {doc.videoUrls && doc.videoUrls.length > 0 && (
+                        <span>🎥 {doc.videoUrls.length} videos</span>
                       )}
                     </div>
                   </div>
@@ -379,90 +433,138 @@ export default function KnowledgeBasePage() {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Image Upload Area */}
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Property Image (Supabase Storage)
+                <div className="space-y-2">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Property Images (Supabase Storage)
                   </label>
-                  {docForm.imageUrl ? (
-                    <div className="flex items-center gap-3 bg-zinc-950 border border-zinc-850 rounded-lg p-2.5">
-                      <div className="relative h-12 w-20 rounded border border-zinc-800 overflow-hidden shrink-0 bg-zinc-900">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={docForm.imageUrl}
-                          alt="Uploaded Preview"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] text-green-400 font-semibold">✓ Uploaded successfully</p>
-                        <button
-                          type="button"
-                          onClick={() => setDocForm((prev) => ({ ...prev, imageUrl: "" }))}
-                          className="text-[10px] text-red-400 hover:text-red-300 font-medium mt-0.5 underline transition-colors"
+
+                  {docForm.imageUrls && docForm.imageUrls.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 mb-2">
+                      {docForm.imageUrls.map((url, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between gap-2 bg-zinc-955 border border-zinc-855 rounded-lg p-2"
                         >
-                          Remove image
-                        </button>
-                      </div>
+                          <div className="relative h-10 w-16 rounded border border-zinc-800 overflow-hidden shrink-0 bg-zinc-900">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`Preview ${i}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[9px] text-zinc-550 truncate font-mono">
+                              {mediaSizes[url]
+                                ? `${mediaSizes[url]} KB`
+                                : "loading..."}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocForm((prev) => ({
+                                ...prev,
+                                imageUrls: prev.imageUrls.filter(
+                                  (_, idx) => idx !== i,
+                                ),
+                              }));
+                            }}
+                            className="text-red-400 hover:text-red-300 text-xs px-1.5 py-1 hover:bg-zinc-900 rounded shrink-0 transition-colors"
+                            title="Remove image"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ) : (
-                    <label className="flex flex-col items-center justify-center border border-dashed border-zinc-800 hover:border-zinc-700 bg-zinc-950 rounded-lg p-5 cursor-pointer transition-colors text-center">
-                      <span className="text-[11px] font-semibold text-zinc-300">
-                        {imageUploading ? "Uploading image..." : "Upload Property Image"}
-                      </span>
-                      <span className="text-[9px] text-zinc-500 mt-1">PNG, JPG, WebP up to 10MB</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleFileUpload(file, "image");
-                        }}
-                        className="hidden"
-                        disabled={imageUploading}
-                      />
-                    </label>
                   )}
+
+                  <label className="flex flex-col items-center justify-center border border-dashed border-zinc-800 hover:border-zinc-700 bg-zinc-955 rounded-lg p-5 cursor-pointer transition-colors text-center">
+                    <span className="text-[11px] font-semibold text-zinc-350">
+                      {imageUploading
+                        ? "Uploading image..."
+                        : "Upload Property Image"}
+                    </span>
+                    <span className="text-[9px] text-zinc-500 mt-1">
+                      PNG, JPG, WebP up to 10MB
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, "image");
+                      }}
+                      className="hidden"
+                      disabled={imageUploading}
+                    />
+                  </label>
                 </div>
 
                 {/* Video Upload Area */}
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Property Walkthrough Video (Supabase Storage)
+                <div className="space-y-2">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Property Walkthrough Videos (Supabase Storage)
                   </label>
-                  {docForm.videoUrl ? (
-                    <div className="flex items-center gap-3 bg-zinc-950 border border-zinc-850 rounded-lg p-2.5">
-                      <div className="h-12 w-20 rounded border border-zinc-800 bg-zinc-900 flex items-center justify-center shrink-0 text-lg">
-                        🎥
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] text-green-400 font-semibold">✓ Video uploaded</p>
-                        <button
-                          type="button"
-                          onClick={() => setDocForm((prev) => ({ ...prev, videoUrl: "" }))}
-                          className="text-[10px] text-red-400 hover:text-red-300 font-medium mt-0.5 underline transition-colors"
+
+                  {docForm.videoUrls && docForm.videoUrls.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 mb-2">
+                      {docForm.videoUrls.map((url, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between gap-2 bg-zinc-955 border border-zinc-855 rounded-lg p-2"
                         >
-                          Remove video
-                        </button>
-                      </div>
+                          <div className="h-10 w-16 rounded border border-zinc-800 bg-zinc-900 flex items-center justify-center shrink-0 text-sm">
+                            🎥
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[9px] text-zinc-550 truncate font-mono">
+                              {mediaSizes[url]
+                                ? `${mediaSizes[url]} KB`
+                                : "loading..."}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocForm((prev) => ({
+                                ...prev,
+                                videoUrls: prev.videoUrls.filter(
+                                  (_, idx) => idx !== i,
+                                ),
+                              }));
+                            }}
+                            className="text-red-400 hover:text-red-300 text-xs px-1.5 py-1 hover:bg-zinc-900 rounded shrink-0 transition-colors"
+                            title="Remove video"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ) : (
-                    <label className="flex flex-col items-center justify-center border border-dashed border-zinc-800 hover:border-zinc-700 bg-zinc-950 rounded-lg p-5 cursor-pointer transition-colors text-center">
-                      <span className="text-[11px] font-semibold text-zinc-300">
-                        {videoUploading ? "Uploading video..." : "Upload Walkthrough Video"}
-                      </span>
-                      <span className="text-[9px] text-zinc-550 mt-1">MP4 up to 50MB</span>
-                      <input
-                        type="file"
-                        accept="video/*"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleFileUpload(file, "video");
-                        }}
-                        className="hidden"
-                        disabled={videoUploading}
-                      />
-                    </label>
                   )}
+
+                  <label className="flex flex-col items-center justify-center border border-dashed border-zinc-800 hover:border-zinc-700 bg-zinc-955 rounded-lg p-5 cursor-pointer transition-colors text-center">
+                    <span className="text-[11px] font-semibold text-zinc-350">
+                      {videoUploading
+                        ? "Uploading video..."
+                        : "Upload Walkthrough Video"}
+                    </span>
+                    <span className="text-[9px] text-zinc-550 mt-1">
+                      MP4 up to 50MB
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file, "video");
+                      }}
+                      className="hidden"
+                      disabled={videoUploading}
+                    />
+                  </label>
                 </div>
               </div>
               <div className="flex justify-end gap-2.5 pt-4 border-t border-zinc-800">

@@ -30,8 +30,8 @@ export async function GET(
         title: true,
         content: true,
         fileUrl: true,
-        imageUrl: true,
-        videoUrl: true,
+        imageUrls: true,
+        videoUrls: true,
         fileSizeKB: true,
         createdAt: true,
         updatedAt: true,
@@ -73,7 +73,7 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { title, content, fileUrl, imageUrl, videoUrl } = body;
+    const { title, content, fileUrl, imageUrls, videoUrls, customFileSizeKB } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -83,7 +83,7 @@ export async function POST(
     }
 
     const fileSizeKB =
-      Math.round(Buffer.byteLength(content, "utf8") / 1024) || 1;
+      customFileSizeKB || (Math.round(Buffer.byteLength(content, "utf8") / 1024) || 1);
 
     try {
       await checkStorageQuota(client.id, fileSizeKB);
@@ -111,8 +111,8 @@ export async function POST(
         title,
         content,
         fileUrl: fileUrl || null,
-        imageUrl: imageUrl || null,
-        videoUrl: videoUrl || null,
+        imageUrls: imageUrls || [],
+        videoUrls: videoUrls || [],
         fileSizeKB,
       },
     });

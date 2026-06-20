@@ -1,14 +1,14 @@
 // app/(auth)/login/page.tsx
 "use client";
 
-import React, { useState, Suspense } from "react";
-import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import React, { useState, Suspense, useEffect } from "react";
+import { signIn, useSession, getSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const { data: session, status } = useSession();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,6 +16,19 @@ function LoginForm() {
     searchParams.get("error") || null,
   );
   const [loading, setLoading] = useState(false);
+
+  // Auto-redirect if already authenticated
+  useEffect(() => {
+    if (status === "authenticated" && session?.user) {
+      if (callbackUrl && callbackUrl !== "/") {
+        window.location.replace(callbackUrl);
+      } else if (session.user.role === "SUPER_ADMIN") {
+        window.location.replace("/admin");
+      } else if (session.user.clientSlug) {
+        window.location.replace(`/dashboard/${session.user.clientSlug}`);
+      }
+    }
+  }, [status, session, callbackUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,14 +46,27 @@ function LoginForm() {
         setError(res.error);
         setLoading(false);
       } else {
-        router.push(callbackUrl);
-        router.refresh();
+        const currentSession = await getSession();
+        if (callbackUrl && callbackUrl !== "/") {
+          window.location.replace(callbackUrl);
+        } else if (currentSession?.user) {
+          if (currentSession.user.role === "SUPER_ADMIN") {
+            window.location.replace("/admin");
+          } else if (currentSession.user.clientSlug) {
+            window.location.replace(`/dashboard/${currentSession.user.clientSlug}`);
+          } else {
+            window.location.replace("/");
+          }
+        } else {
+          window.location.replace("/");
+        }
       }
     } catch {
       setError("An unexpected error occurred. Please try again.");
       setLoading(false);
     }
   };
+
 
   return (
     <div className="bg-zinc-900 border border-zinc-800 py-8 px-6 shadow-xl sm:rounded-xl sm:px-10">
