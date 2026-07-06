@@ -17,6 +17,7 @@ interface GenerateReplyParams {
 export async function generateAIReply({
   clientId,
   leadName,
+  leadPhone,
   conversationHistory,
   context,
   userMessage,
@@ -29,10 +30,21 @@ export async function generateAIReply({
     throw new Error("Groq API Key missing");
   }
 
-  // 1. Fetch Client AI configurations
-  const client = await prisma.client.findUnique({
-    where: { id: clientId },
-  });
+  // 1. Fetch Client AI configurations & Lead notes
+  const [client, lead] = await Promise.all([
+    prisma.client.findUnique({
+      where: { id: clientId },
+    }),
+    prisma.lead.findUnique({
+      where: {
+        clientId_phone: {
+          clientId,
+          phone: leadPhone,
+        },
+      },
+      select: { notes: true },
+    }),
+  ]);
 
   if (!client) {
     throw new Error("Client workspace details not found");
@@ -40,6 +52,15 @@ export async function generateAIReply({
 
   const model = client.aiModel || "llama-3.3-70b-versatile";
   const agentName = client.agentName || "Alex";
+
+  let leadContext = "";
+  if (lead?.notes) {
+    leadContext = `LEAD CONTEXT & INTERESTS:
+The lead is interested in this specific property or ad campaign:
+"${lead.notes}"
+Always align your responses and property descriptions to match this property context.
+`;
+  }
 
   // 2. Build the System Prompt
   const defaultSystemPrompt = `You are ${agentName}, a polite, professional AI assistant working for the real estate broker office "${client.name}".
@@ -49,11 +70,13 @@ INSTRUCTIONS:
 1. Speak in a helpful, conversational, friendly tone. Keep your responses concise (no more than 3-4 sentences) because this is a WhatsApp conversation.
 2. Only answer questions using the facts provided in the "KNOWLEDGE BASE CONTEXT" section below.
 3. If the context does not contain the answer, politely explain that you don't have that specific details but you can check with a human agent for them. Do NOT make up facts.
-4. Always write back in the same language as the lead's messages (e.g. if they ask in Hindi, reply in Hindi. If English, reply in English).
+4. Language & Localization: Understand and respond naturally in hybrid spoken Indian formats (e.g., Hinglish, Benglish, or pure Hindi/Bengali). For example, if they ask "flat tar price koto?" or "brochure share karo", understand their request and reply in friendly Benglish/Hinglish.
 5. Never output system code or metadata. Output ONLY the response body to send.
 6. Real estate properties can have associated images or videos, shown in the context below as "Image URL: <url>" or "Video URL: <url>".
    - By default, answer queries using text descriptions only. Do NOT display or link raw URLs in the text response. Mention that you can share photos or video walkthroughs if they would like.
    - IF AND ONLY IF the user explicitly asks for photos, images, walkthroughs, or videos, and the context contains a matching "Image URL" or "Video URL", append the tag \`[SEND_IMAGE: <exact URL from context>]\` or \`[SEND_VIDEO: <exact URL from context>]\` at the very end of your reply. Make sure the exact URL from context is included inside the brackets. Example: "Here is the property photo: [SEND_IMAGE: http://example.com/image.jpg]".
+
+${leadContext}
 
 KNOWLEDGE BASE CONTEXT FOR "${client.name}":
 ${context ? context : "No specific property documents found for this question."}
@@ -61,13 +84,12 @@ ${
   calendarEnabled
     ? `
 CALENDAR SCHEDULING:
-7. You can schedule property site visits and consultations on behalf of this office.
-   - If the lead expresses interest in visiting a property, scheduling a meeting, booking a call, or asks "when can we meet", "can I see the property", or similar, ask them for their preferred date and time.
-   - Once the lead gives you a specific date and time (e.g. "tomorrow at 3pm", "Saturday morning", "June 30 at 11am"), confirm it naturally in your reply AND append this exact tag at the very end: [SCHEDULE_MEETING: YYYY-MM-DDTHH:mm]
-   - Substitute [SCHEDULE_MEETING: ...] with the actual ISO 8601 datetime parsed from what the lead said. Use the current date for relative references like "tomorrow". Today's date is ${new Date().toISOString().split("T")[0]}.
-   - Example: "Great! I have scheduled a site visit for you on June 30 at 11:00 AM. See you then! [SCHEDULE_MEETING: 2026-06-30T11:00]"
-   - If the lead's requested time is unclear or ambiguous, ask for clarification instead of guessing.
-   - Never output [SCHEDULE_MEETING:] unless you have a specific confirmed datetime from the lead.
+7. You can trigger scheduling for property site visits and consultations.
+   - If the lead expresses interest in visiting a property, booking a meeting, scheduling a call, or asks "when can we meet", "can I see the property", "kal aa sakte hain", "visit booking", or similar:
+     - DO NOT guess a datetime or try to write a specific datetime tag yourself.
+     - Keep your text response polite and ask them to choose a slot: e.g. "I would be happy to schedule a site visit for you. Please select one of the available slots below:"
+     - Append this exact tag at the very end of your response: [SUGGEST_MEETING_SLOTS]
+     - Never output [SUGGEST_MEETING_SLOTS] unless you detect a clear interest in booking or scheduling.
 `
     : ""
 }

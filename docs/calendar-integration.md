@@ -49,16 +49,15 @@ WhatsApp Lead Message
 
 ### AI Tag Protocol
 
-The AI system prompt (when `calendarEnabled=true`) instructs the model to:
+The AI system prompt (when `calendarEnabled=true` and calendar is connected) instructs the model to:
 
 1. Detect scheduling intent in the lead's message
-2. Ask for a preferred date and time if not already provided
-3. Once a specific time is confirmed, emit this tag at the end of the reply:
-   ```
-   [SCHEDULE_MEETING: YYYY-MM-DDTHH:mm]
-   ```
+2. Ask for a preferred date and time, or immediately request slot selection
+3. Emit one of these two protocol tags at the end of the response:
+   - **`[SUGGEST_MEETING_SLOTS]` (Recommended)**: Instructs the system to query the broker's calendar in real-time, determine the next 3 available 30-minute slots for tomorrow, and render them as interactive quick-reply buttons. Tapping a button automatically books the slot.
+   - **`[SCHEDULE_MEETING: YYYY-MM-DDTHH:mm]`**: Standard fallback to confirm a specific, non-ambiguous datetime manually typed by the lead.
 
-The queue worker (`lib/queues/workers.ts`) parses this tag, creates the calendar event, and strips the tag from the final WhatsApp message.
+The queue worker (`lib/queues/workers.ts`) and webhook route (`app/api/webhooks/whatsapp/route.ts`) parse these tags to automate calendar updates and strip the raw tag structures before final WhatsApp delivery.
 
 ### Token Storage
 
@@ -199,6 +198,6 @@ model ScheduledMeeting {
 
 ## Limitations (MVP)
 
-- **No free/busy check**: The AI books the lead's requested time directly without checking the broker's availability. If the broker is busy, they receive a conflicting event and can manually cancel.
+- **Interactive Slot Picking Limit**: The system dynamically fetches and returns the next 3 available 30-minute slots on the next day. More complex pagination of time slots is planned for a future release.
 - **No cancellation via WhatsApp**: Leads cannot cancel meetings through chat (planned for a future release).
 - **Google Meet only**: Video link generation uses Google Meet. Other conferencing tools are not supported.

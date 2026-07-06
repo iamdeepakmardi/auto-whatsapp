@@ -14,6 +14,7 @@ export async function registerWorkers() {
     messageId: string;
     mediaUrl?: string | null;
     mediaType?: "image" | "video" | "document" | null;
+    buttons?: Array<{ id: string; title: string }>;
   }
 
   // 1. Worker: outbound-message
@@ -23,11 +24,11 @@ export async function registerWorkers() {
       "outbound-message",
       async (job: Job<unknown> | Job<unknown>[]) => {
         if (Array.isArray(job)) return;
-        const { clientId, phone, body, messageId, mediaUrl, mediaType } =
+        const { clientId, phone, body, messageId, mediaUrl, mediaType, buttons } =
           job.data as OutboundMessagePayload;
 
         console.log(
-          `[Worker outbound-message] Processing message ID ${messageId} to ${phone} (media: ${mediaType || "none"})`,
+          `[Worker outbound-message] Processing message ID ${messageId} to ${phone} (media: ${mediaType || "none"}, buttons: ${buttons?.length || 0})`,
         );
 
         try {
@@ -37,6 +38,7 @@ export async function registerWorkers() {
             body,
             mediaUrl,
             mediaType,
+            buttons,
           );
 
           if (waMessageId && messageId) {
@@ -177,6 +179,40 @@ export async function registerWorkers() {
       // Parse and extract scheduling tag [SCHEDULE_MEETING: datetime]
       let cleanReplyText = replyText;
       let scheduledMeetingConfirmation: string | null = null;
+      let suggestionButtons: Array<{ id: string; title: string }> = [];
+
+      const suggestSlotsRegex = /\[SUGGEST_MEETING_SLOTS\]/i;
+      const hasSuggestionTag = suggestSlotsRegex.test(replyText);
+
+      if (hasSuggestionTag && calendarEnabled) {
+        cleanReplyText = cleanReplyText.replace(suggestSlotsRegex, "").trim();
+        try {
+          const { getAvailableSlots } = await import("@/lib/calendar/google-calendar");
+          
+          // Suggest slots for tomorrow
+          const tomorrow = new Date();
+          tomorrow.setDate(tomorrow.getDate() + 1);
+          
+          const freeSlots = await getAvailableSlots(conversation.clientId, tomorrow);
+          
+          if (freeSlots && freeSlots.length > 0) {
+            suggestionButtons = freeSlots.map((slot) => {
+              const id = `book_slot:${slot.toISOString().slice(0, 16)}`;
+              const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+              const dayName = days[slot.getDay()];
+              const hours = slot.getHours();
+              const minutes = slot.getMinutes();
+              const ampm = hours >= 12 ? "PM" : "AM";
+              const displayHour = hours % 12 || 12;
+              const displayMinutes = String(minutes).padStart(2, "0");
+              const title = `${dayName} ${displayHour}:${displayMinutes} ${ampm}`;
+              return { id, title };
+            });
+          }
+        } catch (slotErr) {
+          console.error(`[Worker ai-reply] Failed to fetch available slots:`, slotErr);
+        }
+      }
 
       const scheduleMeetingRegex = /\[SCHEDULE_MEETING:\s*([^\]]+)\]/i;
       const scheduleMatch = scheduleMeetingRegex.exec(replyText);
@@ -280,6 +316,9 @@ export async function registerWorkers() {
         conversation.lead.phone,
         processedReplyText,
         aiMsg.id,
+        null,
+        null,
+        suggestionButtons.length > 0 ? suggestionButtons : undefined,
       );
 
       // Save and queue separate messages for each image attachment
@@ -338,10 +377,11 @@ export async function queueOutboundMessage(
   messageId: string,
   mediaUrl?: string | null,
   mediaType?: "image" | "video" | "document" | null,
+  buttons?: Array<{ id: string; title: string }>,
 ) {
   const jobId = await boss.send(
     "outbound-message",
-    { clientId, phone, body, messageId, mediaUrl, mediaType },
+    { clientId, phone, body, messageId, mediaUrl, mediaType, buttons },
     { retryLimit: 3, retryDelay: 10 },
   );
   console.log(`[Queue] Queued outbound-message job. Job ID: ${jobId}`);

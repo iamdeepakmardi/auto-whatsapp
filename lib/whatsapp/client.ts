@@ -12,6 +12,11 @@ interface MetaSendMessageResponse {
   }>;
 }
 
+export interface InteractiveButton {
+  id: string;
+  title: string;
+}
+
 /**
  * Sends a WhatsApp message via Meta Cloud API using the client's WhatsApp config.
  */
@@ -21,6 +26,7 @@ export async function sendWhatsAppMessage(
   messageText: string,
   mediaUrl?: string | null,
   mediaType?: "image" | "video" | "document" | null,
+  buttons?: InteractiveButton[],
 ): Promise<string | null> {
   try {
     // 1. Fetch Client status and WhatsApp configurations
@@ -53,23 +59,36 @@ export async function sendWhatsAppMessage(
     const normalizedPhone = toPhone.replace(/\D/g, "");
 
     console.log(
-      `📱 Sending WhatsApp to ${normalizedPhone} for client ${client.name} (media: ${mediaType || "none"})...`,
+      `📱 Sending WhatsApp to ${normalizedPhone} for client ${client.name} (media: ${mediaType || "none"}, buttons: ${buttons?.length || 0})...`,
     );
 
     const url = `https://graph.facebook.com/v18.0/${config.phoneNumberId}/messages`;
 
-    let bodyPayload: {
-      messaging_product: string;
-      recipient_type: string;
-      to: string;
-      type: "text" | "image" | "video" | "document";
-      text?: { preview_url: boolean; body: string };
-      image?: { link: string; caption?: string };
-      video?: { link: string; caption?: string };
-      document?: { link: string; filename?: string; caption?: string };
-    };
+    let bodyPayload: Record<string, unknown>;
 
-    if (mediaUrl && mediaType) {
+    if (buttons && buttons.length > 0) {
+      bodyPayload = {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: normalizedPhone,
+        type: "interactive",
+        interactive: {
+          type: "button",
+          body: {
+            text: messageText,
+          },
+          action: {
+            buttons: buttons.slice(0, 3).map((btn) => ({
+              type: "reply",
+              reply: {
+                id: btn.id,
+                title: btn.title.slice(0, 20),
+              },
+            })),
+          },
+        },
+      };
+    } else if (mediaUrl && mediaType) {
       const mediaObj = {
         link: mediaUrl,
         ...(messageText ? { caption: messageText } : {}),

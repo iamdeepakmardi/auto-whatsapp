@@ -7,6 +7,7 @@ import {
   ConversationStatus,
   MessageDirection,
   MessageSender,
+  Prisma,
 } from "@prisma/client";
 import { decrypt } from "@/lib/crypto";
 
@@ -95,14 +96,33 @@ export async function POST(request: NextRequest) {
     }
 
     const message = value.messages?.[0];
-    if (!message || message.type !== "text") {
-      // Ignored non-text messages (images, audio, etc.) for MVP - return 200
+    if (!message || (message.type !== "text" && message.type !== "interactive")) {
+      // Ignored other messages for MVP
       return NextResponse.json({ ok: true });
     }
 
     const fromPhone = "+" + message.from; // Normalized to E.164
-    const bodyText = message.text?.body || "";
     const waMessageId = message.id;
+
+    let bodyText = "";
+    let buttonReplyId: string | null = null;
+    let buttonReplyTitle: string | null = null;
+
+    if (message.type === "text") {
+      bodyText = message.text?.body || "";
+    } else if (message.type === "interactive") {
+      const interactive = message.interactive;
+      if (interactive?.type === "button_reply") {
+        buttonReplyId = interactive.button_reply?.id || null;
+        buttonReplyTitle = interactive.button_reply?.title || null;
+        bodyText = `[Selected Booking Slot: ${buttonReplyTitle}]`;
+      } else {
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    // Get referral object if lead came via standard Facebook click-to-WhatsApp ad
+    const referral = message.referral;
 
     // Get profile contact name if any
     const contactName =
@@ -122,6 +142,22 @@ export async function POST(request: NextRequest) {
       });
 
       let isNewLead = false;
+      let notesUpdate = undefined;
+      let metadataUpdate: Prisma.InputJsonValue | undefined = undefined;
+
+      if (referral) {
+        metadataUpdate = {
+          referral: {
+            headline: referral.headline || null,
+            body: referral.body || null,
+            sourceUrl: referral.source_url || null,
+            sourceId: referral.source_id || null,
+            sourceType: referral.source_type || null,
+          }
+        };
+        notesUpdate = `Interested in property via Meta Ad: ${referral.headline || "Untitled Ad"} - ${referral.body || ""}`;
+      }
+
       if (!lead) {
         isNewLead = true;
         lead = await tx.lead.create({
@@ -131,13 +167,28 @@ export async function POST(request: NextRequest) {
             phone: fromPhone,
             source: "WhatsApp Webhook",
             status: LeadStatus.CONTACTED,
+            metadata: metadataUpdate,
+            notes: notesUpdate,
           },
         });
-      } else if (lead.status === LeadStatus.NEW) {
-        lead = await tx.lead.update({
-          where: { id: lead.id },
-          data: { status: LeadStatus.CONTACTED },
-        });
+      } else {
+        const dataToUpdate: Prisma.LeadUpdateInput = {};
+        if (lead.status === LeadStatus.NEW) {
+          dataToUpdate.status = LeadStatus.CONTACTED;
+        }
+        if (referral && !lead.notes) {
+          dataToUpdate.notes = notesUpdate;
+        }
+        if (referral && !lead.metadata) {
+          dataToUpdate.metadata = metadataUpdate;
+        }
+
+        if (Object.keys(dataToUpdate).length > 0) {
+          lead = await tx.lead.update({
+            where: { id: lead.id },
+            data: dataToUpdate,
+          });
+        }
       }
 
       // 2. Get or create Conversation
@@ -169,7 +220,7 @@ export async function POST(request: NextRequest) {
         data: {
           conversationId: conversation.id,
           direction: MessageDirection.IN,
-          sender: MessageSender.SYSTEM, // Inbound WhatsApp messages are set to SYSTEM role, avoiding AGENT/AI confusion
+          sender: MessageSender.SYSTEM,
           body: bodyText,
           waMessageId,
         },
@@ -229,6 +280,75 @@ export async function POST(request: NextRequest) {
         result.greetingMsg.body,
         result.greetingMsg.id,
       );
+    }
+
+    // Intercept slot booking click
+    if (buttonReplyId && buttonReplyId.startsWith("book_slot:")) {
+      console.log(`📅 Webhook intercepted slot booking request: ${buttonReplyId}`);
+      try {
+        const datetimeStr = buttonReplyId.replace("book_slot:", "");
+        const bookingTime = new Date(datetimeStr);
+        if (isNaN(bookingTime.getTime())) {
+          throw new Error(`Invalid date string in buttonReplyId: ${datetimeStr}`);
+        }
+
+        const { createCalendarEvent } = await import("@/lib/calendar/google-calendar");
+        const createdEvent = await createCalendarEvent({
+          clientId: config.clientId,
+          leadName: result.lead.name,
+          leadEmail: result.lead.email,
+          conversationId: result.conversation.id,
+          leadId: result.lead.id,
+          startTime: bookingTime,
+        });
+
+        const formattedDate = bookingTime.toLocaleString("en-IN", {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+
+        const confirmationText = `✅ *Meeting Confirmed!*\n📅 ${formattedDate}${
+          createdEvent.meetingLink ? `\n🔗 Join: ${createdEvent.meetingLink}` : ""
+        }\n\nYou'll receive a calendar invitation shortly.`;
+
+        const replyMsg = await prisma.message.create({
+          data: {
+            conversationId: result.conversation.id,
+            direction: MessageDirection.OUT,
+            sender: MessageSender.SYSTEM,
+            body: confirmationText,
+          },
+        });
+
+        await queueOutboundMessage(
+          config.clientId,
+          result.lead.phone,
+          confirmationText,
+          replyMsg.id,
+        );
+      } catch (err) {
+        console.error("❌ Failed to book slot from interactive button click:", err);
+        const fallbackText = "Sorry, we had an issue scheduling that slot automatically. A representative will contact you shortly to confirm your booking.";
+        const fallbackMsg = await prisma.message.create({
+          data: {
+            conversationId: result.conversation.id,
+            direction: MessageDirection.OUT,
+            sender: MessageSender.SYSTEM,
+            body: fallbackText,
+          },
+        });
+        await queueOutboundMessage(
+          config.clientId,
+          result.lead.phone,
+          fallbackText,
+          fallbackMsg.id,
+        );
+      }
+      return NextResponse.json({ ok: true });
     }
 
     // 5. If conversation is OPEN (handled by AI), queue AI reply job

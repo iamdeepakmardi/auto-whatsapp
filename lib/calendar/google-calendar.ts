@@ -313,3 +313,119 @@ export async function isCalendarConnected(clientId: string): Promise<boolean> {
   });
   return !!config;
 }
+
+/**
+ * Calculates the next 3 available time slots for a client on a given date,
+ * ensuring they do not overlap with existing events on their calendar.
+ */
+export async function getAvailableSlots(
+  clientId: string,
+  date: Date,
+): Promise<Date[]> {
+  try {
+    const config = await prisma.calendarConfig.findUnique({
+      where: { clientId },
+    });
+
+    if (!config) {
+      console.warn(`[Calendar Slots] No calendar config for client ${clientId}`);
+      return [];
+    }
+
+    const accessToken = await getValidAccessToken(clientId);
+    const tz = config.timezone || "Asia/Kolkata";
+
+    // 1. Fetch events for the target date
+    const startOfDay = new Date(date);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    const calendarId = encodeURIComponent(config.calendarId);
+    const queryUrl = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events?timeMin=${startOfDay.toISOString()}&timeMax=${endOfDay.toISOString()}&singleEvents=true&orderBy=startTime`;
+
+    const response = await fetch(queryUrl, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      console.error(`[Calendar Slots] Google API error:`, error);
+      return [];
+    }
+
+    const data = await response.json();
+    const events = data.items || [];
+
+    // 2. Parse year/month/day in the client's local timezone
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const parts = formatter.formatToParts(date);
+    const year = parts.find((p) => p.type === "year")?.value;
+    const month = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+
+    if (!year || !month || !day) {
+      return [];
+    }
+
+    // Helper to get local slot hour/minute converted to UTC Date
+    const getUTCOffsetDate = (hour: number, minute: number) => {
+      const dateString = `${year}-${month}-${day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
+      const localDate = new Date(dateString);
+      const tzString = localDate.toLocaleString("en-US", { timeZone: tz });
+      const tzDate = new Date(tzString);
+      const diff = localDate.getTime() - tzDate.getTime();
+      return new Date(localDate.getTime() + diff);
+    };
+
+    // 3. Generate candidate slots
+    const candidates: Date[] = [];
+    const duration = config.meetingDuration || 30;
+
+    // Standard business hours: 10:00 AM to 6:00 PM (18:00)
+    let currentMin = 10 * 60; // 10:00 AM local
+    const endMin = 18 * 60; // 6:00 PM local
+
+    while (currentMin + duration <= endMin) {
+      const h = Math.floor(currentMin / 60);
+      const m = currentMin % 60;
+      candidates.push(getUTCOffsetDate(h, m));
+      currentMin += 30; // Offer slots starting every 30 minutes
+    }
+
+    // 4. Filter slots against existing calendar events & past times
+    const freeSlots = candidates.filter((slotStart) => {
+      // 15 minutes buffer from current time
+      if (slotStart.getTime() <= Date.now() + 15 * 60 * 1000) {
+        return false;
+      }
+      const slotEnd = new Date(slotStart.getTime() + duration * 60 * 1000);
+
+      for (const event of events) {
+        if (!event.start?.dateTime || !event.end?.dateTime) continue;
+        const eventStart = new Date(event.start.dateTime);
+        const eventEnd = new Date(event.end.dateTime);
+
+        // Check overlap: slotStart < eventEnd && slotEnd > eventStart
+        if (slotStart < eventEnd && slotEnd > eventStart) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    // Return the next 3 available slots
+    return freeSlots.slice(0, 3);
+  } catch (err) {
+    console.error(`[Calendar Slots] Error getting available slots:`, err);
+    return [];
+  }
+}
