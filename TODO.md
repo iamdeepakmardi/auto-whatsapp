@@ -70,3 +70,5 @@
 - [x] **24. Remove unused `META_APP_SECRET` env var or document its purpose**
 - [x] **25. Add `loading.tsx` to dashboard route segments**
 - [x] **26. Wire up or remove `recharts`**
+- [x] **27. Add Light Mode support by default with Dark Mode toggle**
+- [x] **28. Resolve eslint warnings in dashboard layout and seeding script**

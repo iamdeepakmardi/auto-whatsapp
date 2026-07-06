@@ -1,16 +1,90 @@
 @import "tailwindcss";
 
 :root {
+  /* Light mode (default) definitions */
+  --background: #ffffff;
+  --foreground: #09090b;
+  --border: #e4e4e7;
+  --card: #fafafa;
+
+  --zinc-50: #09090b;
+  --zinc-100: #18181b;
+  --zinc-150: #27272a;
+  --zinc-200: #3f3f46;
+  --zinc-250: #52525b;
+  --zinc-300: #71717a;
+  --zinc-350: #888893;
+  --zinc-400: #71717a;
+  --zinc-450: #888893;
+  --zinc-500: #888893;
+  --zinc-550: #71717a;
+  --zinc-600: #d4d4d8;
+  --zinc-650: #ececef;
+  --zinc-700: #e4e4e7;
+  --zinc-800: #e4e4e7;
+  --zinc-850: #ececef;
+  --zinc-900: #f4f4f5;
+  --zinc-950: #ffffff;
+
+  --text-white: #09090b;
+}
+
+.dark {
+  /* Dark mode definitions */
   --background: #09090b;
   --foreground: #f4f4f5;
   --border: #27272a;
   --card: #18181b;
+
+  --zinc-50: #fafafa;
+  --zinc-100: #f4f4f5;
+  --zinc-150: #ececef;
+  --zinc-200: #e4e4e7;
+  --zinc-250: #d4d4d8;
+  --zinc-300: #a1a1aa;
+  --zinc-350: #888893;
+  --zinc-400: #a1a1aa;
+  --zinc-450: #71717a;
+  --zinc-500: #71717a;
+  --zinc-550: #52525b;
+  --zinc-600: #52525b;
+  --zinc-650: #3f3f46;
+  --zinc-700: #3f3f46;
+  --zinc-800: #27272a;
+  --zinc-850: #202023;
+  --zinc-900: #18181b;
+  --zinc-950: #09090b;
+
+  --text-white: #ffffff;
+}
+
+@theme {
+  --color-zinc-50: var(--zinc-50);
+  --color-zinc-100: var(--zinc-100);
+  --color-zinc-150: var(--zinc-150);
+  --color-zinc-200: var(--zinc-200);
+  --color-zinc-250: var(--zinc-250);
+  --color-zinc-300: var(--zinc-300);
+  --color-zinc-350: var(--zinc-350);
+  --color-zinc-400: var(--zinc-400);
+  --color-zinc-450: var(--zinc-450);
+  --color-zinc-500: var(--zinc-500);
+  --color-zinc-550: var(--zinc-550);
+  --color-zinc-600: var(--zinc-600);
+  --color-zinc-650: var(--zinc-650);
+  --color-zinc-700: var(--zinc-700);
+  --color-zinc-800: var(--zinc-800);
+  --color-zinc-850: var(--zinc-850);
+  --color-zinc-900: var(--zinc-900);
+  --color-zinc-950: var(--zinc-950);
+  --color-white: var(--text-white);
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* Scrollbar Customization */
@@ -24,12 +98,13 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: var(--border);
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: var(--foreground);
+  opacity: 0.3;
 }
 
 /* Base Form Control Polishing */

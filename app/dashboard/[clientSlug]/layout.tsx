@@ -15,6 +15,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function DashboardLayout({
   children,
@@ -43,7 +44,7 @@ export default function DashboardLayout({
         } else {
           setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6" });
         }
-      } catch (err) {
+      } catch {
         setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6" });
       }
     };
@@ -139,8 +140,8 @@ export default function DashboardLayout({
           </div>
 
           <div className="mt-auto border-t border-zinc-900 pt-4">
-            <div className="flex items-center justify-between">
-              <div className="truncate pr-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="truncate pr-2 flex-1">
                 <p className="text-xs font-semibold truncate text-white">
                   {session?.user?.name}
                 </p>
@@ -148,13 +149,16 @@ export default function DashboardLayout({
                   {session?.user?.email}
                 </p>
               </div>
-              <button
-                onClick={() => signOut({ callbackUrl: "/login" })}
-                title="Logout"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 transition-colors"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <ThemeToggle />
+                <button
+                  onClick={() => signOut({ callbackUrl: "/login" })}
+                  title="Logout"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -165,16 +169,19 @@ export default function DashboardLayout({
         <span className="font-semibold text-xs text-white uppercase tracking-wider">
           {clientInfo?.name || "Workspace"}
         </span>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-1 rounded-md text-zinc-400 hover:text-white focus:outline-none"
-        >
-          {mobileMenuOpen ? (
-            <X className="h-5 w-5" />
-          ) : (
-            <Menu className="h-5 w-5" />
-          )}
-        </button>
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-1 rounded-md text-zinc-400 hover:text-white focus:outline-none"
+          >
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
+          </button>
+        </div>
       </header>
 
       {/* Mobile Drawer Menu */}

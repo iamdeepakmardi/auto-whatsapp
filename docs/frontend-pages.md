@@ -2,12 +2,27 @@
 
 ## Tech Stack
 
-- **Next.js 14** with App Router
-- **Tailwind CSS** for styling
-- **shadcn/ui** component library
+- **Next.js 16 (Turbopack)** with App Router
+- **Tailwind CSS v4** for styling
+- **React 19**
+- **Prisma ORM** with PostgreSQL (Supabase)
+- **pg-boss** for transactional background job queues
 - **Recharts** for analytics charts
-- **SWR** for data fetching
-- **Socket.IO / Pusher** for real-time conversation updates
+- **Light & Dark Theme Switcher** utilizing CSS variable overrides for Tailwind colors
+
+---
+
+## Theme & Color Customization
+
+The interface supports a robust **Light Mode by default** with a persistent **Dark Mode** toggle:
+
+- **CSS Variable Overrides**: The color palette in [globals.css](file:///Users/deepakmardi/dev/auto-whatsapp/app/globals.css) binds color variables like `--background`, `--foreground`, and all `zinc` shading variations (`zinc-50` through `zinc-950`) to custom CSS properties. Under light mode, these colors are inverted, and under dark mode, they restore their native dark representations.
+- **Tailwind `@theme` Mapping**: The Tailwind CSS v4 configuration maps class names (e.g. `bg-zinc-950`, `text-zinc-50`) to these active custom properties, allowing existing styles to adapt automatically.
+- **ThemeToggle Component**: Renders a switch button with Lucide Sun/Moon icons. Integrated into:
+  - Landing Page navbar (`components/Navbar.tsx`)
+  - Super Admin workspace headers (`app/admin/page.tsx`, `app/admin/clients/[id]/page.tsx`)
+  - Client dashboard sidebars (`app/dashboard/[clientSlug]/layout.tsx`)
+- **Initial Theme Hook**: An inline script in the `<head>` of [layout.tsx](file:///Users/deepakmardi/dev/auto-whatsapp/app/layout.tsx) checks preferences in `localStorage` or matches browser system settings on page load, eliminating style flashes.
 
 ---
 

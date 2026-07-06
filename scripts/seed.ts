@@ -41,7 +41,7 @@ async function main() {
   const superAdminEmail =
     process.env.SUPER_ADMIN_EMAIL || "superadmin@broker.com";
   console.log(`👤 Creating super admin: ${superAdminEmail}...`);
-  const superAdmin = await prisma.user.create({
+  await prisma.user.create({
     data: {
       name: process.env.SUPER_ADMIN_NAME || "Super Admin",
       email: superAdminEmail,
@@ -73,7 +73,7 @@ async function main() {
 
   // 5. Create Client Admin and Agent
   console.log("👥 Creating client users...");
-  const clientAdmin = await prisma.user.create({
+  await prisma.user.create({
     data: {
       clientId: client.id,
       name: "Rajesh Kumar",
@@ -83,7 +83,7 @@ async function main() {
     },
   });
 
-  const agent = await prisma.user.create({
+  await prisma.user.create({
     data: {
       clientId: client.id,
       name: "Amit Patel",
@@ -96,7 +96,7 @@ async function main() {
 
   // 6. Create WhatsApp Config
   console.log("📱 Creating WhatsApp config...");
-  const whatsapp = await prisma.whatsAppConfig.create({
+  await prisma.whatsAppConfig.create({
     data: {
       clientId: client.id,
       phoneNumberId: "1234567890",
@@ -112,7 +112,7 @@ async function main() {
 
   // 7. Create Google Sheet Sync Config
   console.log("📊 Creating Google Sheet sync config...");
-  const sheetSync = await prisma.googleSheetSync.create({
+  await prisma.googleSheetSync.create({
     data: {
       clientId: client.id,
       sheetId: "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms",
