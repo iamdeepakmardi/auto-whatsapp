@@ -8,12 +8,13 @@
 │                    Next.js 14 (App Router)                      │
 │   Admin Panel  │  Broker Dashboard  │  Conversation Inbox      │
 │                │                    │  ← Supabase Realtime      │
-└────────────────────────────┬────────────────────────────────────┘
-                             │ HTTPS (Koyeb)
+└──────────────────────────────────────────────────────────────────┘
+                              │ HTTPS (Koyeb)
 ┌────────────────────────────▼────────────────────────────────────┐
 │                    Next.js API Routes                           │
 │   /api/admin  │  /api/clients  │  /api/webhooks/whatsapp       │
 │               │                │  /api/cron/*                  │
+│               │                │  /api/auth/google-calendar/*  │
 └──────┬────────────────────────────────────────┬─────────────────┘
        │                                        │
 ┌──────▼──────────────────────┐   ┌─────────────▼───────────────┐
@@ -24,13 +25,13 @@
 └─────────────────────────────┘   │  embedding-index            │
                                   └──────────┬──────────────────┘
                                              │
-           ┌──────────────────────┬──────────┼──────────────┐
-           │                      │          │              │
-┌──────────▼──────┐  ┌────────────▼──┐  ┌───▼────────┐  ┌─▼──────────────┐
-│ Meta WhatsApp   │  │  Groq API     │  │ HuggingFace│  │ Google Sheets  │
-│ Cloud API       │  │  Llama 3.3 70B│  │ Embeddings │  │ API            │
-│ (free webhook)  │  │  (free tier)  │  │ (free)     │  │ (free)         │
-└─────────────────┘  └───────────────┘  └────────────┘  └────────────────┘
+           ┌──────────────────────┬──────────┼──────────────┬──────────────┐
+           │                      │          │              │              │
+┌──────────▼──────┐  ┌────────────▼──┐  ┌───▼────────┐  ┌─▼──────────────┐  ┌─▼──────────────┐
+│ Meta WhatsApp   │  │  Groq API     │  │ HuggingFace│  │ Google Sheets  │  │ Google Calendar│
+│ Cloud API       │  │  Llama 3.3 70B│  │ Embeddings │  │ API            │  │ API (OAuth2)   │
+│ (free webhook)  │  │  (free tier)  │  │ (free)     │  │ (free)         │  │ (free)         │
+└─────────────────┘  └───────────────┘  └────────────┘  └────────────────┘  └────────────────┘
 
                     ┌──────────────────────┐
                     │  cron-job.org (free) │
@@ -54,6 +55,7 @@
 | WhatsApp       | Meta Cloud API                | Free sending + webhook       |
 | Lead Import    | Google Sheets API + CSV paste | Both methods                 |
 | File Storage   | Supabase Storage              | 1 GB free                    |
+| **Calendar**   | **Google Calendar API**       | **Free, OAuth2 per client**  |
 
 ## What Was Removed vs v1 Plan
 
@@ -90,12 +92,19 @@
    c. Similarity search KnowledgeBaseDoc for this client (pgvector) - includes imageUrl and videoUrl in RAG search context
    d. Detect handoff intent (keywords + LLM)
    e. If handoff → set status=HUMAN, broadcast to Supabase Realtime
-   f. If no handoff → call Groq API. Prompt instructs agent to append `[SEND_IMAGE: <url>]` or `[SEND_VIDEO: <url>]` only if explicitly requested.
-   g. Parse AI reply for media trigger tags. Extract `mediaUrl` and `mediaType` and strip tags from text.
-   h. Store AI reply as Message (OUT) in DB with `mediaUrl` and `mediaType` columns populated.
-   i. Insert outbound-message job (including media properties) via pg-boss
-7. pg-boss outbound-message worker → POST to Meta Cloud API (sends image/video message with caption if media is present, else standard text)
-8. Supabase Realtime broadcasts new message (rendering media directly in dashboard inbox) to client browser
+   f. Check if CalendarConfig exists for this client (calendarEnabled flag)
+   g. If no handoff → call Groq API.
+      - If calendarEnabled: prompt includes scheduling instructions; AI may emit [SCHEDULE_MEETING: datetime]
+      - Prompt also instructs agent to append [SEND_IMAGE: <url>] or [SEND_VIDEO: <url>] tags for media
+   h. Parse [SCHEDULE_MEETING: datetime] tag from AI reply:
+      - Parse datetime → call Google Calendar API to create event with Meet link
+      - Save ScheduledMeeting record in DB
+      - Append formatted meeting confirmation to the reply text
+   i. Parse [SEND_IMAGE:] and [SEND_VIDEO:] tags from reply. Extract URLs, strip tags from text.
+   j. Store AI reply as Message (OUT) in DB with mediaUrl/mediaType columns populated.
+   k. Insert outbound-message job (including media properties) via pg-boss
+7. pg-boss outbound-message worker → POST to Meta Cloud API
+8. Supabase Realtime broadcasts new message to client browser
 ```
 
 ## Request Lifecycle — Lead Import (CSV Paste)

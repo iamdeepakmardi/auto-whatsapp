@@ -8,6 +8,7 @@ interface GenerateReplyParams {
   conversationHistory: Array<{ direction: string; body: string }>;
   context: string;
   userMessage: string;
+  calendarEnabled?: boolean; // Whether AI scheduling is active for this client
 }
 
 /**
@@ -19,6 +20,7 @@ export async function generateAIReply({
   conversationHistory,
   context,
   userMessage,
+  calendarEnabled = false,
 }: GenerateReplyParams): Promise<string> {
   const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
@@ -55,6 +57,20 @@ INSTRUCTIONS:
 
 KNOWLEDGE BASE CONTEXT FOR "${client.name}":
 ${context ? context : "No specific property documents found for this question."}
+${
+  calendarEnabled
+    ? `
+CALENDAR SCHEDULING:
+7. You can schedule property site visits and consultations on behalf of this office.
+   - If the lead expresses interest in visiting a property, scheduling a meeting, booking a call, or asks "when can we meet", "can I see the property", or similar, ask them for their preferred date and time.
+   - Once the lead gives you a specific date and time (e.g. "tomorrow at 3pm", "Saturday morning", "June 30 at 11am"), confirm it naturally in your reply AND append this exact tag at the very end: [SCHEDULE_MEETING: YYYY-MM-DDTHH:mm]
+   - Substitute [SCHEDULE_MEETING: ...] with the actual ISO 8601 datetime parsed from what the lead said. Use the current date for relative references like "tomorrow". Today's date is ${new Date().toISOString().split("T")[0]}.
+   - Example: "Great! I have scheduled a site visit for you on June 30 at 11:00 AM. See you then! [SCHEDULE_MEETING: 2026-06-30T11:00]"
+   - If the lead's requested time is unclear or ambiguous, ask for clarification instead of guessing.
+   - Never output [SCHEDULE_MEETING:] unless you have a specific confirmed datetime from the lead.
+`
+    : ""
+}
 `;
 
   const systemPrompt = client.aiSystemPrompt || defaultSystemPrompt;

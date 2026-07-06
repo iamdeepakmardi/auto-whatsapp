@@ -82,6 +82,7 @@ model Client {
   whatsappEnabled    Boolean @default(true)
   sheetsEnabled      Boolean @default(true)
   csvImportEnabled   Boolean @default(true)
+  calendarEnabled    Boolean @default(false)  // Google Calendar AI scheduling
 
   // Usage limits (null = unlimited)
   maxLeads      Int?     // e.g. 500
@@ -103,6 +104,8 @@ model Client {
   knowledgeBaseDocs  KnowledgeBaseDoc[]
   whatsAppConfig     WhatsAppConfig?
   googleSheetSyncs   GoogleSheetSync[]
+  calendarConfig     CalendarConfig?
+  scheduledMeetings  ScheduledMeeting[]
 
   @@map("clients")
 }
@@ -285,6 +288,51 @@ model GoogleSheetSync {
 
   @@map("google_sheet_syncs")
 }
+
+// ─────────────────────────────────────────────
+// GOOGLE CALENDAR CONFIG
+// ─────────────────────────────────────────────
+
+model CalendarConfig {
+  id                  String   @id @default(cuid())
+  clientId            String   @unique
+  googleAccessToken   String   // Stored encrypted via lib/crypto.ts
+  googleRefreshToken  String   // Stored encrypted via lib/crypto.ts
+  tokenExpiresAt      DateTime // When access token expires
+  calendarId          String   @default("primary")
+  meetingDuration     Int      @default(30)  // Minutes per meeting slot
+  meetingTitle        String   @default("Property Consultation")
+  timezone            String   @default("Asia/Kolkata")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("calendar_configs")
+}
+
+// ─────────────────────────────────────────────
+// SCHEDULED MEETING
+// ─────────────────────────────────────────────
+
+model ScheduledMeeting {
+  id             String   @id @default(cuid())
+  clientId       String
+  leadId         String
+  conversationId String
+  googleEventId  String   // Google Calendar event ID
+  startTime      DateTime
+  endTime        DateTime
+  meetingLink    String?  // Google Meet link if generated
+  status         String   @default("CONFIRMED") // CONFIRMED | CANCELLED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("scheduled_meetings")
+}
 ```
 
 ## Key Schema Changes from v1
@@ -294,10 +342,13 @@ model GoogleSheetSync {
 | Added `isActive`, `expiresAt`, `plan`, `billingNote` to `Client`       | Admin control without payments         |
 | Added `maxLeads`, `maxAgents`, `maxKBDocs`, `maxStorageMB` to `Client` | Quota enforcement                      |
 | Added `aiEnabled`, `whatsappEnabled`, `sheetsEnabled` flags            | Feature toggling per client            |
+| Added `calendarEnabled` flag to `Client`                               | Google Calendar feature gate           |
 | Added `aiModel`, `aiSystemPrompt` to `Client`                          | Per-client AI customization            |
 | Changed embedding to `vector(384)` from `vector(1536)`                 | HuggingFace MiniLM vs OpenAI           |
 | Added `greetingTemplate` to `WhatsAppConfig`                           | Per-client first-message customization |
 | Added `fileSizeKB` to `KnowledgeBaseDoc`                               | Track storage usage against quota      |
+| Added `CalendarConfig` model                                           | Store OAuth tokens per client          |
+| Added `ScheduledMeeting` model                                         | Track AI-scheduled meetings            |
 
 ## Supabase Setup (one-time)
 
@@ -338,8 +389,10 @@ sheetsEnabled: false    → Sheet sync UI hidden + API returns 403
 Client ──┬── User (many)
          ├── Lead (many) ── Conversation (1) ── Message (many)
          │                                   └── AgentAssignment (1) ── User
+         │             └── ScheduledMeeting (many)
          ├── KnowledgeBaseDoc (many)
          ├── WhatsAppConfig (1)
+         ├── CalendarConfig (1)
          └── GoogleSheetSync (many)
 ```
 

@@ -81,6 +81,12 @@ GOOGLE_CLIENT_ID="xxx.apps.googleusercontent.com"
 GOOGLE_CLIENT_SECRET="xxx"
 GOOGLE_REDIRECT_URI="http://localhost:3000/api/auth/google/callback"
 
+# ── Google Calendar API ───────────────────────
+# Uses the same Google Cloud project & OAuth credentials as Sheets
+# Add this extra redirect URI in Google Cloud Console:
+GOOGLE_CALENDAR_REDIRECT_URI="http://localhost:3000/api/auth/google-calendar/callback"
+# (Falls back to NEXTAUTH_URL + /api/auth/google-calendar/callback if not set)
+
 # ── Cron Security ─────────────────────────────
 # A secret token that cron-job.org sends as a header to authenticate cron calls
 CRON_SECRET="generate-random-string-here"
@@ -230,14 +236,26 @@ The cleanup job automatically disables clients where `expiresAt` has passed.
 ## 8. Google Sheets API Setup
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com)
-2. New project → Enable **Google Sheets API**
+2. New project → Enable **Google Sheets API** and **Google Calendar API**
 3. Create OAuth 2.0 credentials → Web Application
 4. Authorized redirect URIs:
    - `http://localhost:3000/api/auth/google/callback`
+   - `http://localhost:3000/api/auth/google-calendar/callback`
    - `https://yourapp.koyeb.app/api/auth/google/callback`
+   - `https://yourapp.koyeb.app/api/auth/google-calendar/callback`
 5. Copy Client ID + Secret to `.env.local`
 
-Each broker client goes through OAuth once from their dashboard settings page.
+Each broker client goes through OAuth once from their dashboard settings page (for Sheets) and a separate OAuth for Calendar.
+
+---
+
+## 8b. Google Calendar Setup (AI Meeting Scheduling)
+
+1. In the same Google Cloud project, enable **Google Calendar API**
+2. Ensure the same OAuth 2.0 credentials include the calendar redirect URI above
+3. In the **Super Admin panel**, enable `calendarEnabled = true` for any client that should use this feature
+4. The client then goes to **Settings → Integrations → Google Calendar** and clicks **Connect Google Calendar**
+5. After OAuth, the AI will automatically detect scheduling intent and book meetings
 
 ---
 

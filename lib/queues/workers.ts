@@ -80,6 +80,8 @@ export async function registerWorkers() {
       const { retrieveRelevantContext } = await import("@/lib/ai/retrieval");
       const { generateAIReply } = await import("@/lib/ai/reply");
       const { detectHandoffIntent } = await import("@/lib/ai/handoff");
+      const { createCalendarEvent } =
+        await import("@/lib/calendar/google-calendar");
       const { ConversationStatus, MessageDirection, MessageSender } =
         await import("@prisma/client");
 
@@ -102,6 +104,13 @@ export async function registerWorkers() {
         );
         return;
       }
+
+      // Check if calendar scheduling is active for this client
+      const calendarConfig = await prisma.calendarConfig.findUnique({
+        where: { clientId: conversation.clientId },
+        select: { id: true },
+      });
+      const calendarEnabled = !!calendarConfig;
 
       // If takeover is active, AI must ignore
       if (conversation.status === ConversationStatus.HUMAN) {
@@ -162,26 +171,92 @@ export async function registerWorkers() {
         conversationHistory: history,
         context,
         userMessage: incomingMessage,
+        calendarEnabled,
       });
 
-      // Parse and extract all image/video URLs from replyText
-      const imageUrls: string[] = [];
-      const videoUrls: string[] = [];
+      // Parse and extract scheduling tag [SCHEDULE_MEETING: datetime]
       let cleanReplyText = replyText;
+      let scheduledMeetingConfirmation: string | null = null;
+
+      const scheduleMeetingRegex = /\[SCHEDULE_MEETING:\s*([^\]]+)\]/i;
+      const scheduleMatch = scheduleMeetingRegex.exec(replyText);
+      if (scheduleMatch && calendarEnabled) {
+        const datetimeStr = scheduleMatch[1].trim();
+        cleanReplyText = cleanReplyText
+          .replace(scheduleMeetingRegex, "")
+          .trim();
+
+        try {
+          const parsedDate = new Date(datetimeStr);
+          if (isNaN(parsedDate.getTime())) {
+            throw new Error(`Invalid datetime: ${datetimeStr}`);
+          }
+
+          const createdEvent = await createCalendarEvent({
+            clientId: conversation.clientId,
+            leadName: conversation.lead.name,
+            leadEmail: conversation.lead.email,
+            conversationId,
+            leadId: conversation.lead.id,
+            startTime: parsedDate,
+          });
+
+          // Build a rich confirmation line to append to the message
+          const formattedDate = parsedDate.toLocaleString("en-IN", {
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          scheduledMeetingConfirmation = `\n\n✅ *Meeting Confirmed!*\n📅 ${formattedDate}${
+            createdEvent.meetingLink
+              ? `\n🔗 Join: ${createdEvent.meetingLink}`
+              : ""
+          }\n\nYou'll receive a calendar invitation shortly.`;
+
+          console.log(
+            `📅 [Worker ai-reply] Scheduled meeting for lead ${conversation.lead.name} at ${parsedDate.toISOString()}`,
+          );
+        } catch (scheduleErr) {
+          const errMsg =
+            scheduleErr instanceof Error
+              ? scheduleErr.message
+              : String(scheduleErr);
+          console.error(
+            `[Worker ai-reply] Failed to schedule meeting: ${errMsg}`,
+          );
+          // Don't fail the whole reply — just skip the meeting confirmation
+        }
+      }
+
+      // Combine reply text with meeting confirmation if applicable
+      const finalReplyText = scheduledMeetingConfirmation
+        ? cleanReplyText + scheduledMeetingConfirmation
+        : cleanReplyText;
 
       const imageGlobalRegex = /\[SEND_IMAGE:\s*([^\s\]]+)\]/gi;
       const videoGlobalRegex = /\[SEND_VIDEO:\s*([^\s\]]+)\]/gi;
 
+      const imageUrls: string[] = [];
+      const videoUrls: string[] = [];
+      let processedReplyText = finalReplyText;
+
       let match;
-      while ((match = imageGlobalRegex.exec(replyText)) !== null) {
+      while ((match = imageGlobalRegex.exec(finalReplyText)) !== null) {
         imageUrls.push(match[1]);
       }
-      cleanReplyText = cleanReplyText.replace(imageGlobalRegex, "").trim();
+      processedReplyText = processedReplyText
+        .replace(imageGlobalRegex, "")
+        .trim();
 
-      while ((match = videoGlobalRegex.exec(replyText)) !== null) {
+      while ((match = videoGlobalRegex.exec(finalReplyText)) !== null) {
         videoUrls.push(match[1]);
       }
-      cleanReplyText = cleanReplyText.replace(videoGlobalRegex, "").trim();
+      processedReplyText = processedReplyText
+        .replace(videoGlobalRegex, "")
+        .trim();
 
       // 5. Save main AI text message
       const aiMsg = await prisma.message.create({
@@ -189,7 +264,7 @@ export async function registerWorkers() {
           conversationId,
           direction: MessageDirection.OUT,
           sender: MessageSender.AI,
-          body: cleanReplyText,
+          body: processedReplyText,
         },
       });
 
@@ -203,7 +278,7 @@ export async function registerWorkers() {
       await queueOutboundMessage(
         conversation.clientId,
         conversation.lead.phone,
-        cleanReplyText,
+        processedReplyText,
         aiMsg.id,
       );
 

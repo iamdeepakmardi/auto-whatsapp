@@ -367,3 +367,100 @@ Invite a new agent.
 ### DELETE `/api/clients/[slug]/users/[id]`
 
 Remove an agent.
+
+---
+
+## Client: Google Calendar (AI Meeting Scheduling)
+
+### GET `/api/clients/[slug]/calendar`
+
+Returns calendar connection status and configuration.
+
+**Response:**
+
+```json
+{
+  "enabled": true,
+  "connected": true,
+  "config": {
+    "calendarId": "primary",
+    "meetingDuration": 30,
+    "meetingTitle": "Property Consultation",
+    "timezone": "Asia/Kolkata",
+    "createdAt": "2026-06-28T..."
+  }
+}
+```
+
+---
+
+### DELETE `/api/clients/[slug]/calendar`
+
+Disconnect Google Calendar. Removes OAuth tokens and stops AI scheduling.
+
+**Response:** `{ "success": true, "message": "Calendar disconnected" }`
+
+---
+
+### GET `/api/clients/[slug]/calendar/connect`
+
+Returns the Google OAuth URL to redirect the user to for calendar authorization.
+
+**Response:** `{ "url": "https://accounts.google.com/o/oauth2/v2/auth?..." }`
+
+> Requires `calendarEnabled=true` on the client. After user grants access, Google redirects to `/api/auth/google-calendar/callback`.
+
+---
+
+### PUT `/api/clients/[slug]/calendar/settings`
+
+Update calendar configuration.
+
+**Body:**
+
+```json
+{
+  "meetingDuration": 45,
+  "meetingTitle": "Property Site Visit",
+  "calendarId": "primary",
+  "timezone": "Asia/Kolkata"
+}
+```
+
+---
+
+### GET `/api/clients/[slug]/calendar/meetings`
+
+List AI-scheduled meetings with lead info.
+
+**Query params:** `status`, `page`, `limit` (max 100)
+
+**Response:**
+
+```json
+{
+  "meetings": [
+    {
+      "id": "...",
+      "googleEventId": "...",
+      "startTime": "2026-06-30T11:00:00Z",
+      "endTime": "2026-06-30T11:30:00Z",
+      "meetingLink": "https://meet.google.com/abc-defg-hij",
+      "status": "CONFIRMED",
+      "lead": { "name": "Suresh Patel", "phone": "+91...", "email": null }
+    }
+  ],
+  "total": 12,
+  "page": 1
+}
+```
+
+---
+
+## OAuth Callbacks
+
+### GET `/api/auth/google-calendar/callback`
+
+Google redirects here after the user grants calendar access. Exchanges the authorization code for access + refresh tokens (encrypted, stored in `CalendarConfig`). Redirects user back to their dashboard settings page.
+
+> Not for direct API use — this is the OAuth redirect URI registered in Google Cloud Console.
