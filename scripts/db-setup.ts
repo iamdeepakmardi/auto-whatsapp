@@ -82,6 +82,53 @@ async function runSetup() {
       console.error(`❌ Failed to configure Realtime: ${error.message}`);
     }
 
+    // 4. Create Supabase Storage bucket "kb-media" and setup RLS policies
+    console.log("Checking and configuring Supabase Storage bucket...");
+    try {
+      // Ensure the bucket exists
+      await client.query(`
+        INSERT INTO storage.buckets (id, name, public)
+        VALUES ('kb-media', 'kb-media', true)
+        ON CONFLICT (id) DO NOTHING;
+      `);
+      console.log("✅ Storage bucket 'kb-media' verified.");
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      console.error(`⚠️ Failed to verify/create 'kb-media' bucket: ${error.message}`);
+    }
+
+    // Attempt to configure policies individually
+    const policies = [
+      {
+        name: "Public Read Access on kb-media",
+        sql: `CREATE POLICY "Public Read Access on kb-media" ON storage.objects FOR SELECT TO public USING (bucket_id = 'kb-media')`
+      },
+      {
+        name: "Public Insert Access on kb-media",
+        sql: `CREATE POLICY "Public Insert Access on kb-media" ON storage.objects FOR INSERT TO public WITH CHECK (bucket_id = 'kb-media')`
+      },
+      {
+        name: "Public Update Access on kb-media",
+        sql: `CREATE POLICY "Public Update Access on kb-media" ON storage.objects FOR UPDATE TO public USING (bucket_id = 'kb-media')`
+      },
+      {
+        name: "Public Delete Access on kb-media",
+        sql: `CREATE POLICY "Public Delete Access on kb-media" ON storage.objects FOR DELETE TO public USING (bucket_id = 'kb-media')`
+      }
+    ];
+
+    for (const policy of policies) {
+      try {
+        console.log(`Configuring policy: ${policy.name}...`);
+        await client.query(`DROP POLICY IF EXISTS "${policy.name}" ON storage.objects;`);
+        await client.query(policy.sql);
+        console.log(`✅ Policy '${policy.name}' verified.`);
+      } catch (e) {
+        const error = e instanceof Error ? e : new Error(String(e));
+        console.warn(`⚠️ Failed to set policy '${policy.name}': ${error.message}`);
+      }
+    }
+
     console.log("🎉 Database setup complete!");
   } catch (err) {
     const error = err instanceof Error ? err : new Error(String(err));

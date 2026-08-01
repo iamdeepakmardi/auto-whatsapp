@@ -7,7 +7,7 @@ dotenv.config({ path: path.join(process.cwd(), ".env") });
 
 const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
 const HF_MODEL =
-  process.env.HUGGINGFACE_MODEL || "sentence-transformers/all-MiniLM-L6-v2";
+  process.env.HUGGINGFACE_MODEL || "BAAI/bge-small-en-v1.5";
 
 /**
  * Generates a 384-dimensional vector embedding for a given text using HuggingFace Inference API.
@@ -21,7 +21,7 @@ export async function getEmbedding(text: string): Promise<number[]> {
   // Preprocess text: remove line breaks, clean spacing
   const cleanedText = text.replace(/\n/g, " ").trim();
 
-  const url = `https://api-inference.huggingface.co/models/${HF_MODEL}`;
+  const url = `https://router.huggingface.co/hf-inference/models/${HF_MODEL}`;
 
   try {
     const response = await fetch(url, {
