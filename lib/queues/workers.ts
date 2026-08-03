@@ -22,8 +22,10 @@ export async function registerWorkers() {
   try {
     await boss.work(
       "outbound-message",
-      async (job: Job<unknown> | Job<unknown>[]) => {
-        if (Array.isArray(job)) return;
+      async (jobs: any) => {
+        const jobList = Array.isArray(jobs) ? jobs : [jobs];
+        if (jobList.length === 0) return;
+        const job = jobList[0];
         const { clientId, phone, body, messageId, mediaUrl, mediaType, buttons } =
           job.data as OutboundMessagePayload;
 
@@ -72,8 +74,10 @@ export async function registerWorkers() {
   // 2. Worker: ai-reply
   // Evaluates query against Knowledge Base, checks handoff intent, and computes response using Groq.
   try {
-    await boss.work("ai-reply", async (job: Job<unknown> | Job<unknown>[]) => {
-      if (Array.isArray(job)) return;
+    await boss.work("ai-reply", async (jobs: any) => {
+      const jobList = Array.isArray(jobs) ? jobs : [jobs];
+      if (jobList.length === 0) return;
+      const job = jobList[0];
       const { conversationId, incomingMessage } = job.data as AIReplyPayload;
       console.log(
         `[Worker ai-reply] Processing conversation ID ${conversationId}`,
@@ -155,9 +159,21 @@ export async function registerWorkers() {
       }
 
       // 3. RAG Search
+      // If the current query is short or generic (like a follow-up), combine it with the previous user message
+      // to maintain topic context awareness in vector database search.
+      let searchInterfaceQuery = incomingMessage;
+      const userMessages = conversation.messages.filter(
+        (m) => m.direction === MessageDirection.IN,
+      );
+      if (userMessages.length > 1 && incomingMessage.length < 35) {
+        const lastUserMessage = userMessages[userMessages.length - 2];
+        searchInterfaceQuery = `${lastUserMessage.body} ${incomingMessage}`;
+        console.log(`[Worker ai-reply] Short follow-up detected. Enriched search query to: "${searchInterfaceQuery}"`);
+      }
+
       const context = await retrieveRelevantContext(
         conversation.clientId,
-        incomingMessage,
+        searchInterfaceQuery,
       );
 
       // 4. Generate response using Groq

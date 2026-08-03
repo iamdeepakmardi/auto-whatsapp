@@ -12,6 +12,7 @@ Multi-tenant SaaS for real estate brokers — 100% free stack.
 | [Database Schema](./database-schema.md)       | Prisma schema with admin quotas + free stack changes    |
 | [API Routes](./api-routes.md)                 | All REST endpoints with request/response examples       |
 | [Frontend Pages](./frontend-pages.md)         | Page map, components, Supabase Realtime                 |
+| [Core Features Reference](./features.md)      | List of core system features and capabilities           |
 | [Admin Controls](./admin-controls.md)         | Full guide to managing clients without a payment system |
 | [Setup Instructions](./setup.md)              | Dev environment, Supabase, Groq, WhatsApp, Koyeb deploy |
 | [Claude Code Prompt](./claude-code-prompt.md) | Ready-to-use prompt for AI-assisted implementation      |

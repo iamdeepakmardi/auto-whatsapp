@@ -6,7 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma db push",
+    "db:setup-supabase": "bun run scripts/db-setup.ts",
+    "db:seed": "bun run scripts/seed.ts",
+    "db:studio": "prisma studio",
+    "workers": "bun run scripts/run-workers.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

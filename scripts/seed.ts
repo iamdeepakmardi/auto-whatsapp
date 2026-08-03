@@ -8,6 +8,7 @@ import {
 import * as bcrypt from "bcrypt";
 import * as dotenv from "dotenv";
 import * as path from "path";
+import { getEmbedding } from "../lib/ai/embeddings";
 
 dotenv.config({ path: path.join(process.cwd(), ".env") });
 
@@ -136,10 +137,10 @@ async function main() {
       content:
         "Acme Green Heights is a luxury residential project located in Whitefield, Bangalore. It offers spacious 2 BHK (1200 sqft) and 3 BHK (1800 sqft) apartments. The pricing starts at ₹1.2 Crores for 2 BHK and ₹1.8 Crores for 3 BHK. Amenities include a swimming pool, clubhouse, state-of-the-art gym, and 24/7 security. Possession is scheduled for December 2027.",
       imageUrls: [
-        "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80",
+        "https://upload.wikimedia.org/wikipedia/commons/e/ec/Fisheye_apartment_building.jpg",
       ],
       videoUrls: [
-        "https://assets.mixkit.co/videos/preview/mixkit-modern-apartment-building-exterior-41559-large.mp4",
+        "https://www.w3schools.com/html/mov_bbb.mp4",
       ],
     },
     {
@@ -147,14 +148,14 @@ async function main() {
       content:
         "Payment plan is construction-linked. Booking amount is 10%. 20% on foundation. 10% on casting of first slab. 10% on brickwork. Rest on possession. Dedicated covered parking is included in the base price. GST is 5% extra. Registry and stamp duty charges are extra as per actual government rates.",
       imageUrls: [
-        "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80",
+        "https://upload.wikimedia.org/wikipedia/commons/e/ec/Fisheye_apartment_building.jpg",
       ],
       videoUrls: [],
     },
   ];
 
   for (const doc of docs) {
-    await prisma.knowledgeBaseDoc.create({
+    const createdDoc = await prisma.knowledgeBaseDoc.create({
       data: {
         clientId: client.id,
         title: doc.title,
@@ -163,6 +164,20 @@ async function main() {
         videoUrls: doc.videoUrls,
       },
     });
+
+    try {
+      console.log(`⏳ Seeding embedding for: "${doc.title}"...`);
+      const embedding = await getEmbedding(doc.content);
+      const vectorString = `[${embedding.join(",")}]`;
+      await prisma.$executeRawUnsafe(
+        `UPDATE knowledge_base_docs SET embedding = $1::vector WHERE id = $2;`,
+        vectorString,
+        createdDoc.id,
+      );
+      console.log(`   └─ ✅ Embedding generated.`);
+    } catch (e: any) {
+      console.error(`   └─ ⚠️ Failed to generate embedding for "${doc.title}": ${e.message}`);
+    }
   }
   console.log("✅ KB documents created.");
 

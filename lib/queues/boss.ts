@@ -7,7 +7,7 @@ export const boss =
   globalForBoss.boss ||
   new PgBoss({
     connectionString: process.env.DATABASE_URL!,
-    schema: "pgboss", // Keeps queue tables isolated in their own schema
+    schema: process.env.NODE_ENV === "production" ? "pgboss" : "pgboss_dev", // Isolates dev queue from remote/production workers
   });
 
 if (process.env.NODE_ENV !== "production") globalForBoss.boss = boss;

@@ -306,7 +306,7 @@ export default function ClientConfigurePage() {
           {/* Quotas */}
           <div className="bg-zinc-900/20 border border-zinc-900 rounded-xl p-5 space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
-              Usage Limits (Quotas)
+              Usage Limits (Quotas, null is unlimited)
             </h2>
             <p className="text-[10px] text-zinc-500">
               Leave blank or set to 0 for unlimited allocations.

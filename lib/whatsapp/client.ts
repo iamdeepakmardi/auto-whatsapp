@@ -1,5 +1,6 @@
 // lib/whatsapp/client.ts
 import { prisma } from "../db";
+import { decrypt } from "../crypto";
 
 interface MetaSendMessageResponse {
   messaging_product: string;
@@ -54,6 +55,8 @@ export async function sendWhatsAppMessage(
       );
       return null;
     }
+
+    const decryptedAccessToken = decrypt(config.accessToken);
 
     // E.164 phone check: remove non-digits (Meta API wants number digits without leading '+' or spaces)
     const normalizedPhone = toPhone.replace(/\D/g, "");
@@ -119,7 +122,7 @@ export async function sendWhatsAppMessage(
     const response = await fetch(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${config.accessToken}`,
+        Authorization: `Bearer ${decryptedAccessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(bodyPayload),

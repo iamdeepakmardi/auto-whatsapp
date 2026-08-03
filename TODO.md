@@ -5,9 +5,9 @@
 
 ---
 
-## 🔴 Critical (Requires User Action — Credentials / External Keys)
+## 🔴 Critical (Requires User Action — Credentials / External Keys / Key Fixes)
 
-- [ ] **1. Set `HUGGINGFACE_API_KEY` in `.env`**
+- [x] **1. Set `HUGGINGFACE_API_KEY` in `.env` (Verified Working)**
   - Get a free key from https://huggingface.co/settings/tokens
   - Without this, all KB document embeddings fail and RAG returns empty context
   - File: `.env` → `HUGGINGFACE_API_KEY="hf_..."`
@@ -21,7 +21,11 @@
   - Run: `openssl rand -base64 32` and paste the output
   - File: `.env` → `NEXTAUTH_SECRET="<real-secret>"`
 
-- [ ] **6. Rotate and move the committed Groq API key**
+- [ ] **4. Fix WhatsApp Webhook Signature Validation Bug**
+  - The webhook in `app/api/webhooks/whatsapp/route.ts` is validating the signature `x-hub-signature-256` using the client's `webhookSecret` (the verify token) instead of the global **Meta App Secret** (`process.env.META_APP_SECRET`).
+  - File: `app/api/webhooks/whatsapp/route.ts`
+
+- [ ] **5. Rotate and move the committed Groq API key**
   - The live key in `.env` is tracked by git — rotate it at https://console.groq.com/
   - Move secrets to `.env.local` (already gitignored) instead of `.env`
 
@@ -29,11 +33,16 @@
 
 ## 🟠 High (Requires External Integrations / Rate Limiting Setup)
 
-- [ ] **8. Build Google Sheets OAuth callback route**
+- [ ] **6. Build Google Sheets OAuth callback route**
   - Create: `app/api/auth/google/callback/route.ts`
   - Handle the OAuth code exchange, store `access_token` + `refresh_token`
   - Add `accessToken` and `refreshToken` fields to `GoogleSheetSync` model in `prisma/schema.prisma`
   - Run `prisma migrate dev` after schema change
+
+- [ ] **7. Build Automated Google Sheets Sync Cron Route**
+  - Create: `app/api/cron/sheet-sync/route.ts`
+  - Perform automatic background syncing of broker Google Sheets, using the client mapping configs.
+  - File: `app/api/cron/sheet-sync/route.ts`
 
 ---
 
