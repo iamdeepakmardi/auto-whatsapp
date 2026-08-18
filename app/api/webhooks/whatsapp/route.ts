@@ -249,10 +249,11 @@ export async function POST(request: NextRequest) {
       if (isNewLead) {
         const greetingText = (
           config.greetingTemplate ||
-          "Hi {name}! Thanks for your interest in {clientName}. How can I help you today?"
+          "🌟 Welcome to {clientName}! 🌟\n\nHi {name}, I'm {agentName}, your dedicated property assistant. I'm excited to help you find your dream home or next investment! 🏠✨\n\nHow can I help you today? Are you looking for property details, pricing, or booking a site visit?"
         )
           .replace("{name}", contactName)
-          .replace("{clientName}", config.client.name);
+          .replace("{clientName}", config.client.name)
+          .replace("{agentName}", config.client.agentName || "Alex");
 
         greetingMsg = await tx.message.create({
           data: {

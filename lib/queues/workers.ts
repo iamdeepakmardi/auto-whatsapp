@@ -288,8 +288,9 @@ export async function registerWorkers() {
         ? cleanReplyText + scheduledMeetingConfirmation
         : cleanReplyText;
 
-      const imageGlobalRegex = /\[SEND_IMAGE:\s*([^\s\]]+)\]/gi;
-      const videoGlobalRegex = /\[SEND_VIDEO:\s*([^\s\]]+)\]/gi;
+      // Improved regexes: handle leading list markers (- [SEND_IMAGE: ...]) and optional closing bracket ] if truncated
+      const imageGlobalRegex = /(?:[-•\s]*)\[SEND_IMAGE:\s*([^\s\]]+)\]?/gi;
+      const videoGlobalRegex = /(?:[-•\s]*)\[SEND_VIDEO:\s*([^\s\]]+)\]?/gi;
 
       const imageUrls: string[] = [];
       const videoUrls: string[] = [];
@@ -297,18 +298,29 @@ export async function registerWorkers() {
 
       let match;
       while ((match = imageGlobalRegex.exec(finalReplyText)) !== null) {
-        imageUrls.push(match[1]);
+        if (match[1] && !imageUrls.includes(match[1])) {
+          imageUrls.push(match[1]);
+        }
       }
       processedReplyText = processedReplyText
         .replace(imageGlobalRegex, "")
         .trim();
 
       while ((match = videoGlobalRegex.exec(finalReplyText)) !== null) {
-        videoUrls.push(match[1]);
+        if (match[1] && !videoUrls.includes(match[1])) {
+          videoUrls.push(match[1]);
+        }
       }
       processedReplyText = processedReplyText
         .replace(videoGlobalRegex, "")
         .trim();
+
+      // Clean up orphaned intro sentences for media if media URLs were extracted
+      if (imageUrls.length > 0 || videoUrls.length > 0) {
+        processedReplyText = processedReplyText
+          .replace(/(?:📸|🎥|📷)?\s*(?:Take a look at|Here are|Check out|Visuals|Images|Photos|Videos|Pictures)[^.\n]*:?\s*$/gi, "")
+          .trim();
+      }
 
       // 5. Save main AI text message
       const aiMsg = await prisma.message.create({
@@ -326,16 +338,24 @@ export async function registerWorkers() {
         data: { lastMessageAt: new Date() },
       });
 
-      // 6. Queue outbound text message delivery
-      await queueOutboundMessage(
-        conversation.clientId,
-        conversation.lead.phone,
-        processedReplyText,
-        aiMsg.id,
-        null,
-        null,
-        suggestionButtons.length > 0 ? suggestionButtons : undefined,
-      );
+      // 6. Queue outbound text message delivery (only if we have text or buttons to send)
+      if (processedReplyText || suggestionButtons.length > 0) {
+        let textToSend = processedReplyText;
+        if (!textToSend && suggestionButtons.length > 0) {
+          textToSend = "Please select one of the available slots below:";
+        }
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          textToSend,
+          aiMsg.id,
+          null,
+          null,
+          suggestionButtons.length > 0 ? suggestionButtons : undefined,
+        );
+      } else {
+        console.log(`[Worker ai-reply] Skipped queuing empty outbound text message for convo ${conversationId} as it contains media only or is empty.`);
+      }
 
       // Save and queue separate messages for each image attachment
       for (const imgUrl of imageUrls) {
