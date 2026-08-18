@@ -50,7 +50,7 @@ export async function generateAIReply({
     throw new Error("Client workspace details not found");
   }
 
-  const model = client.aiModel || "llama-3.3-70b-versatile";
+  const model = client.aiModel || "openai/gpt-oss-20b";
   const agentName = client.agentName || "Alex";
 
   let leadContext = "";
@@ -126,7 +126,7 @@ CALENDAR SCHEDULING:
   const url = "https://api.groq.com/openai/v1/chat/completions";
 
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${GROQ_API_KEY}`,
@@ -140,7 +140,26 @@ CALENDAR SCHEDULING:
       }),
     });
 
-    const data = await response.json();
+    let data = await response.json();
+
+    // Fallback to openai/gpt-oss-20b if the requested model is not accessible
+    if (!response.ok && data.error?.code === "model_not_found" && model !== "openai/gpt-oss-20b") {
+      console.warn(`⚠️ Model ${model} not available. Retrying with openai/gpt-oss-20b...`);
+      response = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${GROQ_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-20b",
+          messages,
+          temperature: 0.3,
+          max_tokens: 400,
+        }),
+      });
+      data = await response.json();
+    }
 
     if (!response.ok) {
       console.error(

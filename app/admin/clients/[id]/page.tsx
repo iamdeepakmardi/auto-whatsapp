@@ -515,20 +515,17 @@ export default function ClientConfigurePage() {
                   Active LLM Model (Groq)
                 </label>
                 <select
-                  value={formData.aiModel || "llama-3.3-70b-versatile"}
+                  value={formData.aiModel || "openai/gpt-oss-20b"}
                   onChange={(e) =>
                     setFormData({ ...formData, aiModel: e.target.value })
                   }
                   className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
                 >
-                  <option value="llama-3.3-70b-versatile">
-                    Llama 3.3 70B (Accurate, default)
+                  <option value="openai/gpt-oss-20b">
+                    GPT-OSS 20B (Super Fast, default)
                   </option>
-                  <option value="llama-3.1-8b-instant">
-                    Llama 3.1 8B (Fast response)
-                  </option>
-                  <option value="mixtral-8x7b-32768">
-                    Mixtral 8x7B (Robust details)
+                  <option value="openai/gpt-oss-120b">
+                    GPT-OSS 120B (High Intelligence)
                   </option>
                 </select>
               </div>

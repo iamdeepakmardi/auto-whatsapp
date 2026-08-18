@@ -7,6 +7,7 @@ export const boss =
   globalForBoss.boss ||
   new PgBoss({
     connectionString: process.env.DATABASE_URL!,
+    max: 2, // Limit pool size to prevent database connection exhaustion
     schema: process.env.NODE_ENV === "production" ? "pgboss" : "pgboss_dev", // Isolates dev queue from remote/production workers
   });
 

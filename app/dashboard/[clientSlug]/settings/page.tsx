@@ -1119,14 +1119,11 @@ export default function BrokerSettingsPage() {
                     }
                     className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
                   >
-                    <option value="llama-3.3-70b-versatile">
-                      Llama 3.3 70B (Versatile, default)
+                    <option value="openai/gpt-oss-20b">
+                      GPT-OSS 20B (Super Fast, default)
                     </option>
-                    <option value="llama-3.1-8b-instant">
-                      Llama 3.1 8B (Fast response)
-                    </option>
-                    <option value="mixtral-8x7b-32768">
-                      Mixtral 8x7B (Robust details)
+                    <option value="openai/gpt-oss-120b">
+                      GPT-OSS 120B (High Intelligence)
                     </option>
                   </select>
                 </div>

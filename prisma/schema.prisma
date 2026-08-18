@@ -79,7 +79,7 @@ model Client {
   maxStorageMB  Int?     // e.g. 100 (for file uploads in KB)
 
   // AI config (per-client model selection)
-  aiModel       String   @default("llama-3.3-70b-versatile")
+  aiModel       String   @default("openai/gpt-oss-20b")
   aiSystemPrompt String? // Override the default prompt template
 
   createdAt    DateTime @default(now())
