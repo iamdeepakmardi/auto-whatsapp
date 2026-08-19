@@ -164,12 +164,12 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/#contact"
+                <a
+                  href="mailto:deepakmardi22@gmail.com"
                   className="hover:text-zinc-200 transition-colors"
                 >
                   Contact Sales
-                </Link>
+                </a>
               </li>
               <li>
                 <Link

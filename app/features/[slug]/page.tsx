@@ -889,13 +889,13 @@ export default function FeaturePage({
           </p>
 
           <div className="flex flex-row justify-center gap-3 pt-2">
-            <Link
-              href="/#contact"
+            <a
+              href="mailto:deepakmardi22@gmail.com"
               className="px-5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
             >
               Contact Sales
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
             <a
               href="#interactive-demo"
               className="px-5 py-2.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 hover:text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center"
@@ -1526,13 +1526,13 @@ print(response.json())`}
               developer tier for free.
             </p>
             <div className="flex flex-row justify-center gap-3 pt-2">
-              <Link
-                href="/#contact"
+              <a
+                href="mailto:deepakmardi22@gmail.com"
                 className="px-5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
               >
                 Contact Sales
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </a>
               <Link
                 href="/login?signup=true"
                 className="px-5 py-2.5 bg-zinc-900 border border-zinc-850 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold rounded-lg transition-colors text-center flex items-center justify-center"

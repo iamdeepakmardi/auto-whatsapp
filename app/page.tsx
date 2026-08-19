@@ -160,7 +160,7 @@ export default function LandingPage() {
 
               <div className="flex flex-row gap-3 pt-2">
                 <a
-                  href="mailto:sales@autowhatsapp.com"
+                  href="mailto:deepakmardi22@gmail.com"
                   id="hero-primary-cta"
                   className="px-5 py-3 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5"
                 >
@@ -975,7 +975,7 @@ export default function LandingPage() {
             </p>
             <div className="flex flex-row justify-center gap-3 pt-2">
               <a
-                href="mailto:sales@autowhatsapp.com"
+                href="mailto:deepakmardi22@gmail.com"
                 id="footer-cta-primary"
                 className="px-5 py-3 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5"
               >
