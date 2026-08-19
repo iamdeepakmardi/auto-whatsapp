@@ -5,6 +5,52 @@ import { getEmbedding } from "@/lib/ai/embeddings";
 import { checkStorageQuota } from "@/lib/quotas";
 import { verifySession } from "@/lib/auth";
 
+import { supabase } from "@/lib/supabase";
+
+// Helper to extract relative object path from a Supabase storage URL
+function extractStoragePath(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const match = url.match(/\/kb-media\/(.+)$/);
+  if (match && match[1]) {
+    return decodeURIComponent(match[1].split("?")[0]);
+  }
+  return null;
+}
+
+// Helper to delete files from Supabase Storage bucket 'kb-media'
+async function deleteFilesFromStorage(urls: (string | null | undefined)[]) {
+  const paths: string[] = [];
+  urls.forEach((u) => {
+    const path = extractStoragePath(u);
+    if (path && !paths.includes(path)) {
+      paths.push(path);
+    }
+  });
+
+  if (paths.length === 0) return;
+
+  console.log(
+    `🗑️ Deleting ${paths.length} file(s) from Supabase Storage bucket 'kb-media':`,
+    paths,
+  );
+  try {
+    const { data, error } = await supabase.storage
+      .from("kb-media")
+      .remove(paths);
+    if (error) {
+      console.error(
+        "⚠️ Failed to delete files from Supabase Storage:",
+        error.message,
+      );
+    } else {
+      console.log("✅ Files successfully removed from Supabase Storage:", data);
+    }
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    console.error("⚠️ Error calling Supabase storage remove:", error.message);
+  }
+}
+
 // Helper to resolve client and doc
 async function getClientAndDoc(slug: string, id: string) {
   const client = await prisma.client.findUnique({
@@ -44,7 +90,7 @@ export async function GET(
   }
 }
 
-// PUT: Update document and recompute vector embedding
+// PUT: Update document, recompute vector embedding, and clean up removed storage files
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> },
@@ -69,6 +115,24 @@ export async function PUT(
         { error: "Title and content are required" },
         { status: 400 },
       );
+    }
+
+    // Identify files removed during this edit and delete them from Supabase Storage
+    const oldUrls = [
+      doc.fileUrl,
+      ...(doc.imageUrls || []),
+      ...(doc.videoUrls || []),
+    ].filter(Boolean);
+
+    const newUrls = [
+      fileUrl || null,
+      ...(imageUrls || []),
+      ...(videoUrls || []),
+    ].filter(Boolean);
+
+    const removedUrls = oldUrls.filter((url) => !newUrls.includes(url));
+    if (removedUrls.length > 0) {
+      await deleteFilesFromStorage(removedUrls);
     }
 
     const newFileSizeKB =
@@ -130,7 +194,7 @@ export async function PUT(
   }
 }
 
-// DELETE: Deletes document
+// DELETE: Deletes document from database and deletes attached files from Supabase Storage
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> },
@@ -145,13 +209,24 @@ export async function DELETE(
       return NextResponse.json({ error: res.error }, { status: res.status });
     }
 
+    const { doc } = res;
+
+    // 1. Delete all attached storage files from Supabase Storage bucket 'kb-media'
+    const urlsToDelete = [
+      doc.fileUrl,
+      ...(doc.imageUrls || []),
+      ...(doc.videoUrls || []),
+    ];
+    await deleteFilesFromStorage(urlsToDelete);
+
+    // 2. Delete document record from Prisma database
     await prisma.knowledgeBaseDoc.delete({
       where: { id },
     });
 
     return NextResponse.json({
       success: true,
-      message: "Document deleted successfully",
+      message: "Document and associated storage files deleted successfully",
     });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));

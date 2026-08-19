@@ -79,6 +79,42 @@ export async function PUT(
   }
 }
 
+// PATCH: Partially update lead details (e.g. just status or notes)
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> },
+) {
+  try {
+    const { slug, id } = await params;
+    const { errorResponse } = await verifySession(request, slug);
+    if (errorResponse) return errorResponse;
+
+    const res = await getClientAndLead(slug, id);
+    if ("error" in res) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+
+    const body = await request.json();
+    const { name, email, notes, status } = body;
+
+    const dataToUpdate: Record<string, unknown> = {};
+    if (name !== undefined) dataToUpdate.name = name;
+    if (email !== undefined) dataToUpdate.email = email || null;
+    if (notes !== undefined) dataToUpdate.notes = notes || null;
+    if (status !== undefined) dataToUpdate.status = status as LeadStatus;
+
+    const updated = await prisma.lead.update({
+      where: { id },
+      data: dataToUpdate,
+    });
+
+    return NextResponse.json({ success: true, lead: updated });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
 // DELETE: Deletes lead and cascades to conversation / messages
 export async function DELETE(
   request: NextRequest,

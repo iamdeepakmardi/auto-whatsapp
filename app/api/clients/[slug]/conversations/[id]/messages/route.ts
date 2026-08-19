@@ -75,14 +75,23 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { bodyText } = body;
+    const { bodyText, mediaUrl, mediaType } = body;
 
-    if (!bodyText) {
+    if (!bodyText && !mediaUrl) {
       return NextResponse.json(
-        { error: "Message body cannot be empty" },
+        { error: "Message body or media attachment is required" },
         { status: 400 },
       );
     }
+
+    const defaultBodyForMedia =
+      mediaType === "image"
+        ? "📷 [Image]"
+        : mediaType === "video"
+          ? "🎥 [Video]"
+          : mediaType === "document"
+            ? "📄 [Document]"
+            : "";
 
     // Write message and update conversation status to HUMAN takeover atomically
     const result = await prisma.$transaction(async (tx) => {
@@ -91,7 +100,9 @@ export async function POST(
           conversationId: conversation.id,
           direction: MessageDirection.OUT,
           sender: MessageSender.AGENT,
-          body: bodyText,
+          body: bodyText || defaultBodyForMedia,
+          mediaUrl: mediaUrl || null,
+          mediaType: mediaType || null,
         },
       });
 
@@ -113,6 +124,8 @@ export async function POST(
       conversation.lead.phone,
       result.body,
       result.id,
+      mediaUrl || null,
+      mediaType || null,
     );
 
     return NextResponse.json(

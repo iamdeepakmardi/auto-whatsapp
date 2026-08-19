@@ -10,6 +10,12 @@ import {
   Prisma,
 } from "@prisma/client";
 import { decrypt } from "@/lib/crypto";
+import { rateLimit } from "@/lib/rate-limit";
+import {
+  downloadMetaMedia,
+  transcribeAudio,
+  saveInboundMediaToStorage,
+} from "@/lib/whatsapp/media";
 
 // GET: Verification for Meta Webhook setup
 export async function GET(request: NextRequest) {
@@ -46,6 +52,12 @@ export async function GET(request: NextRequest) {
 // POST: Handles incoming WhatsApp messages from Meta
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for") || "webhook-client";
+    const rl = rateLimit(`webhook:${ip}`, { limit: 120, windowSeconds: 60 });
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const rawBody = await request.text();
     const signature = request.headers.get("x-hub-signature-256");
 
@@ -110,33 +122,124 @@ export async function POST(request: NextRequest) {
     }
 
     if (value?.statuses) {
-      console.log("ℹ️ Received Meta status update:", JSON.stringify(value.statuses, null, 2));
+      console.log(
+        "ℹ️ Received Meta status update:",
+        JSON.stringify(value.statuses, null, 2),
+      );
     }
 
     const message = value?.messages?.[0];
-    if (!message || (message.type !== "text" && message.type !== "interactive")) {
-      // Ignored other messages for MVP
+    if (!message) {
       return NextResponse.json({ ok: true });
     }
 
     const fromPhone = "+" + message.from; // Normalized to E.164
     const waMessageId = message.id;
+    const decryptedAccessToken = decrypt(config.accessToken);
 
     let bodyText = "";
+    let queryForAI = "";
     let buttonReplyId: string | null = null;
     let buttonReplyTitle: string | null = null;
+    let inboundMediaUrl: string | null = null;
+    let inboundMediaType: string | null = null;
 
     if (message.type === "text") {
       bodyText = message.text?.body || "";
+      queryForAI = bodyText;
     } else if (message.type === "interactive") {
       const interactive = message.interactive;
       if (interactive?.type === "button_reply") {
         buttonReplyId = interactive.button_reply?.id || null;
         buttonReplyTitle = interactive.button_reply?.title || null;
         bodyText = `[Selected Booking Slot: ${buttonReplyTitle}]`;
+        queryForAI = bodyText;
       } else {
         return NextResponse.json({ ok: true });
       }
+    } else if (message.type === "audio") {
+      const audioId = message.audio?.id;
+      if (audioId) {
+        try {
+          const { buffer, mimeType } = await downloadMetaMedia(
+            audioId,
+            decryptedAccessToken,
+          );
+          const savedUrl = await saveInboundMediaToStorage(
+            config.clientId,
+            buffer,
+            mimeType,
+            "voice",
+          );
+          const transcribed = await transcribeAudio(buffer, mimeType);
+          inboundMediaUrl = savedUrl;
+          inboundMediaType = "audio";
+          bodyText = transcribed
+            ? `🎙️ ${transcribed}`
+            : "🎙️ [Voice note received]";
+          queryForAI = transcribed || "Hello";
+          console.log(
+            `🎙️ Successfully transcribed incoming WhatsApp voice note: "${transcribed}"`,
+          );
+        } catch (err) {
+          console.error("Failed to process incoming audio note:", err);
+          bodyText = "🎙️ [Voice note received]";
+        }
+      }
+    } else if (message.type === "image") {
+      const imgId = message.image?.id;
+      const caption = message.image?.caption || "";
+      if (imgId) {
+        try {
+          const { buffer, mimeType } = await downloadMetaMedia(
+            imgId,
+            decryptedAccessToken,
+          );
+          const savedUrl = await saveInboundMediaToStorage(
+            config.clientId,
+            buffer,
+            mimeType,
+            "image",
+          );
+          inboundMediaUrl = savedUrl;
+          inboundMediaType = "image";
+          bodyText = caption ? `📷 ${caption}` : "📷 [Photo received]";
+          queryForAI = caption || "I have sent a photo of the property.";
+        } catch (err) {
+          console.error("Failed to process incoming image:", err);
+          bodyText = caption || "📷 [Photo received]";
+        }
+      }
+    } else if (message.type === "document") {
+      const docId = message.document?.id;
+      const filename = message.document?.filename || "document";
+      const caption = message.document?.caption || "";
+      if (docId) {
+        try {
+          const { buffer, mimeType } = await downloadMetaMedia(
+            docId,
+            decryptedAccessToken,
+          );
+          const savedUrl = await saveInboundMediaToStorage(
+            config.clientId,
+            buffer,
+            mimeType,
+            "doc",
+          );
+          inboundMediaUrl = savedUrl;
+          inboundMediaType = "document";
+          bodyText = caption
+            ? `📄 [Doc ${filename}]: ${caption}`
+            : `📄 [Document: ${filename}]`;
+          queryForAI = caption || `I have attached a document: ${filename}`;
+        } catch (err) {
+          console.error("Failed to process incoming document:", err);
+          bodyText = `📄 [Document: ${filename}]`;
+        }
+      }
+    } else {
+      // Ignored unsupported message type
+      return NextResponse.json({ ok: true });
     }
 
     // Get referral object if lead came via standard Facebook click-to-WhatsApp ad
@@ -171,7 +274,7 @@ export async function POST(request: NextRequest) {
             sourceUrl: referral.source_url || null,
             sourceId: referral.source_id || null,
             sourceType: referral.source_type || null,
-          }
+          },
         };
         notesUpdate = `Interested in property via Meta Ad: ${referral.headline || "Untitled Ad"} - ${referral.body || ""}`;
       }
@@ -241,6 +344,8 @@ export async function POST(request: NextRequest) {
           sender: MessageSender.SYSTEM,
           body: bodyText,
           waMessageId,
+          mediaUrl: inboundMediaUrl,
+          mediaType: inboundMediaType,
         },
       });
 
@@ -276,6 +381,7 @@ export async function POST(request: NextRequest) {
         lead,
         alreadyProcessed: false,
         bodyText,
+        queryForAI,
         greetingMsg,
       };
     });
@@ -303,15 +409,20 @@ export async function POST(request: NextRequest) {
 
     // Intercept slot booking click
     if (buttonReplyId && buttonReplyId.startsWith("book_slot:")) {
-      console.log(`📅 Webhook intercepted slot booking request: ${buttonReplyId}`);
+      console.log(
+        `📅 Webhook intercepted slot booking request: ${buttonReplyId}`,
+      );
       try {
         const datetimeStr = buttonReplyId.replace("book_slot:", "");
         const bookingTime = new Date(datetimeStr);
         if (isNaN(bookingTime.getTime())) {
-          throw new Error(`Invalid date string in buttonReplyId: ${datetimeStr}`);
+          throw new Error(
+            `Invalid date string in buttonReplyId: ${datetimeStr}`,
+          );
         }
 
-        const { createCalendarEvent } = await import("@/lib/calendar/google-calendar");
+        const { createCalendarEvent } =
+          await import("@/lib/calendar/google-calendar");
         const createdEvent = await createCalendarEvent({
           clientId: config.clientId,
           leadName: result.lead.name,
@@ -330,8 +441,10 @@ export async function POST(request: NextRequest) {
           minute: "2-digit",
         });
 
-        const confirmationText = `✅ *Meeting Confirmed!*\n📅 ${formattedDate}${
-          createdEvent.meetingLink ? `\n🔗 Join: ${createdEvent.meetingLink}` : ""
+        const confirmationText = `✅ Meeting Confirmed!\n📅 ${formattedDate}${
+          createdEvent.meetingLink
+            ? `\n🔗 Join: ${createdEvent.meetingLink}`
+            : ""
         }\n\nYou'll receive a calendar invitation shortly.`;
 
         const replyMsg = await prisma.message.create({
@@ -350,8 +463,12 @@ export async function POST(request: NextRequest) {
           replyMsg.id,
         );
       } catch (err) {
-        console.error("❌ Failed to book slot from interactive button click:", err);
-        const fallbackText = "Sorry, we had an issue scheduling that slot automatically. A representative will contact you shortly to confirm your booking.";
+        console.error(
+          "❌ Failed to book slot from interactive button click:",
+          err,
+        );
+        const fallbackText =
+          "Sorry, we had an issue scheduling that slot automatically. A representative will contact you shortly to confirm your booking.";
         const fallbackMsg = await prisma.message.create({
           data: {
             conversationId: result.conversation.id,
@@ -375,7 +492,10 @@ export async function POST(request: NextRequest) {
       result.conversation.status === ConversationStatus.OPEN &&
       config.client.aiEnabled
     ) {
-      await queueAIReply(result.conversation.id, result.bodyText || "");
+      await queueAIReply(
+        result.conversation.id,
+        result.queryForAI || result.bodyText || "",
+      );
     } else {
       console.log(
         `ℹ️ Conversation ${result.conversation.id} is in HUMAN mode or client AI is disabled. Skipping auto-reply.`,

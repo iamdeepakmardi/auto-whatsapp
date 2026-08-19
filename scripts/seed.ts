@@ -139,9 +139,7 @@ async function main() {
       imageUrls: [
         "https://upload.wikimedia.org/wikipedia/commons/e/ec/Fisheye_apartment_building.jpg",
       ],
-      videoUrls: [
-        "https://www.w3schools.com/html/mov_bbb.mp4",
-      ],
+      videoUrls: ["https://www.w3schools.com/html/mov_bbb.mp4"],
     },
     {
       title: "Acme Green Heights Pricing and Payment Plans",
@@ -175,8 +173,11 @@ async function main() {
         createdDoc.id,
       );
       console.log(`   └─ ✅ Embedding generated.`);
-    } catch (e: any) {
-      console.error(`   └─ ⚠️ Failed to generate embedding for "${doc.title}": ${e.message}`);
+    } catch (e) {
+      const errorMsg = e instanceof Error ? e.message : String(e);
+      console.error(
+        `   └─ ⚠️ Failed to generate embedding for "${doc.title}": ${errorMsg}`,
+      );
     }
   }
   console.log("✅ KB documents created.");

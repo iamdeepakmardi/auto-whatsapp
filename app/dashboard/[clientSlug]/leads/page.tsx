@@ -8,6 +8,8 @@ import {
   Search,
   Plus,
   Upload,
+  Download,
+  Trash2,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
@@ -35,6 +37,10 @@ export default function LeadsDashboardPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [error, setError] = useState<string | null>(null);
+
+  // Selection & Bulk Actions
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [bulkActionLoading, setBulkActionLoading] = useState(false);
 
   // Modals
   const [showManualModal, setShowManualModal] = useState(false);
@@ -83,6 +89,7 @@ export default function LeadsDashboardPage() {
       if (res.ok) {
         setLeads(data.leads);
         setTotal(data.pagination.total);
+        setSelectedLeadIds([]);
       } else {
         setError(data.error || "Failed to fetch leads");
       }
@@ -103,6 +110,97 @@ export default function LeadsDashboardPage() {
     e.preventDefault();
     setPage(1);
     fetchLeads();
+  };
+
+  const handleExportCSV = () => {
+    if (leads.length === 0) {
+      alert("No leads available to export.");
+      return;
+    }
+
+    const exportRows = leads.map((l) => ({
+      Name: l.name,
+      Phone: l.phone,
+      Email: l.email || "",
+      Status: l.status,
+      Source: l.source || "",
+      Notes: l.notes || "",
+      "Date Ingested": new Date(l.createdAt).toLocaleString(),
+    }));
+
+    const csvString = Papa.unparse(exportRows);
+    const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `leads-${clientSlug}-${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleToggleSelectAll = () => {
+    if (selectedLeadIds.length === leads.length) {
+      setSelectedLeadIds([]);
+    } else {
+      setSelectedLeadIds(leads.map((l) => l.id));
+    }
+  };
+
+  const handleToggleSelectOne = (id: string) => {
+    setSelectedLeadIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+    );
+  };
+
+  const handleBulkStatusChange = async (newStatus: string) => {
+    if (selectedLeadIds.length === 0) return;
+    setBulkActionLoading(true);
+    try {
+      await Promise.all(
+        selectedLeadIds.map((id) =>
+          fetch(`/api/clients/${clientSlug}/leads/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: newStatus }),
+          }),
+        ),
+      );
+      fetchLeads();
+    } catch (err) {
+      console.error("Bulk status update failed:", err);
+      alert("Failed to update status for all selected leads.");
+    } finally {
+      setBulkActionLoading(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedLeadIds.length === 0) return;
+    if (
+      !confirm(
+        `Are you sure you want to delete ${selectedLeadIds.length} selected leads? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    setBulkActionLoading(true);
+    try {
+      await Promise.all(
+        selectedLeadIds.map((id) =>
+          fetch(`/api/clients/${clientSlug}/leads/${id}`, {
+            method: "DELETE",
+          }),
+        ),
+      );
+      fetchLeads();
+    } catch (err) {
+      console.error("Bulk delete failed:", err);
+      alert("Failed to delete all selected leads.");
+    } finally {
+      setBulkActionLoading(false);
+    }
   };
 
   const handleAddManualLead = async (e: React.FormEvent) => {
@@ -169,31 +267,30 @@ export default function LeadsDashboardPage() {
         const rows = results.data as string[][];
         if (rows.length === 0) return;
 
-        // Take first row as header preview
         const firstRow = rows[0];
         setCsvHeaders(firstRow);
-        setParsedRows(rows.slice(1)); // Data rows
+        setParsedRows(rows.slice(1));
 
-        // Auto map columns
         const mapping = { name: "", phone: "", email: "", notes: "" };
         firstRow.forEach((col, idx) => {
           const cleanCol = col.toLowerCase();
-          if (cleanCol.includes("name") || cleanCol.includes("full"))
+          if (cleanCol.includes("name") && !mapping.name)
             mapping.name = idx.toString();
           if (
-            cleanCol.includes("phone") ||
-            cleanCol.includes("num") ||
-            cleanCol.includes("mobile") ||
-            cleanCol.includes("contact")
+            (cleanCol.includes("phone") ||
+              cleanCol.includes("mobile") ||
+              cleanCol.includes("contact")) &&
+            !mapping.phone
           )
             mapping.phone = idx.toString();
-          if (cleanCol.includes("email") || cleanCol.includes("mail"))
+          if (cleanCol.includes("email") && !mapping.email)
             mapping.email = idx.toString();
           if (
-            cleanCol.includes("note") ||
-            cleanCol.includes("query") ||
-            cleanCol.includes("message") ||
-            cleanCol.includes("desc")
+            (cleanCol.includes("note") ||
+              cleanCol.includes("comment") ||
+              cleanCol.includes("message") ||
+              cleanCol.includes("property")) &&
+            !mapping.notes
           )
             mapping.notes = idx.toString();
         });
@@ -202,9 +299,11 @@ export default function LeadsDashboardPage() {
     });
   };
 
-  const handleImportLeads = async () => {
+  const handleRunImport = async () => {
     if (!columnMapping.name || !columnMapping.phone) {
-      setImportError("Name and Phone column targets are required.");
+      setImportError(
+        "Please map at least the 'Name' and 'Phone' columns to proceed.",
+      );
       return;
     }
 
@@ -212,40 +311,27 @@ export default function LeadsDashboardPage() {
     setImportError(null);
     setImportResult(null);
 
-    const formattedLeads = parsedRows
-      .map((row) => {
-        const nameIndex = Number(columnMapping.name);
-        const phoneIndex = Number(columnMapping.phone);
-        const emailIndex = columnMapping.email
-          ? Number(columnMapping.email)
-          : null;
-        const notesIndex = columnMapping.notes
-          ? Number(columnMapping.notes)
-          : null;
-
-        return {
-          name: row[nameIndex] || "CSV Import Lead",
-          phone: row[phoneIndex] || "",
-          email: emailIndex !== null ? row[emailIndex] : null,
-          notes: notesIndex !== null ? row[notesIndex] : null,
-          source: "CSV Ingestion",
-        };
-      })
-      .filter((l) => l.phone);
-
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads/import`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leads: formattedLeads }),
+        body: JSON.stringify({
+          csvText,
+          columnMapping: {
+            name: Number(columnMapping.name),
+            phone: Number(columnMapping.phone),
+            email:
+              columnMapping.email !== "" ? Number(columnMapping.email) : null,
+            notes:
+              columnMapping.notes !== "" ? Number(columnMapping.notes) : null,
+          },
+        }),
       });
+
       const data = await res.json();
 
       if (res.ok) {
         setImportResult(data.summary);
-        setCsvText("");
-        setCsvHeaders([]);
-        setParsedRows([]);
         fetchLeads();
       } else {
         setImportError(data.error || "Failed to import leads");
@@ -265,23 +351,31 @@ export default function LeadsDashboardPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-white">
-            Leads Ingestion
+            Leads Management & CRM
           </h1>
-          <p className="text-xs text-zinc-450 mt-1">
-            Import property buyers, track statuses, and view conversations.
+          <p className="text-xs text-zinc-400 mt-1">
+            Manage buyers, sync spreadsheets, track sales statuses, and export
+            data.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handleExportCSV}
+            className="px-3 py-1.5 border border-zinc-800 hover:bg-zinc-900 text-zinc-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors bg-zinc-950"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </button>
           <button
             onClick={() => setShowImportPanel(true)}
-            className="px-3 py-1.5 border border-zinc-800 hover:bg-zinc-900 text-zinc-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors bg-zinc-950"
+            className="px-3 py-1.5 border border-zinc-800 hover:bg-zinc-900 text-zinc-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors bg-zinc-950"
           >
             <Upload className="h-3.5 w-3.5" />
-            Bulk Import CSV
+            Import CSV
           </button>
           <button
             onClick={() => setShowManualModal(true)}
-            className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Lead
@@ -290,16 +384,16 @@ export default function LeadsDashboardPage() {
       </div>
 
       {/* Filter and Search Section */}
-      <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-zinc-900/40 border border-zinc-900 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <form onSubmit={handleSearchSubmit} className="relative w-full md:w-80">
           <input
             type="text"
             placeholder="Search by name or phone..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-zinc-950 border border-zinc-900 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:border-zinc-550 text-white placeholder-zinc-600"
+            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:border-zinc-500 text-white placeholder-zinc-500 transition-colors"
           />
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-550" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-500" />
         </form>
 
         <div className="flex gap-1.5 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
@@ -311,9 +405,9 @@ export default function LeadsDashboardPage() {
                   setStatusFilter(filter);
                   setPage(1);
                 }}
-                className={`px-3 py-1 rounded-md text-[10px] font-semibold border whitespace-nowrap transition-colors ${
+                className={`px-3 py-1 rounded-lg text-[10px] font-semibold border whitespace-nowrap transition-colors ${
                   statusFilter === filter
-                    ? "bg-zinc-100 border-transparent text-zinc-950 font-bold"
+                    ? "bg-zinc-100 border-transparent text-zinc-950 font-bold shadow-sm"
                     : "border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-900 bg-zinc-950/20"
                 }`}
               >
@@ -323,6 +417,46 @@ export default function LeadsDashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Floating Bulk Action Bar */}
+      {selectedLeadIds.length > 0 && (
+        <div className="bg-blue-950/40 border border-blue-900/60 p-3 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs animate-in fade-in duration-150">
+          <span className="font-semibold text-blue-200">
+            {selectedLeadIds.length} lead{selectedLeadIds.length > 1 ? "s" : ""}{" "}
+            selected
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-zinc-400 text-[10px] font-bold uppercase">
+              Set Status:
+            </span>
+            <select
+              onChange={(e) => {
+                if (e.target.value) handleBulkStatusChange(e.target.value);
+              }}
+              defaultValue=""
+              disabled={bulkActionLoading}
+              className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-zinc-200 focus:outline-none"
+            >
+              <option value="" disabled>
+                Select Status
+              </option>
+              <option value="NEW">NEW</option>
+              <option value="CONTACTED">CONTACTED</option>
+              <option value="QUALIFIED">QUALIFIED</option>
+              <option value="CONVERTED">CONVERTED</option>
+              <option value="LOST">LOST</option>
+            </select>
+            <button
+              onClick={handleBulkDelete}
+              disabled={bulkActionLoading}
+              className="px-3 py-1 bg-red-950/30 hover:bg-red-950/50 border border-red-900/40 text-red-400 font-semibold rounded-lg flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Selected
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Leads Table */}
       {loading ? (
@@ -338,11 +472,22 @@ export default function LeadsDashboardPage() {
           <p className="text-zinc-500 text-xs">No leads match the filters.</p>
         </div>
       ) : (
-        <div className="bg-zinc-950 border border-zinc-900 rounded-xl overflow-hidden">
+        <div className="bg-zinc-950 border border-zinc-900 rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-450 font-semibold uppercase tracking-wider text-[9px] select-none">
+                <tr className="border-b border-zinc-900 bg-zinc-950 text-zinc-400 font-semibold uppercase tracking-wider text-[9px] select-none">
+                  <th className="px-4 py-3.5 w-8 text-center">
+                    <input
+                      type="checkbox"
+                      checked={
+                        leads.length > 0 &&
+                        selectedLeadIds.length === leads.length
+                      }
+                      onChange={handleToggleSelectAll}
+                      className="rounded border-zinc-800 bg-zinc-900 cursor-pointer"
+                    />
+                  </th>
                   <th className="px-6 py-3.5">Name</th>
                   <th className="px-6 py-3.5">Phone</th>
                   <th className="px-6 py-3.5">Email</th>
@@ -353,52 +498,65 @@ export default function LeadsDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-900/60">
-                {leads.map((lead) => (
-                  <tr
-                    key={lead.id}
-                    className="hover:bg-zinc-900/10 transition-colors text-zinc-300"
-                  >
-                    <td className="px-6 py-3.5 font-semibold text-white">
-                      {lead.name}
-                    </td>
-                    <td className="px-6 py-3.5 font-mono text-[11px]">
-                      {lead.phone}
-                    </td>
-                    <td className="px-6 py-3.5">{lead.email || "—"}</td>
-                    <td className="px-6 py-3.5">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded text-[9px] font-semibold border ${
-                          lead.status === "NEW"
-                            ? "bg-zinc-900 border-zinc-850 text-zinc-300"
-                            : lead.status === "CONTACTED"
-                              ? "bg-yellow-950/20 border-yellow-900/30 text-yellow-500"
-                              : lead.status === "QUALIFIED"
-                                ? "bg-zinc-900 border-zinc-800 text-zinc-100 font-bold"
-                                : lead.status === "CONVERTED"
-                                  ? "bg-emerald-950/20 border-emerald-900/30 text-emerald-400 font-bold"
-                                  : "bg-red-950/20 border-red-900/30 text-red-400"
-                        }`}
-                      >
-                        {lead.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3.5 text-zinc-450">{lead.source}</td>
-                    <td
-                      className="px-6 py-3.5 max-w-xs truncate"
-                      title={lead.notes || ""}
+                {leads.map((lead) => {
+                  const isSelected = selectedLeadIds.includes(lead.id);
+                  return (
+                    <tr
+                      key={lead.id}
+                      className={`hover:bg-zinc-900/20 transition-colors text-zinc-300 ${isSelected ? "bg-zinc-900/30" : ""}`}
                     >
-                      {lead.notes || "—"}
-                    </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <a
-                        href={`/dashboard/${clientSlug}/conversations`}
-                        className="text-blue-500 hover:text-blue-400 font-semibold"
+                      <td className="px-4 py-3.5 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectOne(lead.id)}
+                          className="rounded border-zinc-800 bg-zinc-900 cursor-pointer"
+                        />
+                      </td>
+                      <td className="px-6 py-3.5 font-semibold text-white">
+                        {lead.name}
+                      </td>
+                      <td className="px-6 py-3.5 font-mono text-[11px]">
+                        {lead.phone}
+                      </td>
+                      <td className="px-6 py-3.5">{lead.email || "—"}</td>
+                      <td className="px-6 py-3.5">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded text-[9px] font-semibold border ${
+                            lead.status === "NEW"
+                              ? "bg-zinc-900 border-zinc-800 text-zinc-300"
+                              : lead.status === "CONTACTED"
+                                ? "bg-amber-950/20 border-amber-900/30 text-amber-400"
+                                : lead.status === "QUALIFIED"
+                                  ? "bg-blue-950/20 border-blue-900/30 text-blue-400 font-bold"
+                                  : lead.status === "CONVERTED"
+                                    ? "bg-emerald-950/20 border-emerald-900/30 text-emerald-400 font-bold"
+                                    : "bg-red-950/20 border-red-900/30 text-red-400"
+                          }`}
+                        >
+                          {lead.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5 text-zinc-400">
+                        {lead.source}
+                      </td>
+                      <td
+                        className="px-6 py-3.5 max-w-xs truncate"
+                        title={lead.notes || ""}
                       >
-                        Chat
-                      </a>
-                    </td>
-                  </tr>
-                ))}
+                        {lead.notes || "—"}
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <a
+                          href={`/dashboard/${clientSlug}/conversations`}
+                          className="text-blue-400 hover:text-blue-300 font-semibold"
+                        >
+                          Chat
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -413,14 +571,14 @@ export default function LeadsDashboardPage() {
               <button
                 onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
-                className="p-1.5 rounded-md border border-zinc-850 bg-zinc-950 hover:bg-zinc-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                className="p-1.5 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
               <button
                 onClick={() => setPage(Math.min(totalPages, page + 1))}
                 disabled={page === totalPages}
-                className="p-1.5 rounded-md border border-zinc-850 bg-zinc-950 hover:bg-zinc-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                className="p-1.5 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -718,7 +876,7 @@ export default function LeadsDashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={handleImportLeads}
+                onClick={handleRunImport}
                 disabled={importing || parsedRows.length === 0}
                 className="flex-1 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
               >
