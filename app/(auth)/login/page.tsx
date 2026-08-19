@@ -53,7 +53,9 @@ function LoginForm() {
           if (currentSession.user.role === "SUPER_ADMIN") {
             window.location.replace("/admin");
           } else if (currentSession.user.clientSlug) {
-            window.location.replace(`/dashboard/${currentSession.user.clientSlug}`);
+            window.location.replace(
+              `/dashboard/${currentSession.user.clientSlug}`,
+            );
           } else {
             window.location.replace("/");
           }
@@ -66,7 +68,6 @@ function LoginForm() {
       setLoading(false);
     }
   };
-
 
   return (
     <div className="bg-zinc-900 border border-zinc-800 py-8 px-6 shadow-xl sm:rounded-xl sm:px-10">

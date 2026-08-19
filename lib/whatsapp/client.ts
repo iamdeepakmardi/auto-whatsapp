@@ -104,7 +104,9 @@ export async function sendWhatsAppMessage(
         type: mediaType,
         ...(mediaType === "image" ? { image: mediaObj } : {}),
         ...(mediaType === "video" ? { video: mediaObj } : {}),
-        ...(mediaType === "document" ? { document: { ...mediaObj, filename: "brochure" } } : {}),
+        ...(mediaType === "document"
+          ? { document: { ...mediaObj, filename: "brochure" } }
+          : {}),
       };
     } else {
       bodyPayload = {

@@ -328,7 +328,9 @@ export async function getAvailableSlots(
     });
 
     if (!config) {
-      console.warn(`[Calendar Slots] No calendar config for client ${clientId}`);
+      console.warn(
+        `[Calendar Slots] No calendar config for client ${clientId}`,
+      );
       return [];
     }
 

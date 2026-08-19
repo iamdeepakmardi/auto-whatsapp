@@ -73,7 +73,8 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { title, content, fileUrl, imageUrls, videoUrls, customFileSizeKB } = body;
+    const { title, content, fileUrl, imageUrls, videoUrls, customFileSizeKB } =
+      body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -83,7 +84,9 @@ export async function POST(
     }
 
     const fileSizeKB =
-      customFileSizeKB || (Math.round(Buffer.byteLength(content, "utf8") / 1024) || 1);
+      customFileSizeKB ||
+      Math.round(Buffer.byteLength(content, "utf8") / 1024) ||
+      1;
 
     try {
       await checkStorageQuota(client.id, fileSizeKB);

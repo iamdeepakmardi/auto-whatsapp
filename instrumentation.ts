@@ -7,7 +7,7 @@ export async function register() {
     try {
       console.log("🏁 Initializing backend queue on server boot...");
       const { startQueue } = await import("@/lib/queues/boss");
-      
+
       // Start the task queue so boss.send() works (opens database connection)
       await startQueue();
 
@@ -18,7 +18,9 @@ export async function register() {
         await registerWorkers();
         console.log("🏁 Backend workers registered successfully (production).");
       } else {
-        console.log("🏁 Queue active. Workers disabled in Next.js process for dev mode.");
+        console.log(
+          "🏁 Queue active. Workers disabled in Next.js process for dev mode.",
+        );
       }
     } catch (error) {
       console.error(

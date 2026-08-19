@@ -84,7 +84,9 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, sans-serif;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 /* Scrollbar Customization */
@@ -108,6 +110,8 @@ body {
 }
 
 /* Base Form Control Polishing */
-input, select, textarea {
+input,
+select,
+textarea {
   transition: all 0.15s ease-in-out;
 }

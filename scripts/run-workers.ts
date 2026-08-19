@@ -11,7 +11,9 @@ async function main() {
   console.log("🏁 Initializing backend worker process...");
   await startQueue();
   await registerWorkers();
-  console.log("👷 Workers are now listening to the queue. Keep this process running.");
+  console.log(
+    "👷 Workers are now listening to the queue. Keep this process running.",
+  );
 }
 
 main().catch((err) => {

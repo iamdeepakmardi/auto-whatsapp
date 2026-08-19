@@ -156,8 +156,14 @@ CALENDAR SCHEDULING:
     let data = await response.json();
 
     // Fallback to openai/gpt-oss-20b if the requested model is not accessible
-    if (!response.ok && data.error?.code === "model_not_found" && model !== "openai/gpt-oss-20b") {
-      console.warn(`⚠️ Model ${model} not available. Retrying with openai/gpt-oss-20b...`);
+    if (
+      !response.ok &&
+      data.error?.code === "model_not_found" &&
+      model !== "openai/gpt-oss-20b"
+    ) {
+      console.warn(
+        `⚠️ Model ${model} not available. Retrying with openai/gpt-oss-20b...`,
+      );
       response = await fetch(url, {
         method: "POST",
         headers: {

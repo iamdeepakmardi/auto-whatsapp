@@ -6,8 +6,7 @@ import * as path from "path";
 dotenv.config({ path: path.join(process.cwd(), ".env") });
 
 const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
-const HF_MODEL =
-  process.env.HUGGINGFACE_MODEL || "BAAI/bge-small-en-v1.5";
+const HF_MODEL = process.env.HUGGINGFACE_MODEL || "BAAI/bge-small-en-v1.5";
 
 /**
  * Generates a 384-dimensional vector embedding for a given text using HuggingFace Inference API.

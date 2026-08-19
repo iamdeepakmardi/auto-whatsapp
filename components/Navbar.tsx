@@ -286,7 +286,9 @@ export default function Navbar() {
 
           <div className="flex flex-col gap-2 pt-4 border-t border-zinc-900">
             <div className="flex justify-between items-center px-3 mb-2">
-              <span className="text-xs text-zinc-400 font-medium">Theme option</span>
+              <span className="text-xs text-zinc-400 font-medium">
+                Theme option
+              </span>
               <ThemeToggle />
             </div>
             <Link
