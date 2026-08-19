@@ -28,6 +28,7 @@ interface ClientConfig {
   whatsappEnabled: boolean;
   sheetsEnabled: boolean;
   csvImportEnabled: boolean;
+  calendarEnabled: boolean;
   maxLeads: number | null;
   maxAgents: number | null;
   maxKBDocs: number | null;
@@ -484,6 +485,31 @@ export default function ClientConfigurePage() {
                     CSV Ingestion Console
                   </span>
                   Exposes CSV import options on dashboard interface.
+                </label>
+              </div>
+
+              <div className="flex items-start">
+                <input
+                  id="calendarEnabled"
+                  type="checkbox"
+                  checked={formData.calendarEnabled || false}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      calendarEnabled: e.target.checked,
+                    })
+                  }
+                  className="mt-1 h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                />
+                <label
+                  htmlFor="calendarEnabled"
+                  className="ml-3 block text-xs text-zinc-400"
+                >
+                  <span className="font-semibold text-white block">
+                    Google Calendar Scheduling
+                  </span>
+                  Allows AI to look up availability, propose slots, and schedule
+                  site visits via Google Calendar.
                 </label>
               </div>
             </div>

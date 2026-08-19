@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
       maxAgents = 3,
       maxKBDocs = 20,
       maxStorageMB = 10,
+      calendarEnabled = false,
       adminEmail,
       adminPassword,
       adminName,
@@ -117,6 +118,7 @@ export async function POST(request: NextRequest) {
             maxStorageMB === "" || maxStorageMB === null
               ? null
               : Number(maxStorageMB),
+          calendarEnabled,
         },
       });
 

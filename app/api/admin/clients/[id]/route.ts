@@ -78,6 +78,7 @@ export async function PUT(
       whatsappEnabled,
       sheetsEnabled,
       csvImportEnabled,
+      calendarEnabled,
       aiModel,
       aiSystemPrompt,
       whatsAppConfig,
@@ -121,6 +122,7 @@ export async function PUT(
         whatsappEnabled,
         sheetsEnabled,
         csvImportEnabled,
+        calendarEnabled,
         aiModel,
         aiSystemPrompt,
         whatsAppConfig: whatsAppConfig
