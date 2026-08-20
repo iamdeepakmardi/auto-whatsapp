@@ -210,8 +210,9 @@ export async function registerWorkers() {
         let scheduledMeetingConfirmation: string | null = null;
         let suggestionButtons: Array<{ id: string; title: string }> = [];
 
+        // 1. Check for slot suggestion tag [SUGGEST_MEETING_SLOTS]
         const suggestSlotsRegex = /\[SUGGEST_MEETING_SLOTS\]/i;
-        const hasSuggestionTag = suggestSlotsRegex.test(replyText);
+        const hasSuggestionTag = suggestSlotsRegex.test(cleanReplyText);
 
         if (hasSuggestionTag && calendarEnabled) {
           cleanReplyText = cleanReplyText.replace(suggestSlotsRegex, "").trim();
@@ -229,7 +230,7 @@ export async function registerWorkers() {
             );
 
             if (freeSlots && freeSlots.length > 0) {
-              suggestionButtons = freeSlots.map((slot) => {
+              suggestionButtons = freeSlots.slice(0, 3).map((slot) => {
                 const id = `book_slot:${slot.toISOString().slice(0, 16)}`;
                 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
                 const dayName = days[slot.getDay()];
@@ -238,7 +239,7 @@ export async function registerWorkers() {
                 const ampm = hours >= 12 ? "PM" : "AM";
                 const displayHour = hours % 12 || 12;
                 const displayMinutes = String(minutes).padStart(2, "0");
-                const title = `${dayName} ${displayHour}:${displayMinutes} ${ampm}`;
+                const title = `${dayName} ${displayHour}:${displayMinutes} ${ampm}`.slice(0, 20);
                 return { id, title };
               });
             }
@@ -249,6 +250,25 @@ export async function registerWorkers() {
             );
           }
         }
+
+        // 2. Check for dynamic AI buttons: [BUTTONS: Option 1 | Option 2 | Option 3]
+        const dynamicButtonsRegex = /(?:[-•\s]*)\[BUTTONS:\s*([^\]]+)\]?/gi;
+        let dynamicMatch;
+        while ((dynamicMatch = dynamicButtonsRegex.exec(cleanReplyText)) !== null) {
+          if (dynamicMatch[1] && suggestionButtons.length === 0) {
+            const rawOptions = dynamicMatch[1]
+              .split("|")
+              .map((opt) => opt.replace(/[*_~`]/g, "").trim())
+              .filter((opt) => opt.length > 0);
+
+            suggestionButtons = rawOptions.slice(0, 3).map((optTitle, index) => {
+              const safeTitle = optTitle.slice(0, 20);
+              const safeId = `quick_btn_${index}_${safeTitle.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 15)}`;
+              return { id: safeId, title: safeTitle };
+            });
+          }
+        }
+        cleanReplyText = cleanReplyText.replace(dynamicButtonsRegex, "").trim();
 
         const scheduleMeetingRegex = /\[SCHEDULE_MEETING:\s*([^\]]+)\]/i;
         const scheduleMatch = scheduleMeetingRegex.exec(replyText);

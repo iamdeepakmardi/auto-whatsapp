@@ -70,6 +70,16 @@ export async function sendWhatsAppMessage(
     let bodyPayload: Record<string, unknown>;
 
     if (buttons && buttons.length > 0) {
+      const sanitizedButtons = buttons
+        .slice(0, 3)
+        .map((btn, idx) => ({
+          type: "reply",
+          reply: {
+            id: (btn.id || `btn_${idx}`).slice(0, 256),
+            title: (btn.title || "Select").trim().slice(0, 20),
+          },
+        }));
+
       bodyPayload = {
         messaging_product: "whatsapp",
         recipient_type: "individual",
@@ -78,16 +88,10 @@ export async function sendWhatsAppMessage(
         interactive: {
           type: "button",
           body: {
-            text: messageText,
+            text: messageText?.trim() || "Please select an option below:",
           },
           action: {
-            buttons: buttons.slice(0, 3).map((btn) => ({
-              type: "reply",
-              reply: {
-                id: btn.id,
-                title: btn.title.slice(0, 20),
-              },
-            })),
+            buttons: sanitizedButtons,
           },
         },
       };

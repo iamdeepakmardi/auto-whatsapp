@@ -151,9 +151,19 @@ export async function POST(request: NextRequest) {
       const interactive = message.interactive;
       if (interactive?.type === "button_reply") {
         buttonReplyId = interactive.button_reply?.id || null;
-        buttonReplyTitle = interactive.button_reply?.title || null;
-        bodyText = `[Selected Booking Slot: ${buttonReplyTitle}]`;
-        queryForAI = bodyText;
+        buttonReplyTitle = interactive.button_reply?.title || "";
+        if (buttonReplyId && buttonReplyId.startsWith("book_slot:")) {
+          bodyText = `[Selected Booking Slot: ${buttonReplyTitle}]`;
+          queryForAI = bodyText;
+        } else {
+          bodyText = buttonReplyTitle || "Selected option";
+          queryForAI = buttonReplyTitle || "Selected option";
+        }
+      } else if (interactive?.type === "list_reply") {
+        buttonReplyId = interactive.list_reply?.id || null;
+        buttonReplyTitle = interactive.list_reply?.title || "";
+        bodyText = buttonReplyTitle || "Selected menu option";
+        queryForAI = buttonReplyTitle || "Selected menu option";
       } else {
         return NextResponse.json({ ok: true });
       }
@@ -394,16 +404,25 @@ export async function POST(request: NextRequest) {
     const { queueOutboundMessage, queueAIReply } =
       await import("@/lib/queues/workers");
 
-    // If we have a greeting message, queue it first
+    // If we have a greeting message, queue it first with 3 interactive starter buttons
     if (result.greetingMsg) {
       console.log(
         `✉️ Queuing automated greeting template for new lead: ${result.lead.phone}`,
       );
+      const starterButtons = [
+        { id: "welcome_btn_explore", title: "🏢 Explore Projects" },
+        { id: "welcome_btn_visit", title: "📅 Book Site Visit" },
+        { id: "welcome_btn_agent", title: "👤 Speak to Agent" },
+      ];
+
       await queueOutboundMessage(
         config.clientId,
         result.lead.phone,
         result.greetingMsg.body,
         result.greetingMsg.id,
+        null,
+        null,
+        starterButtons,
       );
     }
 
