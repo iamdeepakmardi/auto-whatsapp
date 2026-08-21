@@ -80,25 +80,74 @@ export async function sendWhatsAppMessage(
           },
         }));
 
-      bodyPayload = {
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: normalizedPhone,
-        type: "interactive",
-        interactive: {
-          type: "button",
-          body: {
-            text: messageText?.trim() || "Please select an option below:",
+      const trimmedText = messageText?.trim() || "";
+
+      // Meta interactive messages strictly enforce a max body length of 1024 characters.
+      // If the message is longer, send the full body as a standard text message first,
+      // followed by the interactive buttons with a short prompt.
+      if (trimmedText.length > 1024) {
+        const textRes = await fetch(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${decryptedAccessToken}`,
+            "Content-Type": "application/json",
           },
-          action: {
-            buttons: sanitizedButtons,
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            recipient_type: "individual",
+            to: normalizedPhone,
+            type: "text",
+            text: {
+              preview_url: false,
+              body: trimmedText.slice(0, 4096),
+            },
+          }),
+        });
+
+        if (!textRes.ok) {
+          const textErr = await textRes.json();
+          console.error(
+            `[WhatsApp API Error] Failed sending long text before buttons:`,
+            JSON.stringify(textErr),
+          );
+        }
+
+        bodyPayload = {
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: normalizedPhone,
+          type: "interactive",
+          interactive: {
+            type: "button",
+            body: {
+              text: "Select an option below:",
+            },
+            action: {
+              buttons: sanitizedButtons,
+            },
           },
-        },
-      };
+        };
+      } else {
+        bodyPayload = {
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: normalizedPhone,
+          type: "interactive",
+          interactive: {
+            type: "button",
+            body: {
+              text: trimmedText || "Please select an option below:",
+            },
+            action: {
+              buttons: sanitizedButtons,
+            },
+          },
+        };
+      }
     } else if (mediaUrl && mediaType) {
       const mediaObj = {
         link: mediaUrl,
-        ...(messageText ? { caption: messageText } : {}),
+        ...(messageText ? { caption: messageText.slice(0, 1024) } : {}),
       };
 
       bodyPayload = {
@@ -120,7 +169,7 @@ export async function sendWhatsAppMessage(
         type: "text",
         text: {
           preview_url: false,
-          body: messageText,
+          body: (messageText || "").slice(0, 4096),
         },
       };
     }
