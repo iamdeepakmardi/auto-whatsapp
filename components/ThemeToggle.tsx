@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { Sun, Moon } from "lucide-react";
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -41,19 +41,20 @@ export default function ThemeToggle() {
   };
 
   if (!mounted) {
-    return <div className="w-8 h-8 rounded-lg" />;
+    return <div className="w-8 h-8 rounded-lg bg-zinc-800/40 animate-pulse" />;
   }
 
   return (
     <button
       onClick={toggleTheme}
       aria-label="Toggle theme"
-      className="p-2 rounded-lg border border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 transition-all flex items-center justify-center shrink-0 cursor-pointer"
+      title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+      className="relative p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-sm transition-all duration-200 flex items-center justify-center shrink-0 cursor-pointer group"
     >
       {theme === "light" ? (
-        <Moon className="h-4 w-4" />
+        <Moon className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-12 text-indigo-500" />
       ) : (
-        <Sun className="h-4 w-4" />
+        <Sun className="h-4 w-4 transition-transform duration-200 group-hover:rotate-45 text-amber-400" />
       )}
     </button>
   );

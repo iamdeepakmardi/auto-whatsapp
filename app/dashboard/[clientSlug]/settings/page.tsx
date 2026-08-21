@@ -13,6 +13,14 @@ import {
   Calendar,
   ExternalLink,
   X,
+  Copy,
+  Check,
+  Palette,
+  Users,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  HardDrive,
 } from "lucide-react";
 
 interface WhatsAppConfig {
@@ -76,13 +84,15 @@ export default function BrokerSettingsPage() {
   const searchParams = useSearchParams();
   const clientSlug = params.clientSlug as string;
 
-  const [activeTab, setActiveTab] = useState<"integrations" | "ai" | "team">(
-    "integrations",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "integrations" | "ai" | "team" | "brand"
+  >("integrations");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
 
   // Client Data
   const [client, setClient] = useState<ClientInfo | null>(null);
@@ -92,7 +102,7 @@ export default function BrokerSettingsPage() {
     name: "",
     agentName: "",
     primaryColor: "#3b82f6",
-    aiModel: "llama-3.3-70b-versatile",
+    aiModel: "openai/gpt-oss-20b",
     aiSystemPrompt: "",
   });
 
@@ -101,7 +111,7 @@ export default function BrokerSettingsPage() {
     wabaId: "",
     displayPhone: "",
     greetingTemplate: "",
-    accessToken: "", // Keep empty unless updating
+    accessToken: "", // Masked
   });
 
   const [sheetData, setSheetData] = useState({
@@ -224,7 +234,7 @@ export default function BrokerSettingsPage() {
           name: data.client.name,
           agentName: data.client.agentName,
           primaryColor: data.client.primaryColor || "#3b82f6",
-          aiModel: data.client.aiModel,
+          aiModel: data.client.aiModel || "openai/gpt-oss-20b",
           aiSystemPrompt: data.client.aiSystemPrompt || "",
         });
 
@@ -245,10 +255,10 @@ export default function BrokerSettingsPage() {
             sheetId: sync.sheetId,
             sheetName: sync.sheetName,
             columnMapping: {
-              name: sync.columnMapping.name?.toString() || "0",
-              phone: sync.columnMapping.phone?.toString() || "1",
-              email: sync.columnMapping.email?.toString() || "2",
-              notes: sync.columnMapping.notes?.toString() || "3",
+              name: sync.columnMapping?.name?.toString() || "0",
+              phone: sync.columnMapping?.phone?.toString() || "1",
+              email: sync.columnMapping?.email?.toString() || "2",
+              notes: sync.columnMapping?.notes?.toString() || "3",
             },
           });
         }
@@ -295,28 +305,36 @@ export default function BrokerSettingsPage() {
   }, [clientSlug]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchSettings();
-      fetchCalendar();
-      fetchCalendarMeetings();
+    fetchSettings();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchCalendar();
+    fetchCalendarMeetings();
 
-      // Show success/error from OAuth redirect
-      const calendarConnected = searchParams?.get("calendar_connected");
-      const calendarError = searchParams?.get("calendar_error");
-      if (calendarConnected) {
-        setCalendarNotice({
-          type: "success",
-          msg: "✅ Google Calendar connected successfully!",
-        });
-      } else if (calendarError) {
-        setCalendarNotice({
-          type: "error",
-          msg: `❌ Calendar connection failed: ${calendarError}`,
-        });
-      }
-    }, 0);
+    // Check query param for tab
+    const tabParam = searchParams?.get("tab");
+    if (
+      tabParam === "ai" ||
+      tabParam === "team" ||
+      tabParam === "brand" ||
+      tabParam === "integrations"
+    ) {
+      setActiveTab(tabParam);
+    }
 
-    return () => clearTimeout(timer);
+    // Show success/error from OAuth redirect
+    const calendarConnected = searchParams?.get("calendar_connected");
+    const calendarError = searchParams?.get("calendar_error");
+    if (calendarConnected) {
+      setCalendarNotice({
+        type: "success",
+        msg: "Google Calendar connected successfully!",
+      });
+    } else if (calendarError) {
+      setCalendarNotice({
+        type: "error",
+        msg: `Calendar connection failed: ${calendarError}`,
+      });
+    }
   }, [fetchSettings, fetchCalendar, fetchCalendarMeetings, searchParams]);
 
   const handleConnectCalendar = async () => {
@@ -346,7 +364,7 @@ export default function BrokerSettingsPage() {
   const handleDisconnectCalendar = async () => {
     if (
       !confirm(
-        "Disconnect Google Calendar? The AI will stop scheduling meetings.",
+        "Disconnect Google Calendar? The AI will stop scheduling meetings automatically.",
       )
     )
       return;
@@ -421,6 +439,7 @@ export default function BrokerSettingsPage() {
         setSuccess(true);
         fetchSettings();
         window.scrollTo({ top: 0, behavior: "smooth" });
+        setTimeout(() => setSuccess(false), 5000);
       } else {
         const data = await res.json();
         setError(data.error || "Failed to update settings");
@@ -450,6 +469,7 @@ export default function BrokerSettingsPage() {
         setAgentSuccess(true);
         setNewAgent({ name: "", email: "", password: "" });
         fetchSettings();
+        setTimeout(() => setAgentSuccess(false), 5000);
       } else {
         setAgentError(data.error || "Failed to add agent");
       }
@@ -484,134 +504,188 @@ export default function BrokerSettingsPage() {
     }
   };
 
+  const copyToClipboard = (text: string, type: "webhook" | "secret") => {
+    navigator.clipboard.writeText(text);
+    if (type === "webhook") {
+      setCopiedWebhook(true);
+      setTimeout(() => setCopiedWebhook(false), 2500);
+    } else {
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2500);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="flex justify-center items-center py-20">
-        <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
+      <div className="flex flex-col justify-center items-center py-28 space-y-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 dark:border-zinc-700 border-t-blue-500" />
+        <span className="text-xs text-slate-500 dark:text-zinc-400">
+          Loading settings...
+        </span>
       </div>
     );
   }
 
+  const webhookUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/webhooks/whatsapp`
+      : "/api/webhooks/whatsapp";
+
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-white">
-          Workspace Settings
-        </h1>
-        <p className="text-xs text-zinc-450 mt-1">
-          Configure Meta integrations, AI parameters, and manage team agents.
-        </p>
+    <div className="space-y-6 max-w-4xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-zinc-900/60 p-6 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80 shadow-xs">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Workspace Configuration
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800 uppercase">
+              {client?.plan || "Starter"} Plan
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+            Manage Meta WhatsApp credentials, AI instructions, Google Calendar,
+            Sheets sync, and team members.
+          </p>
+        </div>
+
+        {activeTab !== "team" && (
+          <button
+            onClick={handleSaveSettings}
+            disabled={saving}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-md shadow-blue-500/20 transition-all cursor-pointer shrink-0"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{saving ? "Saving Changes..." : "Save Settings"}</span>
+          </button>
+        )}
       </div>
 
-      {/* Plan & Storage Usage Widget */}
+      {/* Plan & Storage Usage Card */}
       {client && (
-        <div className="bg-zinc-900/30 border border-zinc-900 rounded-xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-          <div className="space-y-1.5 flex-1 w-full">
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
-                Plan Limit & Usage
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 border border-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full">
-                {client.plan || "starter"} Plan
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-xs text-zinc-400">
-              <span>Media & File Storage</span>
-              <span className="font-mono font-semibold text-white">
-                {client.storageUsedMB ?? 0} MB of{" "}
-                {client.maxStorageMB !== null
-                  ? `${client.maxStorageMB} MB`
-                  : "Unlimited"}
-              </span>
+        <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-5 shadow-2xs">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40">
+                <HardDrive className="h-4 w-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                  Media & Vector Storage
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  {client.storageUsedMB ?? 0} MB utilized of{" "}
+                  {client.maxStorageMB !== null
+                    ? `${client.maxStorageMB} MB allocated`
+                    : "Unlimited"}
+                </span>
+              </div>
             </div>
 
-            {client.maxStorageMB !== null && client.maxStorageMB > 0 ? (
-              <div className="w-full bg-zinc-950 h-2.5 rounded-full overflow-hidden border border-zinc-900 relative">
+            <div className="w-full sm:w-64 space-y-1">
+              <div className="flex justify-between text-[10px] text-slate-500 dark:text-zinc-400 font-semibold">
+                <span>Usage</span>
+                <span>
+                  {client.maxStorageMB
+                    ? `${Math.round(
+                        ((client.storageUsedMB ?? 0) / client.maxStorageMB) *
+                          100,
+                      )}%`
+                    : "100%"}
+                </span>
+              </div>
+              <div className="w-full bg-slate-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-linear-to-r from-blue-500 to-indigo-500 transition-all duration-500 rounded-full"
+                  className="bg-blue-600 h-full rounded-full transition-all duration-500"
                   style={{
                     width: `${Math.min(
                       100,
-                      ((client.storageUsedMB ?? 0) / client.maxStorageMB) * 100,
+                      client.maxStorageMB
+                        ? ((client.storageUsedMB ?? 0) / client.maxStorageMB) *
+                            100
+                        : 5,
                     )}%`,
                   }}
                 />
               </div>
-            ) : (
-              <div className="w-full bg-zinc-950 h-2.5 rounded-full overflow-hidden border border-zinc-900 relative">
-                <div
-                  className="h-full bg-zinc-800 transition-all duration-500 rounded-full"
-                  style={{ width: "100%" }}
-                />
-              </div>
-            )}
+            </div>
           </div>
         </div>
       )}
 
+      {/* Notifications */}
       {success && (
-        <div className="bg-zinc-900 border border-zinc-800 text-zinc-200 p-3 rounded-lg text-center text-xs font-semibold">
-          ✅ Settings saved successfully
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300 p-3.5 rounded-2xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+          <span>Workspace configuration saved successfully!</span>
         </div>
       )}
 
       {error && (
-        <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-3 rounded-lg text-center text-xs font-semibold">
-          ❌ Error: {error}
+        <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 p-3.5 rounded-2xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+          <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
+          <span>Error: {error}</span>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="border-b border-zinc-900 flex gap-6 text-xs font-semibold mb-6">
-        <button
-          type="button"
-          onClick={() => setActiveTab("integrations")}
-          className={`pb-3 border-b-2 transition-colors ${
-            activeTab === "integrations"
-              ? "border-white text-white"
-              : "border-transparent text-zinc-500 hover:text-zinc-300"
-          }`}
-        >
-          Integrations
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("ai")}
-          className={`pb-3 border-b-2 transition-colors ${
-            activeTab === "ai"
-              ? "border-white text-white"
-              : "border-transparent text-zinc-500 hover:text-zinc-300"
-          }`}
-        >
-          AI Config
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("team")}
-          className={`pb-3 border-b-2 transition-colors ${
-            activeTab === "team"
-              ? "border-white text-white"
-              : "border-transparent text-zinc-500 hover:text-zinc-300"
-          }`}
-        >
-          Team ({client?.users?.length || 0} / {client?.maxAgents || "∞"})
-        </button>
+      {/* Tabs Navigation */}
+      <div className="flex gap-2 border-b border-slate-200 dark:border-zinc-800 pb-1 overflow-x-auto">
+        {[
+          { id: "integrations", label: "Integrations & APIs", icon: Phone },
+          { id: "ai", label: "AI Engine & Persona", icon: Bot },
+          { id: "brand", label: "Brand & Workspace", icon: Palette },
+          {
+            id: "team",
+            label: `Team (${client?.users?.length || 0} / ${client?.maxAgents || "∞"})`,
+            icon: Users,
+          },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() =>
+              setActiveTab(tab.id as "integrations" | "ai" | "team" | "brand")
+            }
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+              activeTab === tab.id
+                ? "bg-slate-900 text-white dark:bg-zinc-800 dark:text-white shadow-xs"
+                : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-900"
+            }`}
+          >
+            <tab.icon className="h-4 w-4" />
+            <span>{tab.label}</span>
+          </button>
+        ))}
       </div>
 
+      {/* Form Content */}
       <form onSubmit={handleSaveSettings}>
         {/* Tab 1: Integrations */}
         {activeTab === "integrations" && (
           <div className="space-y-6">
-            {/* WhatsApp Config */}
-            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
-                <Phone className="h-4 w-4 text-zinc-400" />
-                WhatsApp Cloud API Config
-              </h2>
+            {/* WhatsApp Cloud API */}
+            <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 space-y-4 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40">
+                    <Phone className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Meta WhatsApp Cloud API Configuration
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      Connect your verified Meta developer account to send &
+                      receive WhatsApp messages.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                     Phone Number ID
                   </label>
                   <input
@@ -624,12 +698,12 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="e.g. 104576395248175"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    WhatsApp Business ID (WABA)
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                    WhatsApp Business Account ID (WABA)
                   </label>
                   <input
                     type="text"
@@ -641,14 +715,14 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="e.g. 293847501928475"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                     Display Phone Number
                   </label>
                   <input
@@ -661,12 +735,12 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="e.g. +91 98765 43210"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    Meta Access Token
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                    Meta Permanent Access Token
                   </label>
                   <input
                     type="password"
@@ -678,14 +752,14 @@ export default function BrokerSettingsPage() {
                       })
                     }
                     placeholder="••••••••••••••••••••••••••••"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Greeting Message Template
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                  Autonomous Greeting Template
                 </label>
                 <textarea
                   rows={2}
@@ -696,41 +770,88 @@ export default function BrokerSettingsPage() {
                       greetingTemplate: e.target.value,
                     })
                   }
-                  placeholder="Hi {name}! Thanks for your interest in our property. How can I help?"
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  placeholder="Hi {name}! Thanks for contacting us. How can I help you find your dream property today?"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 resize-none"
                 />
               </div>
 
-              {client?.whatsAppConfig && (
-                <div className="bg-zinc-950 p-4 border border-zinc-900 rounded-xl text-[10px] space-y-2.5 font-mono">
-                  <div>
-                    <span className="text-zinc-500">Webhook Sync URL:</span>
-                    <span className="text-zinc-300 ml-2 block sm:inline select-all">
-                      {typeof window !== "undefined"
-                        ? `${window.location.origin}/api/webhooks/whatsapp`
-                        : "/api/webhooks/whatsapp"}
+              {/* Webhook Copy Box */}
+              <div className="bg-slate-50 dark:bg-zinc-950 p-4 border border-slate-200 dark:border-zinc-800 rounded-xl space-y-3 font-mono text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="truncate">
+                    <span className="text-slate-500 dark:text-zinc-500 block text-[10px] uppercase font-bold">
+                      Webhook Callback URL
+                    </span>
+                    <span className="text-slate-800 dark:text-zinc-300 select-all truncate block">
+                      {webhookUrl}
                     </span>
                   </div>
-                  <div>
-                    <span className="text-zinc-500">Secret Token:</span>
-                    <span className="text-zinc-300 ml-2 select-all">
-                      {client.whatsAppConfig.webhookSecret}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(webhookUrl, "webhook")}
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    {copiedWebhook ? (
+                      <Check className="h-3 w-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{copiedWebhook ? "Copied!" : "Copy URL"}</span>
+                  </button>
                 </div>
-              )}
+
+                {client?.whatsAppConfig?.webhookSecret && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-zinc-850">
+                    <div>
+                      <span className="text-slate-500 dark:text-zinc-500 block text-[10px] uppercase font-bold">
+                        Webhook Verify Secret
+                      </span>
+                      <span className="text-slate-800 dark:text-zinc-300 select-all">
+                        {client.whatsAppConfig.webhookSecret}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyToClipboard(
+                          client?.whatsAppConfig?.webhookSecret || "",
+                          "secret",
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      {copiedSecret ? (
+                        <Check className="h-3 w-3 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      <span>{copiedSecret ? "Copied!" : "Copy Token"}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Google Sheets Config */}
-            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
-                <Sheet className="h-4 w-4 text-zinc-450" />
-                Google Sheets Lead Sync Setup
-              </h2>
+            {/* Google Sheets Sync */}
+            <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 space-y-4 shadow-xs">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+                <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40">
+                  <Sheet className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Google Sheets Real-time Lead Intake
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Automatically poll your Google Sheet to import newly added
+                    buyer rows.
+                  </p>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                     Google Sheet ID
                   </label>
                   <input
@@ -740,15 +861,15 @@ export default function BrokerSettingsPage() {
                       setSheetData({ ...sheetData, sheetId: e.target.value })
                     }
                     placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgm..."
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono"
                   />
-                  <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
-                    Set Google Sheet link access sharing to &quot;Anyone with
-                    the link can view&quot;.
+                  <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
+                    Ensure link sharing is set to &quot;Anyone with the link can
+                    view&quot;.
                   </p>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                     Sheet Tab Name
                   </label>
                   <input
@@ -758,19 +879,20 @@ export default function BrokerSettingsPage() {
                       setSheetData({ ...sheetData, sheetName: e.target.value })
                     }
                     placeholder="e.g. Leads"
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
 
               {/* Column mapping configuration */}
-              <div className="bg-zinc-950 border border-zinc-900 p-4 rounded-xl space-y-4">
-                <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider border-b border-zinc-900 pb-2">
-                  Sync column indices (0-indexed columns, e.g. A=0, B=1, C=2)
+              <div className="bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-4 rounded-xl space-y-3">
+                <h4 className="text-[10px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider border-b border-slate-200 dark:border-zinc-850 pb-2">
+                  Column index mapping (0-indexed: Column A = 0, Column B = 1,
+                  Column C = 2)
                 </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[9px] text-zinc-500 mb-1">
+                    <label className="block text-[10px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">
                       Name Index
                     </label>
                     <input
@@ -786,11 +908,11 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg p-2 text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] text-zinc-500 mb-1">
+                    <label className="block text-[10px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">
                       Phone Index
                     </label>
                     <input
@@ -806,11 +928,11 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg p-2 text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] text-zinc-500 mb-1">
+                    <label className="block text-[10px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">
                       Email Index
                     </label>
                     <input
@@ -825,11 +947,11 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg p-2 text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] text-zinc-500 mb-1">
+                    <label className="block text-[10px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">
                       Notes Index
                     </label>
                     <input
@@ -844,30 +966,45 @@ export default function BrokerSettingsPage() {
                           },
                         })
                       }
-                      className="w-full bg-zinc-900 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg p-2 text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
             </div>
-            {/* Calendar Integration Section */}
-            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
-                <Calendar className="h-4 w-4 text-green-400" />
-                Google Calendar — AI Meeting Scheduling
+
+            {/* Google Calendar Integration */}
+            <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 space-y-4 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40">
+                    <Calendar className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Google Calendar — Autonomous Site Visit Scheduling
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      Enable the AI assistant to check availability and book
+                      calendar visits directly via WhatsApp.
+                    </p>
+                  </div>
+                </div>
+
                 {calendarStatus?.connected && (
-                  <span className="ml-auto text-[10px] font-bold bg-green-500/10 border border-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
-                    ✓ Connected
+                  <span className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 px-2.5 py-1 rounded-full flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                    Connected
                   </span>
                 )}
-              </h2>
+              </div>
 
               {calendarNotice && (
                 <div
-                  className={`p-3 rounded-lg text-xs font-semibold flex items-center justify-between gap-2 ${
+                  className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 ${
                     calendarNotice.type === "success"
-                      ? "bg-green-500/10 border border-green-500/20 text-green-400"
-                      : "bg-red-500/10 border border-red-500/20 text-red-400"
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300"
+                      : "bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400"
                   }`}
                 >
                   <span>{calendarNotice.msg}</span>
@@ -877,16 +1014,9 @@ export default function BrokerSettingsPage() {
                 </div>
               )}
 
-              {!calendarStatus?.enabled && (
-                <p className="text-xs text-zinc-500">
-                  Calendar integration is not enabled for your plan. Contact
-                  your administrator to enable it.
-                </p>
-              )}
-
               {calendarStatus?.enabled && !calendarStatus?.connected && (
                 <div className="space-y-3">
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
                     Connect your Google Calendar to let the AI automatically
                     schedule site visits and consultations on your behalf when
                     leads express interest in meeting.
@@ -896,7 +1026,7 @@ export default function BrokerSettingsPage() {
                     id="connect-google-calendar-btn"
                     onClick={handleConnectCalendar}
                     disabled={calendarConnecting}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-white text-zinc-900 rounded-lg text-xs font-bold hover:bg-zinc-100 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-2.5 px-4 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
                   >
                     <svg className="h-4 w-4" viewBox="0 0 24 24">
                       <path
@@ -916,9 +1046,11 @@ export default function BrokerSettingsPage() {
                         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                       />
                     </svg>
-                    {calendarConnecting
-                      ? "Redirecting..."
-                      : "Connect Google Calendar"}
+                    <span>
+                      {calendarConnecting
+                        ? "Connecting OAuth..."
+                        : "Connect Google Calendar Account"}
+                    </span>
                   </button>
                 </div>
               )}
@@ -927,38 +1059,37 @@ export default function BrokerSettingsPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
-                      <p className="text-xs text-zinc-300 font-semibold">
+                      <p className="text-xs text-slate-800 dark:text-zinc-200 font-semibold">
                         Google Calendar
                       </p>
-                      <p className="text-[10px] text-zinc-500">
+                      <p className="text-[10px] text-slate-500 dark:text-zinc-400">
                         Connected since{" "}
                         {new Date(
                           calendarStatus.config.createdAt,
-                        ).toLocaleDateString()}
-                        {" · "} Calendar: {calendarStatus.config.calendarId}
+                        ).toLocaleDateString()}{" "}
+                        · Calendar ID: {calendarStatus.config.calendarId}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={handleDisconnectCalendar}
                       disabled={calendarDisconnecting}
-                      className="flex items-center gap-1.5 px-3 py-1.5 border border-red-800/50 text-red-400 text-[10px] font-semibold rounded-lg hover:bg-red-500/10 transition-colors disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3 py-1.5 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 text-xs font-semibold rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                     >
-                      <X className="h-3 w-3" />
-                      {calendarDisconnecting
-                        ? "Disconnecting..."
-                        : "Disconnect"}
+                      <X className="h-3.5 w-3.5" />
+                      <span>
+                        {calendarDisconnecting
+                          ? "Disconnecting..."
+                          : "Disconnect Calendar"}
+                      </span>
                     </button>
                   </div>
 
-                  {/* Settings form */}
-                  <form
-                    onSubmit={handleSaveCalendarSettings}
-                    className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-zinc-900"
-                  >
+                  {/* Calendar Settings */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-zinc-800">
                     <div>
-                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                        Meeting Title
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                        Meeting Title Prefix
                       </label>
                       <input
                         type="text"
@@ -969,16 +1100,13 @@ export default function BrokerSettingsPage() {
                             meetingTitle: e.target.value,
                           })
                         }
-                        className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                        className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                         placeholder="Property Consultation"
                       />
-                      <p className="text-[9px] text-zinc-500 mt-1">
-                        Prefix used in calendar event names.
-                      </p>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                        Meeting Duration (minutes)
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                        Consultation Duration
                       </label>
                       <select
                         value={calendarSettingsForm.meetingDuration}
@@ -988,7 +1116,7 @@ export default function BrokerSettingsPage() {
                             meetingDuration: Number(e.target.value),
                           })
                         }
-                        className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                        className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                       >
                         <option value={15}>15 minutes</option>
                         <option value={30}>30 minutes</option>
@@ -1000,56 +1128,41 @@ export default function BrokerSettingsPage() {
                     </div>
                     <div className="md:col-span-2 flex justify-end">
                       <button
-                        type="submit"
+                        type="button"
+                        onClick={handleSaveCalendarSettings}
                         disabled={calendarSettingsSaving}
-                        className="px-4 py-2 bg-zinc-800 border border-zinc-700 text-white text-xs font-semibold rounded-lg hover:bg-zinc-700 transition-colors disabled:opacity-50"
+                        className="px-3.5 py-1.5 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                       >
                         {calendarSettingsSaving
                           ? "Saving..."
-                          : "Save Calendar Settings"}
+                          : "Save Calendar Preferences"}
                       </button>
                     </div>
-                  </form>
+                  </div>
 
-                  {/* Scheduled Meetings */}
+                  {/* Scheduled Meetings list */}
                   {calendarMeetings.length > 0 && (
-                    <div className="pt-2 border-t border-zinc-900 space-y-2">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                        Recent AI-Scheduled Meetings
+                    <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
+                        Upcoming AI-Scheduled Appointments
                       </p>
                       <div className="space-y-2">
                         {calendarMeetings.map((mtg) => (
                           <div
                             key={mtg.id}
-                            className="flex items-center justify-between bg-zinc-950 border border-zinc-900 rounded-lg px-3 py-2.5 gap-3"
+                            className="flex items-center justify-between bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-3 gap-3 text-xs"
                           >
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-semibold text-white truncate">
+                              <p className="font-bold text-slate-900 dark:text-white truncate">
                                 {mtg.lead.name}
                               </p>
-                              <p className="text-[10px] text-zinc-500">
-                                {new Date(mtg.startTime).toLocaleString(
-                                  "en-IN",
-                                  {
-                                    weekday: "short",
-                                    month: "short",
-                                    day: "numeric",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  },
-                                )}
-                                {" · "}
+                              <p className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono mt-0.5">
+                                {new Date(mtg.startTime).toLocaleString()} ·{" "}
                                 {mtg.lead.phone}
                               </p>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <span
-                                className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
-                                  mtg.status === "CONFIRMED"
-                                    ? "bg-green-500/10 border-green-500/20 text-green-400"
-                                    : "bg-zinc-700/20 border-zinc-700/40 text-zinc-500"
-                                }`}
-                              >
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/50">
                                 {mtg.status}
                               </span>
                               {mtg.meetingLink && (
@@ -1057,10 +1170,10 @@ export default function BrokerSettingsPage() {
                                   href={mtg.meetingLink}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-blue-400 hover:text-blue-300 transition-colors"
-                                  title="Join Meeting"
+                                  className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
                                 >
-                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  <span>Link</span>
+                                  <ExternalLink className="h-3 w-3" />
                                 </a>
                               )}
                             </div>
@@ -1078,16 +1191,26 @@ export default function BrokerSettingsPage() {
         {/* Tab 2: AI Config */}
         {activeTab === "ai" && (
           <div className="space-y-6">
-            <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
-                <Bot className="h-4 w-4 text-zinc-450" />
-                AI Agent Customizations
-              </h2>
+            <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 space-y-5 shadow-xs">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+                <div className="p-2 rounded-xl bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-900/40">
+                  <Bot className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    AI Agent Engine & System Prompt
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Define how the autonomous AI assistant talks, introduces
+                    itself, and handles property queries.
+                  </p>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    AI Agent Display Name
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                    AI Assistant Nickname
                   </label>
                   <input
                     type="text"
@@ -1099,15 +1222,18 @@ export default function BrokerSettingsPage() {
                         agentName: e.target.value,
                       })
                     }
-                    className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                    placeholder="e.g. Maya, Sarah, Alex"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
-                  <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
-                    Name the AI assistant introduces itself with in chat.
+                  <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
+                    The name your AI assistant introduces itself with on
+                    WhatsApp.
                   </p>
                 </div>
+
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    LLM Model Engine
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                    LLM Engine Model
                   </label>
                   <select
                     value={profileData.aiModel}
@@ -1117,85 +1243,165 @@ export default function BrokerSettingsPage() {
                         aiModel: e.target.value,
                       })
                     }
-                    className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   >
                     <option value="openai/gpt-oss-20b">
-                      GPT-OSS 20B (Super Fast, default)
+                      GPT-OSS 20B (Ultra-Fast Response, Recommended)
                     </option>
                     <option value="openai/gpt-oss-120b">
-                      GPT-OSS 120B (High Intelligence)
+                      GPT-OSS 120B (High Reasoning Depth)
                     </option>
                   </select>
                 </div>
-                <div className="md:col-span-2">
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    Custom AI System Prompt
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
+                    Custom AI System Directives & Guardrails
                   </label>
-                  <textarea
-                    rows={6}
-                    value={profileData.aiSystemPrompt}
-                    onChange={(e) =>
-                      setProfileData({
-                        ...profileData,
-                        aiSystemPrompt: e.target.value,
-                      })
-                    }
-                    placeholder="Enter custom directives, property lists, agent guidelines..."
-                    className="w-full bg-zinc-950 border border-zinc-855 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-zinc-550 font-mono leading-relaxed"
-                  />
-                  <p className="text-[9px] text-zinc-500 mt-1.5 leading-relaxed">
-                    Overrides the default system instructions. Define custom
-                    business logic, FAQs, or rules for the AI.
-                  </p>
+                  <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                    Markdown supported
+                  </span>
                 </div>
+                <textarea
+                  rows={8}
+                  value={profileData.aiSystemPrompt || ""}
+                  onChange={(e) =>
+                    setProfileData({
+                      ...profileData,
+                      aiSystemPrompt: e.target.value,
+                    })
+                  }
+                  placeholder="You are a professional luxury real estate advisor in Bangalore. Always be polite, concise, and guide the buyer toward booking a site visit..."
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono leading-relaxed resize-none"
+                />
+                <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
+                  Provide custom instructions, tone of voice, disqualification
+                  criteria, or project highlights.
+                </p>
               </div>
             </div>
           </div>
         )}
 
-        {/* Save button sticky at bottom */}
-        {activeTab !== "team" && (
-          <div className="mt-6 flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
-            >
-              {saving ? "Saving..." : "Save Settings"}
-            </button>
+        {/* Tab 3: Brand & Workspace Profile */}
+        {activeTab === "brand" && (
+          <div className="space-y-6">
+            <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 space-y-5 shadow-xs">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+                <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/40">
+                  <Palette className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Brand & Workspace Appearance
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Customize your workspace name and visual brand accent color.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                    Workspace / Brokerage Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={profileData.name}
+                    onChange={(e) =>
+                      setProfileData({ ...profileData, name: e.target.value })
+                    }
+                    placeholder="e.g. Prestige Prime Realty"
+                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                    Brand Accent Color
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={profileData.primaryColor}
+                      onChange={(e) =>
+                        setProfileData({
+                          ...profileData,
+                          primaryColor: e.target.value,
+                        })
+                      }
+                      className="h-10 w-14 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-900 p-1 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={profileData.primaryColor}
+                      onChange={(e) =>
+                        setProfileData({
+                          ...profileData,
+                          primaryColor: e.target.value,
+                        })
+                      }
+                      className="w-32 bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white font-mono uppercase"
+                    />
+                    <div
+                      className="px-3 py-1.5 rounded-xl text-white text-xs font-bold shadow-xs"
+                      style={{ backgroundColor: profileData.primaryColor }}
+                    >
+                      Brand Preview
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </form>
 
-      {/* Tab 3: Team / Agents list */}
+      {/* Tab 4: Team / Agents list */}
       {activeTab === "team" && (
         <div className="space-y-6">
           {/* Add Agent */}
-          <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5 flex items-center gap-2.5">
-              <Plus className="h-4 w-4 text-zinc-400" />
-              Invite New Team Member
-            </h2>
+          <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 space-y-4 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40">
+                  <Plus className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Invite New Sales Agent
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Add human agents who can take over WhatsApp chats and manage
+                    leads.
+                  </p>
+                </div>
+              </div>
+            </div>
 
             {agentSuccess && (
-              <div className="bg-zinc-950 border border-zinc-900 text-zinc-350 p-2.5 rounded-lg text-xs text-center font-medium">
-                ✅ Agent added successfully!
+              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300 p-3 rounded-xl text-xs font-semibold">
+                Team member added successfully!
               </div>
             )}
 
             {agentError && (
-              <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
-                ❌ Error: {agentError}
+              <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-xl text-xs font-semibold">
+                Error: {agentError}
               </div>
             )}
 
             <form
               onSubmit={handleAddAgent}
-              className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end"
             >
               <div>
-                <label className="block text-[10px] text-zinc-450 mb-1">
-                  Full Name
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                  Full Name *
                 </label>
                 <input
                   type="text"
@@ -1205,12 +1411,12 @@ export default function BrokerSettingsPage() {
                     setNewAgent({ ...newAgent, name: e.target.value })
                   }
                   placeholder="e.g. Priya Sharma"
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-zinc-450 mb-1">
-                  Email Address
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                  Email Address *
                 </label>
                 <input
                   type="email"
@@ -1220,12 +1426,12 @@ export default function BrokerSettingsPage() {
                     setNewAgent({ ...newAgent, email: e.target.value })
                   }
                   placeholder="priya@company.com"
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-zinc-450 mb-1">
-                  Password
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                  Temporary Password *
                 </label>
                 <input
                   type="password"
@@ -1235,50 +1441,55 @@ export default function BrokerSettingsPage() {
                     setNewAgent({ ...newAgent, password: e.target.value })
                   }
                   placeholder="••••••••"
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none font-mono"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none font-mono focus:border-blue-500"
                 />
               </div>
               <div className="sm:col-span-3 text-right">
                 <button
                   type="submit"
                   disabled={addingAgent}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-md shadow-blue-500/20 cursor-pointer"
                 >
-                  {addingAgent ? "Adding..." : "Add Agent"}
+                  {addingAgent ? "Adding Member..." : "Add Team Member"}
                 </button>
               </div>
             </form>
           </div>
 
           {/* Active Agents list */}
-          <div className="bg-zinc-900/10 border border-zinc-900 rounded-xl p-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-355 mb-3.5 border-b border-zinc-900 pb-2.5">
-              Active Workspace Members
+          <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-6 shadow-xs">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-300 mb-4 pb-2 border-b border-slate-100 dark:border-zinc-800/80">
+              Active Workspace Members ({client?.users?.length || 0})
             </h3>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {client?.users?.map((u) => (
                 <div
                   key={u.id}
-                  className="flex justify-between items-center p-3 border border-zinc-900 rounded-lg bg-zinc-950/20"
+                  className="flex justify-between items-center p-3.5 border border-slate-200 dark:border-zinc-800 rounded-xl bg-slate-50/50 dark:bg-zinc-950"
                 >
-                  <div>
-                    <h4 className="text-xs font-semibold text-white">
-                      {u.name}
-                    </h4>
-                    <span className="text-[10px] text-zinc-500 mt-0.5 block">
-                      {u.email}
-                    </span>
-                  </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-[9px] font-semibold uppercase tracking-wide bg-zinc-900 border border-zinc-800 text-zinc-450 px-2 py-0.5 rounded">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-700 to-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      {u.name?.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                        {u.name}
+                      </h4>
+                      <span className="text-[10px] text-slate-500 dark:text-zinc-400 block font-mono">
+                        {u.email}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-[9px] font-bold uppercase tracking-wide bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded-md">
                       {u.role.replace("_", " ")}
                     </span>
                     {u.role !== "CLIENT_ADMIN" ? (
-                      <div className="flex gap-2">
+                      <div className="flex gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleEditAgentClick(u)}
-                          className="p-1.5 rounded-lg border border-zinc-850 text-zinc-350 hover:text-white hover:bg-zinc-900 transition-colors"
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
                           title="Edit agent details"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
@@ -1286,7 +1497,7 @@ export default function BrokerSettingsPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteAgent(u.id)}
-                          className="p-1.5 rounded-lg border border-zinc-850 text-red-400 hover:text-red-300 hover:bg-zinc-900 transition-colors"
+                          className="p-1.5 rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                           title="Remove agent"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1296,7 +1507,7 @@ export default function BrokerSettingsPage() {
                       <button
                         type="button"
                         onClick={() => handleEditAgentClick(u)}
-                        className="p-1.5 rounded-lg border border-zinc-850 text-zinc-350 hover:text-white hover:bg-zinc-900 transition-colors"
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
                         title="Edit details"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -1312,28 +1523,29 @@ export default function BrokerSettingsPage() {
 
       {/* Edit Agent Modal */}
       {showEditAgentModal && (
-        <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl w-full max-w-md overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-                Edit Agent Details
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0c0c0e] border border-slate-200 dark:border-zinc-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-900/60">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                <Edit2 className="h-4 w-4 text-blue-500" />
+                Edit Agent Member
               </h2>
               <button
                 type="button"
                 onClick={() => setShowEditAgentModal(false)}
-                className="text-zinc-400 hover:text-white"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleEditAgentSubmit} className="p-6 space-y-4">
               {editAgentError && (
-                <div className="bg-red-955/20 border border-red-900/30 text-red-400 p-2.5 rounded-lg text-xs text-center font-medium">
+                <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-xl text-xs text-center font-medium">
                   {editAgentError}
                 </div>
               )}
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                   Full Name
                 </label>
                 <input
@@ -1343,11 +1555,11 @@ export default function BrokerSettingsPage() {
                   onChange={(e) =>
                     setEditAgentForm({ ...editAgentForm, name: e.target.value })
                   }
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                   Email Address
                 </label>
                 <input
@@ -1360,11 +1572,11 @@ export default function BrokerSettingsPage() {
                       email: e.target.value,
                     })
                   }
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
                   New Password (leave blank to keep current)
                 </label>
                 <input
@@ -1377,7 +1589,7 @@ export default function BrokerSettingsPage() {
                     })
                   }
                   placeholder="••••••••"
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2.5 text-xs focus:outline-none focus:border-zinc-550 text-white font-mono"
+                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
 
@@ -1392,28 +1604,28 @@ export default function BrokerSettingsPage() {
                       isActive: e.target.checked,
                     })
                   }
-                  className="rounded border-zinc-850 bg-zinc-950 text-white"
+                  className="rounded border-slate-300 dark:border-zinc-700 text-blue-600"
                 />
                 <label
                   htmlFor="agent-active"
-                  className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
+                  className="text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
-                  Account Active / Enabled
+                  Account Active & Enabled
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-4 border-t border-zinc-800">
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setShowEditAgentModal(false)}
-                  className="px-3.5 py-2 border border-zinc-800 hover:bg-zinc-800 rounded-lg text-xs text-zinc-300 transition-colors"
+                  className="px-4 py-2 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-400 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editingAgentSaving}
-                  className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-md shadow-blue-500/20"
                 >
                   {editingAgentSaving ? "Saving..." : "Save Changes"}
                 </button>
