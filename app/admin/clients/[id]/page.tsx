@@ -4,6 +4,12 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 
 interface WhatsAppConfig {
   phoneNumberId: string;
@@ -98,6 +104,7 @@ export default function ClientConfigurePage() {
       if (finalRes.ok) {
         setSuccess(true);
         window.scrollTo({ top: 0, behavior: "smooth" });
+        setTimeout(() => setSuccess(false), 5000);
       } else {
         const data = await finalRes.json();
         throw new Error(data.error || "Failed to save configuration");
@@ -136,31 +143,34 @@ export default function ClientConfigurePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-505" />
+      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-slate-300 border-t-blue-500" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-955 text-zinc-150 font-sans">
-      <nav className="border-b border-zinc-900 bg-zinc-950 sticky top-0 z-40">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex justify-between items-center">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans antialiased">
+      {/* Header */}
+      <nav className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-2xs">
+        <div className="max-w-4xl mx-auto px-6 py-3.5 flex justify-between items-center">
           <Link
             href="/admin"
-            className="text-xs font-semibold text-zinc-400 hover:text-white flex items-center"
+            className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition-colors"
           >
-            ← Clients List
+            <ArrowLeft className="h-4 w-4" />
+            <span>Clients List</span>
           </Link>
-          <span className="text-xs font-bold uppercase tracking-wider text-white">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
             Configure Workspace
           </span>
           <div className="flex items-center gap-2">
             <button
               onClick={handleDelete}
-              className="px-3 py-1.5 rounded-lg border border-red-900/30 bg-red-955/10 text-red-400 hover:bg-red-955/20 text-xs font-semibold transition-colors"
+              className="px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
             >
-              Delete Client
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete Client</span>
             </button>
           </div>
         </div>
@@ -168,36 +178,38 @@ export default function ClientConfigurePage() {
 
       <div className="max-w-4xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <h1 className="text-lg font-bold text-white uppercase tracking-wider">
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
             {client?.name}
           </h1>
-          <p className="text-xs text-zinc-450 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Configure tenant scopes, limits, feature sets, and integrations.
           </p>
         </div>
 
         {success && (
-          <div className="mb-6 bg-zinc-900 border border-zinc-800 text-zinc-200 p-3 rounded-lg text-center text-xs font-semibold">
-            ✅ Workspace configuration updated successfully!
+          <div className="mb-6 bg-emerald-50 border border-emerald-200 text-emerald-800 p-3.5 rounded-xl text-center text-xs font-semibold flex items-center justify-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <span>Workspace configuration updated successfully!</span>
           </div>
         )}
 
         {error && (
-          <div className="mb-6 bg-red-955/20 border border-red-900/30 text-red-400 p-3 rounded-lg text-center text-xs font-semibold">
-            ❌ Error: {error}
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 p-3.5 rounded-xl text-center text-xs font-semibold flex items-center justify-center gap-2">
+            <AlertCircle className="h-4 w-4 text-red-600" />
+            <span>Error: {error}</span>
           </div>
         )}
 
         <form onSubmit={handleUpdate} className="space-y-6 pb-20">
           {/* Main Account details */}
-          <div className="bg-zinc-900/20 border border-zinc-900 rounded-xl p-5 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2.5">
               Account & Billing details
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   Company Name
                 </label>
                 <input
@@ -206,11 +218,11 @@ export default function ClientConfigurePage() {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   URL Slug
                 </label>
                 <input
@@ -219,14 +231,14 @@ export default function ClientConfigurePage() {
                   onChange={(e) =>
                     setFormData({ ...formData, slug: e.target.value })
                   }
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   Billing Plan
                 </label>
                 <select
@@ -234,7 +246,7 @@ export default function ClientConfigurePage() {
                   onChange={(e) =>
                     setFormData({ ...formData, plan: e.target.value })
                   }
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
                   <option value="starter">Starter</option>
                   <option value="growth">Growth</option>
@@ -243,7 +255,7 @@ export default function ClientConfigurePage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   Expiry Date
                 </label>
                 <input
@@ -259,14 +271,14 @@ export default function ClientConfigurePage() {
                       expiresAt: e.target.value || null,
                     })
                   }
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   System Status
                 </label>
-                <div className="flex items-center mt-2">
+                <div className="flex items-center mt-2.5">
                   <input
                     id="isActive"
                     type="checkbox"
@@ -274,11 +286,11 @@ export default function ClientConfigurePage() {
                     onChange={(e) =>
                       setFormData({ ...formData, isActive: e.target.checked })
                     }
-                    className="h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                   />
                   <label
                     htmlFor="isActive"
-                    className="ml-2 block text-xs font-semibold text-zinc-300"
+                    className="ml-2 block text-xs font-semibold text-slate-800 cursor-pointer"
                   >
                     Active Status (Enable Login & Sync)
                   </label>
@@ -287,7 +299,7 @@ export default function ClientConfigurePage() {
             </div>
 
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                 Billing & Private Notes
               </label>
               <textarea
@@ -297,23 +309,23 @@ export default function ClientConfigurePage() {
                   setFormData({ ...formData, billingNote: e.target.value })
                 }
                 placeholder="e.g. UPI payment status details."
-                className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 resize-none"
               />
             </div>
           </div>
 
           {/* Quotas */}
-          <div className="bg-zinc-900/20 border border-zinc-900 rounded-xl p-5 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2.5">
               Usage Limits (Quotas, null is unlimited)
             </h2>
-            <p className="text-[10px] text-zinc-500">
+            <p className="text-[11px] text-slate-400">
               Leave blank or set to 0 for unlimited allocations.
             </p>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-[10px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Max Leads
                 </label>
                 <input
@@ -326,11 +338,11 @@ export default function ClientConfigurePage() {
                         e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Max Agents
                 </label>
                 <input
@@ -343,11 +355,11 @@ export default function ClientConfigurePage() {
                         e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Max KB Docs
                 </label>
                 <input
@@ -360,11 +372,11 @@ export default function ClientConfigurePage() {
                         e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Max Storage (MB)
                 </label>
                 <input
@@ -379,20 +391,20 @@ export default function ClientConfigurePage() {
                         e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono"
                 />
               </div>
             </div>
           </div>
 
           {/* Feature Flags */}
-          <div className="bg-zinc-900/20 border border-zinc-900 rounded-xl p-5 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2.5">
               Feature Toggle Flags
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex items-start">
+              <div className="flex items-start p-3 bg-slate-50 border border-slate-200 rounded-xl">
                 <input
                   id="aiEnabled"
                   type="checkbox"
@@ -400,21 +412,20 @@ export default function ClientConfigurePage() {
                   onChange={(e) =>
                     setFormData({ ...formData, aiEnabled: e.target.checked })
                   }
-                  className="mt-1 h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label
                   htmlFor="aiEnabled"
-                  className="ml-3 block text-xs text-zinc-400"
+                  className="ml-3 block text-xs text-slate-600 cursor-pointer"
                 >
-                  <span className="font-semibold text-white block">
+                  <span className="font-bold text-slate-900 block">
                     AI Auto-Reply Engine
                   </span>
-                  Allows Groq model responses to be generated on incoming
-                  messages.
+                  Allows Groq model responses to be generated on incoming messages.
                 </label>
               </div>
 
-              <div className="flex items-start">
+              <div className="flex items-start p-3 bg-slate-50 border border-slate-200 rounded-xl">
                 <input
                   id="whatsappEnabled"
                   type="checkbox"
@@ -425,20 +436,20 @@ export default function ClientConfigurePage() {
                       whatsappEnabled: e.target.checked,
                     })
                   }
-                  className="mt-1 h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label
                   htmlFor="whatsappEnabled"
-                  className="ml-3 block text-xs text-zinc-400"
+                  className="ml-3 block text-xs text-slate-600 cursor-pointer"
                 >
-                  <span className="font-semibold text-white block">
+                  <span className="font-bold text-slate-900 block">
                     WhatsApp Message Sending
                   </span>
                   Enables outgoing messages via WhatsApp Cloud integration.
                 </label>
               </div>
 
-              <div className="flex items-start">
+              <div className="flex items-start p-3 bg-slate-50 border border-slate-200 rounded-xl">
                 <input
                   id="sheetsEnabled"
                   type="checkbox"
@@ -449,20 +460,20 @@ export default function ClientConfigurePage() {
                       sheetsEnabled: e.target.checked,
                     })
                   }
-                  className="mt-1 h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label
                   htmlFor="sheetsEnabled"
-                  className="ml-3 block text-xs text-zinc-400"
+                  className="ml-3 block text-xs text-slate-600 cursor-pointer"
                 >
-                  <span className="font-semibold text-white block">
+                  <span className="font-bold text-slate-900 block">
                     Google Sheets Lead Sync
                   </span>
                   Exposes Sheet Sync configs and triggers sync operations.
                 </label>
               </div>
 
-              <div className="flex items-start">
+              <div className="flex items-start p-3 bg-slate-50 border border-slate-200 rounded-xl">
                 <input
                   id="csvImportEnabled"
                   type="checkbox"
@@ -473,20 +484,20 @@ export default function ClientConfigurePage() {
                       csvImportEnabled: e.target.checked,
                     })
                   }
-                  className="mt-1 h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label
                   htmlFor="csvImportEnabled"
-                  className="ml-3 block text-xs text-zinc-400"
+                  className="ml-3 block text-xs text-slate-600 cursor-pointer"
                 >
-                  <span className="font-semibold text-white block">
+                  <span className="font-bold text-slate-900 block">
                     CSV Ingestion Console
                   </span>
                   Exposes CSV import options on dashboard interface.
                 </label>
               </div>
 
-              <div className="flex items-start">
+              <div className="flex items-start p-3 bg-slate-50 border border-slate-200 rounded-xl md:col-span-2">
                 <input
                   id="calendarEnabled"
                   type="checkbox"
@@ -497,31 +508,30 @@ export default function ClientConfigurePage() {
                       calendarEnabled: e.target.checked,
                     })
                   }
-                  className="mt-1 h-4 w-4 rounded bg-zinc-955 border-zinc-800 text-white focus:ring-0"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label
                   htmlFor="calendarEnabled"
-                  className="ml-3 block text-xs text-zinc-400"
+                  className="ml-3 block text-xs text-slate-600 cursor-pointer"
                 >
-                  <span className="font-semibold text-white block">
+                  <span className="font-bold text-slate-900 block">
                     Google Calendar Scheduling
                   </span>
-                  Allows AI to look up availability, propose slots, and schedule
-                  site visits via Google Calendar.
+                  Allows AI to look up availability, propose slots, and schedule site visits via Google Calendar.
                 </label>
               </div>
             </div>
           </div>
 
           {/* AI Configuration */}
-          <div className="bg-zinc-900/20 border border-zinc-900 rounded-xl p-5 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2.5">
               AI Model & System Customizations
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   AI Agent Persona Name
                 </label>
                 <input
@@ -531,32 +541,32 @@ export default function ClientConfigurePage() {
                     setFormData({ ...formData, agentName: e.target.value })
                   }
                   placeholder="e.g. Priya"
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Active LLM Model (Groq)
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  Active LLM Model Engine
                 </label>
                 <select
-                  value={formData.aiModel || "openai/gpt-oss-20b"}
+                  value={formData.aiModel || "openai/gpt-oss-120b"}
                   onChange={(e) =>
                     setFormData({ ...formData, aiModel: e.target.value })
                   }
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
-                  <option value="openai/gpt-oss-20b">
-                    GPT-OSS 20B (Super Fast, default)
-                  </option>
                   <option value="openai/gpt-oss-120b">
-                    GPT-OSS 120B (High Intelligence)
+                    GPT-OSS 120B (High Intelligence & Reasoning)
+                  </option>
+                  <option value="openai/gpt-oss-20b">
+                    GPT-OSS 20B (Super Fast, Low Latency)
                   </option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                 Custom System Prompt Override
               </label>
               <textarea
@@ -566,20 +576,20 @@ export default function ClientConfigurePage() {
                   setFormData({ ...formData, aiSystemPrompt: e.target.value })
                 }
                 placeholder="Leave blank to use default real estate agent system prompt template."
-                className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-3 text-white focus:outline-none focus:border-zinc-550 font-mono text-xs leading-relaxed"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono text-xs leading-relaxed resize-none"
               />
             </div>
           </div>
 
           {/* WhatsApp Config */}
-          <div className="bg-zinc-900/20 border border-zinc-900 rounded-xl p-5 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 border-b border-zinc-900 pb-2.5">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2.5">
               WhatsApp Business Integration (Meta)
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   Meta Phone Number ID
                 </label>
                 <input
@@ -592,11 +602,11 @@ export default function ClientConfigurePage() {
                     })
                   }
                   placeholder="e.g. 104576395248175"
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                   WhatsApp Business Account ID
                 </label>
                 <input
@@ -606,13 +616,13 @@ export default function ClientConfigurePage() {
                     setWhatsappData({ ...whatsappData, wabaId: e.target.value })
                   }
                   placeholder="e.g. 293847501928475"
-                  className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                 WhatsApp Display Phone Number
               </label>
               <input
@@ -625,12 +635,12 @@ export default function ClientConfigurePage() {
                   })
                 }
                 placeholder="e.g. +91 98765 43210"
-                className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                 Permanent Access Token
               </label>
               <input
@@ -643,27 +653,27 @@ export default function ClientConfigurePage() {
                   })
                 }
                 placeholder="Paste Access Token from Meta Developer dashboard"
-                className="w-full bg-zinc-955 border border-zinc-850 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-zinc-550"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
               />
             </div>
 
-            <div className="bg-zinc-955 border border-zinc-900 p-4 rounded-xl text-xs">
-              <div className="flex justify-between items-center text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+            <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-xs space-y-2">
+              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <span>WhatsApp Cloud Webhook Details</span>
-                <span className="text-zinc-550">Read Only</span>
+                <span className="text-slate-400 font-normal">Read Only</span>
               </div>
-              <div className="space-y-2 font-mono text-[10px]">
-                <div>
-                  <span className="text-zinc-500">Callback URL:</span>
-                  <code className="ml-2 text-zinc-350 block md:inline select-all">
+              <div className="space-y-1.5 font-mono text-[11px]">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">Callback URL:</span>
+                  <code className="text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 select-all">
                     {typeof window !== "undefined"
                       ? `${window.location.origin}/api/webhooks/whatsapp`
                       : "/api/webhooks/whatsapp"}
                   </code>
                 </div>
-                <div>
-                  <span className="text-zinc-500">Verify Secret Token:</span>
-                  <code className="ml-2 text-zinc-350 select-all">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">Verify Secret Token:</span>
+                  <code className="text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 select-all">
                     {whatsappData.webhookSecret}
                   </code>
                 </div>
@@ -672,17 +682,17 @@ export default function ClientConfigurePage() {
           </div>
 
           {/* Form Actions */}
-          <div className="flex justify-end gap-3 sticky bottom-4 z-40 bg-zinc-950/80 backdrop-blur-xs p-4 border border-zinc-900 rounded-xl">
+          <div className="flex justify-end gap-3 sticky bottom-4 z-40 bg-white/90 backdrop-blur-md p-4 border border-slate-200 rounded-2xl shadow-lg">
             <Link
               href="/admin"
-              className="px-4 py-2 border border-zinc-800 hover:bg-zinc-900 rounded-lg text-xs font-semibold transition-colors text-zinc-350 hover:text-white"
+              className="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold transition-colors text-slate-600 hover:text-slate-900"
             >
               Cancel
             </Link>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 cursor-pointer"
             >
               {submitting ? "Saving..." : "Save Configuration"}
             </button>
