@@ -36,42 +36,6 @@
   --chat-inbound-text: #0f172a;
 }
 
-.dark {
-  /* Dark mode (Deep Zinc/Onyx, sleek glowing accents) */
-  --background: #09090b;
-  --foreground: #f4f4f5;
-  --card: #121215;
-  --card-foreground: #f4f4f5;
-  --border: #27272a;
-  --border-subtle: #1c1c20;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #1e1e24;
-  --accent-foreground: #38bdf8;
-
-  --sidebar-bg: #0c0c0e;
-  --sidebar-border: #1c1c20;
-  --sidebar-item-active: #18181b;
-  --sidebar-item-hover: #121215;
-
-  --badge-ai-bg: rgba(59, 130, 246, 0.12);
-  --badge-ai-text: #60a5fa;
-  --badge-ai-border: rgba(59, 130, 246, 0.25);
-
-  --badge-human-bg: rgba(245, 158, 11, 0.12);
-  --badge-human-text: #fbbf24;
-  --badge-human-border: rgba(245, 158, 11, 0.25);
-
-  --badge-closed-bg: rgba(113, 113, 122, 0.12);
-  --badge-closed-text: #a1a1aa;
-  --badge-closed-border: rgba(113, 113, 122, 0.25);
-
-  --chat-bg: #09090b;
-  --chat-inbound-bg: #18181b;
-  --chat-inbound-border: #27272a;
-  --chat-inbound-text: #f4f4f5;
-}
-
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -82,22 +46,12 @@ body {
     "Segoe UI",
     Roboto,
     sans-serif;
-  transition:
-    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /* Glassmorphism & UI Accents */
 .glass-panel {
-  background: rgba(18, 18, 21, 0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-:root:not(.dark) .glass-panel {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -105,17 +59,6 @@ body {
 }
 
 .glass-card {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.04) 0%,
-    rgba(255, 255, 255, 0.01) 100%
-  );
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-:root:not(.dark) .glass-card {
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -130,14 +73,14 @@ body {
 
 .glow-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.1);
   border-color: rgba(59, 130, 246, 0.35);
 }
 
 /* Scrollbar Customization */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -145,12 +88,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.25);
+  background: rgba(148, 163, 184, 0.4);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.5);
+  background: rgba(100, 116, 139, 0.6);
 }
 
 /* Base Form Control Polishing */

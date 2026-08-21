@@ -33,48 +33,55 @@ interface Lead {
   createdAt: string;
 }
 
-export default function LeadsDashboardPage() {
+const STAGES = [
+  { id: "ALL", label: "ALL" },
+  { id: "NEW", label: "NEW" },
+  { id: "CONTACTED", label: "CONTACTED" },
+  { id: "QUALIFIED", label: "QUALIFIED" },
+  { id: "CONVERTED", label: "CONVERTED" },
+  { id: "LOST", label: "LOST" },
+];
+
+export default function LeadsPage() {
   const params = useParams();
   const clientSlug = params.clientSlug as string;
 
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
+  const [totalLeads, setTotalLeads] = useState(0);
   const [page, setPage] = useState(1);
+  const [limit] = useState(25);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Selection & Bulk Actions
+  // Selection for bulk actions
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
-  const [bulkActionLoading, setBulkActionLoading] = useState(false);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
-  // Modals
-  const [showManualModal, setShowManualModal] = useState(false);
-  const [showImportPanel, setShowImportPanel] = useState(false);
+  // Modal states
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
-  // Manual Add Form
-  const [manualLead, setManualLead] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    notes: "",
-  });
-  const [adding, setAdding] = useState(false);
+  // New Lead Form state
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newStatus, setNewStatus] = useState("NEW");
+  const [newNotes, setNewNotes] = useState("");
+  const [addSaving, setAddSaving] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
-  // Import CSV states
-  const [csvText, setCsvText] = useState("");
+  // CSV Import state
+  const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-  const [parsedRows, setParsedRows] = useState<string[][]>([]);
-  const [columnMapping, setColumnMapping] = useState({
+  const [columnMap, setColumnMap] = useState({
     name: "",
     phone: "",
     email: "",
     notes: "",
   });
   const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<{
     imported: number;
     skipped: number;
@@ -82,20 +89,17 @@ export default function LeadsDashboardPage() {
 
   const fetchLeads = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const queryParams = new URLSearchParams({
-        page: page.toString(),
-        limit: "15",
-        status: statusFilter,
-        query: search,
-      });
-      const res = await fetch(
-        `/api/clients/${clientSlug}/leads?${queryParams.toString()}`,
-      );
+      let url = `/api/clients/${clientSlug}/leads?page=${page}&limit=${limit}`;
+      if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`;
+      if (statusFilter !== "ALL") url += `&status=${statusFilter}`;
+
+      const res = await fetch(url);
       const data = await res.json();
       if (res.ok) {
         setLeads(data.leads || []);
-        setTotal(data.pagination?.total || 0);
+        setTotalLeads(data.total || 0);
         setSelectedLeadIds([]);
       } else {
         setError(data.error || "Failed to fetch leads");
@@ -124,43 +128,87 @@ export default function LeadsDashboardPage() {
       alert("No leads available to export.");
       return;
     }
-
-    const exportRows = leads.map((l) => ({
+    const exportData = leads.map((l) => ({
       Name: l.name,
       Phone: l.phone,
       Email: l.email || "",
       Status: l.status,
-      Source: l.source || "",
+      Source: l.source,
       Notes: l.notes || "",
-      "Date Ingested": new Date(l.createdAt).toLocaleString(),
+      CreatedAt: l.createdAt,
     }));
-
-    const csvString = Papa.unparse(exportRows);
+    const csvString = Papa.unparse(exportData);
     const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = url;
+    link.setAttribute("href", url);
     link.setAttribute("download", `leads-${clientSlug}-${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  const handleToggleSelectAll = () => {
-    if (selectedLeadIds.length === leads.length) {
-      setSelectedLeadIds([]);
-    } else {
+  const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.checked) {
       setSelectedLeadIds(leads.map((l) => l.id));
+    } else {
+      setSelectedLeadIds([]);
     }
   };
 
-  const handleToggleSelectOne = (id: string) => {
+  const handleSelectOne = (id: string) => {
     setSelectedLeadIds((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
     );
   };
 
-  const handleSingleStatusChange = async (id: string, newStatus: string) => {
+  const handleBulkStatusChange = async (targetStatus: string) => {
+    if (selectedLeadIds.length === 0) return;
+    setBulkUpdating(true);
+    try {
+      await Promise.all(
+        selectedLeadIds.map((id) =>
+          fetch(`/api/clients/${clientSlug}/leads/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: targetStatus }),
+          }),
+        ),
+      );
+      fetchLeads();
+    } catch {
+      alert("Failed to update some leads.");
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (
+      !confirm(
+        `Are you sure you want to permanently delete ${selectedLeadIds.length} lead(s)?`,
+      )
+    )
+      return;
+
+    setBulkUpdating(true);
+    try {
+      await Promise.all(
+        selectedLeadIds.map((id) =>
+          fetch(`/api/clients/${clientSlug}/leads/${id}`, {
+            method: "DELETE",
+          }),
+        ),
+      );
+      fetchLeads();
+    } catch {
+      alert("Failed to delete leads.");
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
+  const handleUpdateStatus = async (id: string, newStatus: string) => {
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads/${id}`, {
         method: "PATCH",
@@ -173,268 +221,212 @@ export default function LeadsDashboardPage() {
         );
       }
     } catch (err) {
-      console.error("Failed to update status:", err);
+      console.error(err);
     }
   };
 
-  const handleBulkStatusChange = async (newStatus: string) => {
-    if (selectedLeadIds.length === 0) return;
-    setBulkActionLoading(true);
-    try {
-      await Promise.all(
-        selectedLeadIds.map((id) =>
-          fetch(`/api/clients/${clientSlug}/leads/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: newStatus }),
-          }),
-        ),
-      );
-      fetchLeads();
-    } catch (err) {
-      console.error("Bulk status update failed:", err);
-      alert("Failed to update status for all selected leads.");
-    } finally {
-      setBulkActionLoading(false);
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    if (selectedLeadIds.length === 0) return;
-    if (
-      !confirm(
-        `Are you sure you want to delete ${selectedLeadIds.length} selected leads? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
-
-    setBulkActionLoading(true);
-    try {
-      await Promise.all(
-        selectedLeadIds.map((id) =>
-          fetch(`/api/clients/${clientSlug}/leads/${id}`, {
-            method: "DELETE",
-          }),
-        ),
-      );
-      fetchLeads();
-    } catch (err) {
-      console.error("Bulk delete failed:", err);
-      alert("Failed to delete all selected leads.");
-    } finally {
-      setBulkActionLoading(false);
-    }
-  };
-
-  const handleDeleteSingle = async (id: string) => {
+  const handleDeleteLead = async (id: string) => {
     if (!confirm("Are you sure you want to delete this lead?")) return;
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads/${id}`, {
         method: "DELETE",
       });
       if (res.ok) {
-        fetchLeads();
+        setLeads((prev) => prev.filter((l) => l.id !== id));
+        setTotalLeads((prev) => prev - 1);
       }
     } catch (err) {
-      console.error("Delete failed:", err);
+      console.error(err);
     }
   };
 
-  const handleAddManualLead = async (e: React.FormEvent) => {
+  const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAdding(true);
+    setAddSaving(true);
     setAddError(null);
+
+    let cleanPhone = newPhone.replace(/[^0-9]/g, "");
+    if (!cleanPhone.startsWith("91") && cleanPhone.length === 10) {
+      cleanPhone = "91" + cleanPhone;
+    }
 
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(manualLead),
+        body: JSON.stringify({
+          name: newName,
+          phone: cleanPhone,
+          email: newEmail || undefined,
+          status: newStatus,
+          notes: newNotes || undefined,
+        }),
       });
       const data = await res.json();
-
       if (res.ok) {
-        setShowManualModal(false);
-        setManualLead({ name: "", phone: "", email: "", notes: "" });
+        setShowAddModal(false);
+        setNewName("");
+        setNewPhone("");
+        setNewEmail("");
+        setNewNotes("");
         fetchLeads();
       } else {
-        setAddError(data.error || "Failed to create lead");
+        setAddError(data.error || "Failed to create lead.");
       }
     } catch {
-      setAddError("Network error. Please try again.");
+      setAddError("Network error. Failed to add lead.");
     } finally {
-      setAdding(false);
+      setAddSaving(false);
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    setImportError(null);
+    setCsvFile(file);
     setImportResult(null);
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const text = evt.target?.result as string;
-      setCsvText(text);
-      parseAndInitializeCsv(text);
-    };
-    reader.readAsText(file);
-  };
-
-  const handleCsvTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const text = e.target.value;
-    setCsvText(text);
-    setImportError(null);
-    setImportResult(null);
-    if (!text.trim()) {
-      setCsvHeaders([]);
-      setParsedRows([]);
-      return;
-    }
-    parseAndInitializeCsv(text);
-  };
-
-  const parseAndInitializeCsv = (text: string) => {
-    Papa.parse(text, {
-      header: false,
-      skipEmptyLines: true,
+    Papa.parse(file, {
+      header: true,
+      preview: 5,
       complete: (results) => {
-        const rows = results.data as string[][];
-        if (rows.length === 0) return;
+        if (results.meta.fields) {
+          const fields = results.meta.fields;
+          setCsvHeaders(fields);
+          const autoName =
+            fields.find((f) => /name|lead/i.test(f)) || fields[0] || "";
+          const autoPhone =
+            fields.find((f) => /phone|mobile|whatsapp/i.test(f)) ||
+            fields[1] ||
+            "";
+          const autoEmail =
+            fields.find((f) => /email|mail/i.test(f)) || "";
+          const autoNotes =
+            fields.find((f) => /note|query|requirement/i.test(f)) || "";
 
-        const firstRow = rows[0];
-        setCsvHeaders(firstRow);
-        setParsedRows(rows.slice(1));
-
-        const mapping = { name: "", phone: "", email: "", notes: "" };
-        firstRow.forEach((col, idx) => {
-          const cleanCol = col.toLowerCase();
-          if (cleanCol.includes("name") && !mapping.name)
-            mapping.name = idx.toString();
-          if (
-            (cleanCol.includes("phone") ||
-              cleanCol.includes("mobile") ||
-              cleanCol.includes("contact")) &&
-            !mapping.phone
-          )
-            mapping.phone = idx.toString();
-          if (cleanCol.includes("email") && !mapping.email)
-            mapping.email = idx.toString();
-          if (
-            (cleanCol.includes("note") ||
-              cleanCol.includes("comment") ||
-              cleanCol.includes("message") ||
-              cleanCol.includes("property")) &&
-            !mapping.notes
-          )
-            mapping.notes = idx.toString();
-        });
-        setColumnMapping(mapping);
+          setColumnMap({
+            name: autoName,
+            phone: autoPhone,
+            email: autoEmail,
+            notes: autoNotes,
+          });
+        }
       },
     });
   };
 
-  const handleRunImport = async () => {
-    if (!columnMapping.name || !columnMapping.phone) {
-      setImportError(
-        "Please map at least the 'Name' and 'Phone' columns to proceed.",
-      );
+  const handleProcessImport = () => {
+    if (!csvFile || !columnMap.name || !columnMap.phone) {
+      alert("Please map at least Name and Phone columns.");
       return;
     }
-
     setImporting(true);
-    setImportError(null);
     setImportResult(null);
 
-    try {
-      const res = await fetch(`/api/clients/${clientSlug}/leads/import`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          csvText,
-          columnMapping: {
-            name: Number(columnMapping.name),
-            phone: Number(columnMapping.phone),
-            email:
-              columnMapping.email !== "" ? Number(columnMapping.email) : null,
-            notes:
-              columnMapping.notes !== "" ? Number(columnMapping.notes) : null,
-          },
-        }),
-      });
+    Papa.parse(csvFile, {
+      header: true,
+      skipEmptyLines: true,
+      complete: async (results) => {
+        const rows = results.data as Record<string, string>[];
+        const parsedLeads = rows
+          .map((r) => {
+            const rawPhone = r[columnMap.phone]?.toString() || "";
+            let cleanPhone = rawPhone.replace(/[^0-9]/g, "");
+            if (!cleanPhone.startsWith("91") && cleanPhone.length === 10) {
+              cleanPhone = "91" + cleanPhone;
+            }
+            return {
+              name: r[columnMap.name]?.toString()?.trim() || "",
+              phone: cleanPhone,
+              email: columnMap.email ? r[columnMap.email]?.toString()?.trim() : undefined,
+              notes: columnMap.notes ? r[columnMap.notes]?.toString()?.trim() : undefined,
+            };
+          })
+          .filter((l) => l.name && l.phone.length >= 10);
 
-      const data = await res.json();
-
-      if (res.ok) {
-        setImportResult(data.summary);
-        fetchLeads();
-      } else {
-        setImportError(data.error || "Failed to import leads");
-      }
-    } catch {
-      setImportError("Network error. Failed to run import.");
-    } finally {
-      setImporting(false);
-    }
+        try {
+          const res = await fetch(`/api/clients/${clientSlug}/leads/import`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ leads: parsedLeads }),
+          });
+          const data = await res.json();
+          if (res.ok) {
+            setImportResult({
+              imported: data.imported || parsedLeads.length,
+              skipped: data.skipped || 0,
+            });
+            fetchLeads();
+          } else {
+            alert(data.error || "Failed to import leads");
+          }
+        } catch {
+          alert("Import failed due to network error.");
+        } finally {
+          setImporting(false);
+        }
+      },
+    });
   };
+
+  const totalPages = Math.ceil(totalLeads / limit) || 1;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "QUALIFIED":
-        return "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800";
-      case "CONVERTED":
-        return "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
+      case "NEW":
+        return "bg-blue-50 text-blue-700 border-blue-200";
       case "CONTACTED":
-        return "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800";
+        return "bg-indigo-50 text-indigo-700 border-indigo-200";
+      case "QUALIFIED":
+        return "bg-purple-50 text-purple-700 border-purple-200";
+      case "CONVERTED":
+        return "bg-emerald-50 text-emerald-700 border-emerald-200";
       case "LOST":
-        return "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800";
+        return "bg-red-50 text-red-700 border-red-200";
       default:
-        return "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700";
+        return "bg-slate-100 text-slate-700 border-slate-200";
     }
   };
 
-  const totalPages = Math.ceil(total / 15) || 1;
-
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Top Header Row */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-zinc-900/60 p-6 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80 shadow-xs">
+      {/* Top Header Card */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Leads Pipeline & CRM
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800 font-mono">
-              {total} Total Leads
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">
+              {totalLeads} Total Leads
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-            Manage buyer inquiries, ingest CSV spreadsheets, assign sales
-            stages, and initiate direct WhatsApp conversations.
+          <p className="text-xs text-slate-500 mt-1">
+            Manage buyer inquiries, ingest CSV spreadsheets, assign sales stages, and initiate direct WhatsApp conversations.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
           <button
             onClick={handleExportCSV}
-            className="px-3.5 py-2 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 text-slate-500" />
             <span>Export CSV</span>
           </button>
+
           <button
-            onClick={() => setShowImportPanel(true)}
-            className="px-3.5 py-2 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
+            onClick={() => setShowImportModal(true)}
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
           >
-            <Upload className="h-3.5 w-3.5 text-blue-500" />
+            <Upload className="h-3.5 w-3.5 text-slate-500" />
             <span>Import CSV</span>
           </button>
+
           <button
-            onClick={() => setShowManualModal(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+            onClick={() => setShowAddModal(true)}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Add Single Lead</span>
@@ -442,17 +434,18 @@ export default function LeadsDashboardPage() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xs">
-        <form onSubmit={handleSearchSubmit} className="relative w-full md:w-88">
+      {/* Search & Pipeline Stage Tabs */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row gap-4 items-center justify-between">
+        {/* Search Bar */}
+        <form onSubmit={handleSearchSubmit} className="relative w-full md:w-96">
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             placeholder="Search leads by name, phone, email, notes..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-slate-100/80 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 rounded-xl py-2 pl-9 pr-8 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 transition-colors"
+            className="w-full pl-8 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition-all shadow-2xs"
           />
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
           {search && (
             <button
               type="button"
@@ -468,122 +461,103 @@ export default function LeadsDashboardPage() {
           )}
         </form>
 
-        {/* Stage Filter Tabs */}
-        <div className="flex gap-1.5 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
-          {["ALL", "NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "LOST"].map(
-            (filter) => (
-              <button
-                key={filter}
-                onClick={() => {
-                  setStatusFilter(filter);
-                  setPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap transition-all cursor-pointer ${
-                  statusFilter === filter
-                    ? "bg-slate-900 text-white dark:bg-zinc-800 dark:text-white border-transparent shadow-xs"
-                    : "border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/60 bg-transparent"
-                }`}
-              >
-                {filter}
-              </button>
-            ),
-          )}
+        {/* Stage Filter Pills */}
+        <div className="flex bg-slate-100 p-1 rounded-xl gap-1 overflow-x-auto w-full md:w-auto">
+          {STAGES.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => {
+                setStatusFilter(s.id);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                statusFilter === s.id
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Floating Bulk Action Bar */}
+      {/* Bulk Action Bar (Visible when rows are selected) */}
       {selectedLeadIds.length > 0 && (
-        <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs shadow-md animate-in fade-in duration-150">
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-md font-bold bg-blue-600 text-white text-[11px]">
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
+            <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">
               {selectedLeadIds.length}
             </span>
-            <span className="font-semibold text-blue-900 dark:text-blue-200">
-              lead{selectedLeadIds.length > 1 ? "s" : ""} selected
-            </span>
+            <span>Leads Selected for Batch Action</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="text-slate-500 dark:text-zinc-400 text-[10px] font-bold uppercase">
-              Bulk Stage:
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-blue-700 font-semibold">
+              Change stage to:
             </span>
-            <select
-              onChange={(e) => {
-                if (e.target.value) handleBulkStatusChange(e.target.value);
-              }}
-              defaultValue=""
-              disabled={bulkActionLoading}
-              className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl px-2.5 py-1 text-xs text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-blue-500 cursor-pointer"
-            >
-              <option value="" disabled>
-                Change Stage...
-              </option>
-              <option value="NEW">NEW</option>
-              <option value="CONTACTED">CONTACTED</option>
-              <option value="QUALIFIED">QUALIFIED</option>
-              <option value="CONVERTED">CONVERTED</option>
-              <option value="LOST">LOST</option>
-            </select>
+            {["NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "LOST"].map((st) => (
+              <button
+                key={st}
+                disabled={bulkUpdating}
+                onClick={() => handleBulkStatusChange(st)}
+                className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 transition-colors cursor-pointer"
+              >
+                {st}
+              </button>
+            ))}
 
             <button
+              disabled={bulkUpdating}
               onClick={handleBulkDelete}
-              disabled={bulkActionLoading}
-              className="px-3 py-1 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 font-semibold rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+              className="px-3 py-1 text-xs font-semibold rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 ml-2 transition-colors cursor-pointer flex items-center gap-1"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete Selected</span>
-            </button>
-
-            <button
-              onClick={() => setSelectedLeadIds([])}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
-            >
-              <X className="h-4 w-4" />
+              <Trash2 className="h-3 w-3" />
+              <span>Delete</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Leads Table */}
+      {/* Main Leads Data Table */}
       {loading ? (
-        <div className="flex flex-col justify-center items-center py-28 space-y-3 bg-white dark:bg-zinc-900/40 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 dark:border-zinc-700 border-t-blue-500" />
-          <span className="text-xs text-slate-500 dark:text-zinc-400">
+        <div className="flex flex-col justify-center items-center py-28 space-y-3 bg-white rounded-2xl border border-slate-200/90">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
+          <span className="text-xs text-slate-500">
             Loading leads database...
           </span>
         </div>
       ) : error ? (
-        <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 p-4 rounded-2xl text-center text-xs text-red-600 dark:text-red-400">
+        <div className="bg-red-50 border border-red-200 p-4 rounded-2xl text-center text-xs text-red-600">
           {error}
         </div>
       ) : leads.length === 0 ? (
-        <div className="text-center py-24 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl bg-white dark:bg-zinc-900/20 space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto text-slate-400 dark:text-zinc-500">
+        <div className="text-center py-24 bg-white rounded-2xl border border-slate-200/90 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
             <Users className="h-6 w-6" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+          <h3 className="text-sm font-bold text-slate-900">
             No leads found
           </h3>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto">
-            Try adjusting your search filters or import a CSV lead sheet to
-            start automated outreach.
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Try adjusting your search filters or import a CSV lead sheet to start automated outreach.
           </p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl overflow-hidden shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/90 text-slate-500 dark:text-zinc-400 font-bold uppercase tracking-wider text-[10px] select-none">
-                  <th className="px-4 py-3.5 w-10 text-center">
+                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                  <th className="px-4 py-3.5 text-center w-10">
                     <input
                       type="checkbox"
+                      onChange={handleSelectAll}
                       checked={
                         leads.length > 0 &&
                         selectedLeadIds.length === leads.length
                       }
-                      onChange={handleToggleSelectAll}
-                      className="rounded border-slate-300 dark:border-zinc-700 text-blue-600 cursor-pointer"
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
                   </th>
                   <th className="px-6 py-3.5">Lead Name</th>
@@ -595,7 +569,7 @@ export default function LeadsDashboardPage() {
                   <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60">
+              <tbody className="divide-y divide-slate-100">
                 {leads.map((lead) => {
                   const isSelected = selectedLeadIds.includes(lead.id);
                   const initials = lead.name
@@ -605,93 +579,88 @@ export default function LeadsDashboardPage() {
                   return (
                     <tr
                       key={lead.id}
-                      className={`hover:bg-slate-50/80 dark:hover:bg-zinc-800/30 transition-colors ${
-                        isSelected ? "bg-blue-50/40 dark:bg-zinc-800/40" : ""
+                      className={`hover:bg-slate-50/80 transition-colors ${
+                        isSelected ? "bg-blue-50/40" : ""
                       }`}
                     >
                       <td className="px-4 py-3.5 text-center">
                         <input
                           type="checkbox"
                           checked={isSelected}
-                          onChange={() => handleToggleSelectOne(lead.id)}
-                          className="rounded border-slate-300 dark:border-zinc-700 text-blue-600 cursor-pointer"
+                          onChange={() => handleSelectOne(lead.id)}
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                         />
                       </td>
                       <td className="px-6 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-200 to-slate-300 dark:from-zinc-800 dark:to-zinc-700 text-slate-700 dark:text-zinc-200 font-bold text-[11px] flex items-center justify-center shrink-0 border border-slate-200 dark:border-zinc-700">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
                             {initials}
                           </div>
-                          <div>
-                            <span className="font-bold text-slate-900 dark:text-white block">
+                          <div className="flex flex-col">
+                            <span className="font-bold text-slate-900">
                               {lead.name}
                             </span>
-                            <span className="text-[10px] text-slate-400 dark:text-zinc-500">
-                              Added{" "}
-                              {new Date(lead.createdAt).toLocaleDateString()}
+                            <span className="text-[10px] text-slate-400">
+                              Added {new Date(lead.createdAt).toLocaleDateString()}
                             </span>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-3.5 font-mono text-xs text-slate-700 dark:text-zinc-300">
+                      <td className="px-6 py-3.5 font-mono text-slate-700">
                         <div className="flex items-center gap-1.5">
-                          <Phone className="h-3 w-3 text-emerald-500" />
-                          <span>{lead.phone}</span>
+                          <Phone className="h-3 w-3 text-emerald-600" />
+                          <span>+{lead.phone}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-3.5 text-slate-600 dark:text-zinc-400">
+                      <td className="px-6 py-3.5 text-slate-600">
                         {lead.email ? (
                           <div className="flex items-center gap-1.5">
                             <Mail className="h-3 w-3 text-slate-400" />
                             <span>{lead.email}</span>
                           </div>
                         ) : (
-                          <span className="text-slate-400 dark:text-zinc-600">
-                            —
-                          </span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </td>
                       <td className="px-6 py-3.5">
                         <select
-                          value={lead.status || "NEW"}
+                          value={lead.status}
                           onChange={(e) =>
-                            handleSingleStatusChange(lead.id, e.target.value)
+                            handleUpdateStatus(lead.id, e.target.value)
                           }
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border focus:outline-none cursor-pointer ${getStatusBadge(
+                          className={`text-[10px] font-bold uppercase rounded-lg px-2.5 py-1 border cursor-pointer focus:outline-none ${getStatusBadge(
                             lead.status,
                           )}`}
                         >
-                          <option value="NEW">NEW</option>
-                          <option value="CONTACTED">CONTACTED</option>
-                          <option value="QUALIFIED">QUALIFIED</option>
-                          <option value="CONVERTED">CONVERTED</option>
-                          <option value="LOST">LOST</option>
+                          <option value="NEW">New</option>
+                          <option value="CONTACTED">Contacted</option>
+                          <option value="QUALIFIED">Qualified</option>
+                          <option value="CONVERTED">Converted</option>
+                          <option value="LOST">Lost</option>
                         </select>
                       </td>
                       <td className="px-6 py-3.5">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
-                          {lead.source || "DIRECT"}
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold border border-slate-200">
+                          {lead.source || "Manual"}
                         </span>
                       </td>
-                      <td
-                        className="px-6 py-3.5 max-w-xs truncate text-slate-500 dark:text-zinc-400"
-                        title={lead.notes || ""}
-                      >
+                      <td className="px-6 py-3.5 text-slate-600 max-w-xs truncate">
                         {lead.notes || "—"}
                       </td>
                       <td className="px-6 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Link
                             href={`/dashboard/${clientSlug}/conversations`}
-                            className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/60 font-semibold text-xs transition-colors flex items-center gap-1"
+                            className="p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:bg-blue-50 text-xs font-semibold flex items-center gap-1 transition-colors"
+                            title="Chat on WhatsApp"
                           >
-                            <MessageSquare className="h-3 w-3" />
+                            <MessageSquare className="h-3.5 w-3.5" />
                             <span>Chat</span>
                           </Link>
                           <button
-                            onClick={() => handleDeleteSingle(lead.id)}
-                            title="Delete lead"
-                            className="p-1 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                            onClick={() => handleDeleteLead(lead.id)}
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Lead"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -704,135 +673,146 @@ export default function LeadsDashboardPage() {
             </table>
           </div>
 
-          {/* Pagination Controls */}
-          <div className="px-6 py-4 border-t border-slate-200 dark:border-zinc-800 flex justify-between items-center text-xs text-slate-500 dark:text-zinc-400 bg-slate-50/50 dark:bg-zinc-900/60">
-            <span>
-              Showing {total === 0 ? 0 : (page - 1) * 15 + 1} to{" "}
-              {Math.min(page * 15, total)} of {total} leads
-            </span>
+          {/* Pagination bar */}
+          <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 bg-slate-50">
+            <div>
+              Showing page{" "}
+              <span className="font-bold text-slate-900">{page}</span> of{" "}
+              <span className="font-bold text-slate-900">{totalPages}</span> (
+              {totalLeads} total leads)
+            </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setPage(Math.max(1, page - 1))}
-                disabled={page === 1}
-                className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shadow-2xs"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 transition-colors"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="font-semibold text-slate-700 dark:text-zinc-300 px-2">
-                Page {page} of {totalPages}
-              </span>
               <button
-                onClick={() => setPage(Math.min(totalPages, page + 1))}
-                disabled={page === totalPages}
-                className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shadow-2xs"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 transition-colors"
               >
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Manual Add Lead Modal */}
-      {showManualModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c0c0e] border border-slate-200 dark:border-zinc-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-900/60">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                <Plus className="h-4 w-4 text-blue-500" />
+      {/* ------------------- MODAL: ADD SINGLE LEAD ------------------- */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                <Plus className="h-4 w-4 text-blue-600" />
                 Add Single Lead
               </h2>
               <button
-                onClick={() => setShowManualModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                onClick={() => setShowAddModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAddManualLead} className="p-6 space-y-4">
-              {addError && (
-                <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-xl text-xs text-center font-medium">
-                  {addError}
-                </div>
-              )}
+            {addError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                {addError}
+              </div>
+            )}
 
+            <form onSubmit={handleCreateLead} className="space-y-3.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Full Name *
                 </label>
                 <input
                   type="text"
                   required
-                  value={manualLead.name}
-                  onChange={(e) =>
-                    setManualLead({ ...manualLead, name: e.target.value })
-                  }
-                  placeholder="e.g. Suresh Kumar"
-                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                  placeholder="e.g. John Doe"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   WhatsApp Phone Number *
                 </label>
                 <input
                   type="text"
                   required
-                  value={manualLead.phone}
-                  onChange={(e) =>
-                    setManualLead({ ...manualLead, phone: e.target.value })
-                  }
-                  placeholder="e.g. +91 98765 43210 (Include Country Code)"
-                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white font-mono"
+                  placeholder="e.g. +91 9876543210 or 9876543210"
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 font-mono focus:bg-white focus:outline-none focus:border-blue-500"
                 />
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Include country code (e.g. 91 for India).
+                </span>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
-                  Email Address (Optional)
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Email Address
                 </label>
                 <input
                   type="email"
-                  value={manualLead.email}
-                  onChange={(e) =>
-                    setManualLead({ ...manualLead, email: e.target.value })
-                  }
-                  placeholder="suresh@gmail.com"
-                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                  placeholder="e.g. john@gmail.com"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
-                  Notes / Query Details
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Initial Pipeline Stage
+                </label>
+                <select
+                  value={newStatus}
+                  onChange={(e) => setNewStatus(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  <option value="NEW">NEW</option>
+                  <option value="CONTACTED">CONTACTED</option>
+                  <option value="QUALIFIED">QUALIFIED</option>
+                  <option value="CONVERTED">CONVERTED</option>
+                  <option value="LOST">LOST</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Property Notes / Specific Requirements
                 </label>
                 <textarea
-                  rows={3}
-                  value={manualLead.notes}
-                  onChange={(e) =>
-                    setManualLead({ ...manualLead, notes: e.target.value })
-                  }
-                  placeholder="Interested in 3 BHK Whitefield Villa..."
-                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white resize-none"
+                  rows={2}
+                  placeholder="e.g. Looking for 3 BHK in Whitefield under ₹1.5 Cr"
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 resize-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-zinc-800">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowManualModal(false)}
-                  className="px-4 py-2 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-400 transition-colors"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={adding}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-md shadow-blue-500/20"
+                  disabled={addSaving}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20"
                 >
-                  {adding ? "Saving Lead..." : "Save & Add Lead"}
+                  {addSaving ? "Saving..." : "Add Lead"}
                 </button>
               </div>
             </form>
@@ -840,207 +820,168 @@ export default function LeadsDashboardPage() {
         </div>
       )}
 
-      {/* CSV Bulk Ingestion Slide Panel */}
-      {showImportPanel && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex justify-end">
-          <div className="bg-white dark:bg-[#0c0c0e] border-l border-slate-200 dark:border-zinc-800 w-full max-w-xl h-full p-8 shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200">
-            <div>
-              <div className="flex justify-between items-center mb-6 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                    <FileSpreadsheet className="h-4 w-4 text-blue-500" />
-                    CSV Leads Ingestion Console
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                    Upload a CSV file or paste raw sheet rows to map columns.
-                  </p>
-                </div>
-                <button
-                  onClick={() => {
-                    setShowImportPanel(false);
-                    setImportResult(null);
-                  }}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {importResult && (
-                <div className="mb-6 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300 p-4 rounded-2xl text-center text-xs space-y-1">
-                  <span className="font-bold block flex items-center justify-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    CSV Ingestion Completed
-                  </span>
-                  <div className="flex justify-center gap-6 mt-1 text-xs">
-                    <span>
-                      Imported: <strong>{importResult.imported}</strong>
-                    </span>
-                    <span>
-                      Skipped: <strong>{importResult.skipped}</strong>
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {importError && (
-                <div className="mb-6 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-2xl text-center text-xs">
-                  {importError}
-                </div>
-              )}
-
-              <div className="space-y-4">
-                {/* File picker */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5">
-                    Upload CSV file
-                  </label>
-                  <input
-                    type="file"
-                    accept=".csv"
-                    onChange={handleFileUpload}
-                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs text-slate-700 dark:text-zinc-300 focus:outline-none file:bg-blue-600 file:border-none file:text-white file:text-[10px] file:font-semibold file:px-3 file:py-1 file:rounded-lg file:cursor-pointer file:mr-3 hover:file:bg-blue-500"
-                  />
-                </div>
-
-                {/* Text Area */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5">
-                    Or Paste CSV Rows
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={csvText}
-                    onChange={handleCsvTextChange}
-                    placeholder="Name,Phone,Email,Notes&#10;Suresh Kumar,9876543210,suresh@gmail.com,Villa Query"
-                    className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none font-mono focus:border-blue-500 resize-none"
-                  />
-                </div>
-
-                {/* Headers preview & Column mapping dropdowns */}
-                {csvHeaders.length > 0 && (
-                  <div className="bg-slate-50 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 p-4 rounded-2xl space-y-4">
-                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-300 border-b border-slate-200 dark:border-zinc-800 pb-2">
-                      Column Mapping Configuration
-                    </h3>
-                    <div className="grid grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 dark:text-zinc-400 mb-1">
-                          Name Field *
-                        </label>
-                        <select
-                          value={columnMapping.name}
-                          onChange={(e) =>
-                            setColumnMapping({
-                              ...columnMapping,
-                              name: e.target.value,
-                            })
-                          }
-                          className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        >
-                          <option value="">-- Select Column --</option>
-                          {csvHeaders.map((header, index) => (
-                            <option key={index} value={index.toString()}>
-                              {index + 1}: {header}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 dark:text-zinc-400 mb-1">
-                          Phone Field *
-                        </label>
-                        <select
-                          value={columnMapping.phone}
-                          onChange={(e) =>
-                            setColumnMapping({
-                              ...columnMapping,
-                              phone: e.target.value,
-                            })
-                          }
-                          className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        >
-                          <option value="">-- Select Column --</option>
-                          {csvHeaders.map((header, index) => (
-                            <option key={index} value={index.toString()}>
-                              {index + 1}: {header}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 dark:text-zinc-400 mb-1">
-                          Email Field (Optional)
-                        </label>
-                        <select
-                          value={columnMapping.email}
-                          onChange={(e) =>
-                            setColumnMapping({
-                              ...columnMapping,
-                              email: e.target.value,
-                            })
-                          }
-                          className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        >
-                          <option value="">-- Ignore --</option>
-                          {csvHeaders.map((header, index) => (
-                            <option key={index} value={index.toString()}>
-                              {index + 1}: {header}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 dark:text-zinc-400 mb-1">
-                          Notes Field (Optional)
-                        </label>
-                        <select
-                          value={columnMapping.notes}
-                          onChange={(e) =>
-                            setColumnMapping({
-                              ...columnMapping,
-                              notes: e.target.value,
-                            })
-                          }
-                          className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        >
-                          <option value="">-- Ignore --</option>
-                          {csvHeaders.map((header, index) => (
-                            <option key={index} value={index.toString()}>
-                              {index + 1}: {header}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+      {/* ------------------- MODAL: CSV IMPORT ------------------- */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                CSV Lead Ingestion
+              </h2>
+              <button
+                onClick={() => {
+                  setShowImportModal(false);
+                  setCsvFile(null);
+                  setImportResult(null);
+                }}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div className="flex gap-3 border-t border-slate-100 dark:border-zinc-800 pt-6 mt-6">
+            {/* File Upload Box */}
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                Select CSV Spreadsheet
+              </label>
+              <input
+                type="file"
+                accept=".csv"
+                onChange={handleFileChange}
+                className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+              />
+            </div>
+
+            {/* Column Mapping Selectors */}
+            {csvHeaders.length > 0 && (
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+                  Map CSV Columns to Fields
+                </h4>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">
+                      Lead Name *
+                    </label>
+                    <select
+                      value={columnMap.name}
+                      onChange={(e) =>
+                        setColumnMap({ ...columnMap, name: e.target.value })
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900"
+                    >
+                      <option value="">Select column</option>
+                      {csvHeaders.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">
+                      WhatsApp Phone *
+                    </label>
+                    <select
+                      value={columnMap.phone}
+                      onChange={(e) =>
+                        setColumnMap({ ...columnMap, phone: e.target.value })
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900"
+                    >
+                      <option value="">Select column</option>
+                      {csvHeaders.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">
+                      Email
+                    </label>
+                    <select
+                      value={columnMap.email}
+                      onChange={(e) =>
+                        setColumnMap({ ...columnMap, email: e.target.value })
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900"
+                    >
+                      <option value="">(Optional)</option>
+                      {csvHeaders.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">
+                      Notes / Requirements
+                    </label>
+                    <select
+                      value={columnMap.notes}
+                      onChange={(e) =>
+                        setColumnMap({ ...columnMap, notes: e.target.value })
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900"
+                    >
+                      <option value="">(Optional)</option>
+                      {csvHeaders.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Ingestion result feedback */}
+            {importResult && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-center">
+                <CheckCircle2 className="h-4 w-4 mx-auto mb-1 text-emerald-600" />
+                <span className="text-xs font-bold">
+                  CSV Ingestion Completed
+                </span>
+                <div className="flex justify-center gap-6 mt-1 text-xs">
+                  <span>
+                    Imported: <strong>{importResult.imported}</strong>
+                  </span>
+                  <span>
+                    Skipped: <strong>{importResult.skipped}</strong>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setShowImportPanel(false);
+                  setShowImportModal(false);
+                  setCsvFile(null);
                   setImportResult(null);
                 }}
-                className="flex-1 py-2.5 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-400 transition-colors"
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 transition-colors"
               >
                 Close
               </button>
               <button
                 type="button"
-                onClick={handleRunImport}
-                disabled={importing || parsedRows.length === 0}
-                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-md shadow-blue-500/20"
+                disabled={!csvFile || importing}
+                onClick={handleProcessImport}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-emerald-500/20 flex items-center gap-2"
               >
-                {importing
-                  ? "Ingesting..."
-                  : `Confirm Import (${parsedRows.length} Rows)`}
+                {importing ? "Ingesting Leads..." : "Start Lead Import"}
               </button>
             </div>
           </div>

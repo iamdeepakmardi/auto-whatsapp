@@ -4,7 +4,6 @@
 import React, { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
 
 interface ClientCount {
   users: number;
@@ -134,7 +133,6 @@ export default function AdminDashboard() {
               <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">
                 Super Admin
               </span>
-              <ThemeToggle />
               <button
                 onClick={() => signOut({ callbackUrl: "/login" })}
                 className="px-3 py-1.5 rounded-lg border border-zinc-800 hover:bg-zinc-900 text-xs font-semibold text-zinc-300 hover:text-white transition-colors"

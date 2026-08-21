@@ -43,99 +43,32 @@ export default function KnowledgeBasePage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  // Editor states
+  // Create / Edit modal state
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [docForm, setDocForm] = useState({
-    title: "",
-    content: "",
-    imageUrls: [] as string[],
-    videoUrls: [] as string[],
-  });
-  const [mediaSizes, setMediaSizes] = useState<Record<string, number>>({});
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [videoUrls, setVideoUrls] = useState<string[]>([]);
+  const [fileSizeKB, setFileSizeKB] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
+  // Storage Upload state
   const [imageUploading, setImageUploading] = useState(false);
   const [videoUploading, setVideoUploading] = useState(false);
 
-  // RAG Simulator
-  const [simulatorQuery, setSimulatorQuery] = useState("");
-  const [simulating, setSimulating] = useState(false);
+  // Interactive Test Query state (RAG simulator)
+  const [testQuery, setTestQuery] = useState("");
   const [matchedDoc, setMatchedDoc] = useState<KBDoc | null>(null);
+  const [searchingRAG, setSearchingRAG] = useState(false);
 
-  const fetchMediaSizes = async (urls: string[]) => {
-    const sizes: Record<string, number> = {};
-    await Promise.all(
-      urls.map(async (url) => {
-        if (!url || sizes[url] !== undefined) return;
-        try {
-          const res = await fetch(url, { method: "HEAD" });
-          const size = res.headers.get("content-length");
-          sizes[url] = size ? Math.round(parseInt(size) / 1024) : 500;
-        } catch {
-          sizes[url] = 500; // fallback to 500 KB
-        }
-      }),
-    );
-    setMediaSizes((prev) => ({ ...prev, ...sizes }));
-  };
-
-  const handleFileUpload = async (file: File, type: "image" | "video") => {
-    const isImage = type === "image";
-    if (isImage) {
-      setImageUploading(true);
-    } else {
-      setVideoUploading(true);
-    }
-    setSaveError(null);
-
-    try {
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${clientSlug}-${type}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("kb-media")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: true,
-        });
-
-      if (uploadError) {
-        throw uploadError;
-      }
-
-      const { data: urlData } = supabase.storage
-        .from("kb-media")
-        .getPublicUrl(filePath);
-
-      const publicUrl = urlData.publicUrl;
-
-      const sizeKB = Math.round(file.size / 1024) || 1;
-      setMediaSizes((prev) => ({ ...prev, [publicUrl]: sizeKB }));
-
-      setDocForm((prev) => ({
-        ...prev,
-        [isImage ? "imageUrls" : "videoUrls"]: [
-          ...(isImage ? prev.imageUrls : prev.videoUrls),
-          publicUrl,
-        ],
-      }));
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      setSaveError(`Failed to upload ${type}: ${errorMsg}`);
-    } finally {
-      if (isImage) {
-        setImageUploading(false);
-      } else {
-        setVideoUploading(false);
-      }
-    }
-  };
+  // Media preview lightbox state
+  const [previewMediaUrl, setPreviewMediaUrl] = useState<string | null>(null);
 
   const fetchDocs = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/clients/${clientSlug}/knowledge-base`);
       const data = await res.json();
@@ -174,84 +107,152 @@ export default function KnowledgeBasePage() {
         },
       );
       if (res.ok) {
-        fetchDocs();
+        setDocs((prev) => prev.filter((d) => d.id !== id));
       } else {
-        const data = await res.json();
-        alert(data.error || "Failed to delete");
+        alert("Failed to delete document");
       }
     } catch {
-      alert("Network error. Failed to delete.");
+      alert("Network error deleting document.");
     }
   };
 
-  const handleEditClick = (doc: KBDoc) => {
-    setEditingId(doc.id);
-    const imgs = doc.imageUrls || [];
-    const vids = doc.videoUrls || [];
-    setDocForm({
-      title: doc.title,
-      content: doc.content,
-      imageUrls: imgs,
-      videoUrls: vids,
-    });
-    fetchMediaSizes([...imgs, ...vids]);
-    setShowModal(true);
-  };
-
-  const handleCreateClick = () => {
+  const handleOpenAdd = () => {
     setEditingId(null);
-    setDocForm({ title: "", content: "", imageUrls: [], videoUrls: [] });
-    setMediaSizes({});
+    setTitle("");
+    setContent("");
+    setImageUrls([]);
+    setVideoUrls([]);
+    setFileSizeKB(null);
+    setModalError(null);
     setShowModal(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleOpenEdit = (doc: KBDoc) => {
+    setEditingId(doc.id);
+    setTitle(doc.title);
+    setContent(doc.content);
+    setImageUrls(doc.imageUrls || []);
+    setVideoUrls(doc.videoUrls || []);
+    setFileSizeKB(doc.fileSizeKB || null);
+    setModalError(null);
+    setShowModal(true);
+  };
+
+  const handleSaveDoc = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setSaveError(null);
+    setModalError(null);
 
-    const method = editingId ? "PUT" : "POST";
-    const url = editingId
-      ? `/api/clients/${clientSlug}/knowledge-base/${editingId}`
-      : `/api/clients/${clientSlug}/knowledge-base`;
-
-    const textKB = Math.round(new Blob([docForm.content]).size / 1024) || 1;
-    const mediaKB = [...docForm.imageUrls, ...docForm.videoUrls].reduce(
-      (acc, url) => acc + (mediaSizes[url] || 0),
-      0,
-    );
-    const customFileSizeKB = textKB + mediaKB;
+    const payload = {
+      title,
+      content,
+      imageUrls,
+      videoUrls,
+      fileSizeKB,
+    };
 
     try {
+      const url = editingId
+        ? `/api/clients/${clientSlug}/knowledge-base/${editingId}`
+        : `/api/clients/${clientSlug}/knowledge-base`;
+      const method = editingId ? "PATCH" : "POST";
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...docForm,
-          customFileSizeKB,
-        }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
 
+      const data = await res.json();
       if (res.ok) {
         setShowModal(false);
         fetchDocs();
       } else {
-        setSaveError(data.error || "Failed to save document");
+        setModalError(data.error || "Failed to save document.");
       }
     } catch {
-      setSaveError("Network error. Please try again.");
+      setModalError("Network error. Failed to save knowledge doc.");
     } finally {
       setSaving(false);
     }
   };
 
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImageUploading(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const fileName = `${clientSlug}/images/${Date.now()}-${Math.random().toString(36).substring(2)}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("kb-media")
+        .upload(fileName, file, { cacheControl: "3600", upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage
+        .from("kb-media")
+        .getPublicUrl(fileName);
+
+      const sizeKB = Math.round(file.size / 1024);
+      setImageUrls((prev) => [...prev, publicUrlData.publicUrl]);
+      setFileSizeKB((prev) => (prev || 0) + sizeKB);
+    } catch (err) {
+      console.error("Upload error:", err);
+      alert("Failed to upload image.");
+    } finally {
+      setImageUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setVideoUploading(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const fileName = `${clientSlug}/videos/${Date.now()}-${Math.random().toString(36).substring(2)}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("kb-media")
+        .upload(fileName, file, { cacheControl: "3600", upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage
+        .from("kb-media")
+        .getPublicUrl(fileName);
+
+      const sizeKB = Math.round(file.size / 1024);
+      setVideoUrls((prev) => [...prev, publicUrlData.publicUrl]);
+      setFileSizeKB((prev) => (prev || 0) + sizeKB);
+    } catch (err) {
+      console.error("Upload error:", err);
+      alert("Failed to upload video.");
+    } finally {
+      setVideoUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveImage = (urlToRemove: string) => {
+    setImageUrls((prev) => prev.filter((u) => u !== urlToRemove));
+  };
+
+  const handleRemoveVideo = (urlToRemove: string) => {
+    setVideoUrls((prev) => prev.filter((u) => u !== urlToRemove));
+  };
+
   const handleSimulateRAG = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!simulatorQuery.trim()) return;
-    setSimulating(true);
-    // Simple local match simulation
-    const q = simulatorQuery.toLowerCase();
+    if (!testQuery.trim()) return;
+    setSearchingRAG(true);
+
+    const q = testQuery.toLowerCase().trim();
     const match = docs.find(
       (d) =>
         d.title.toLowerCase().includes(q) ||
@@ -262,7 +263,7 @@ export default function KnowledgeBasePage() {
     );
     setTimeout(() => {
       setMatchedDoc(match || null);
-      setSimulating(false);
+      setSearchingRAG(false);
     }, 300);
   };
 
@@ -283,26 +284,25 @@ export default function KnowledgeBasePage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header Row */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-zinc-900/60 p-6 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80 shadow-xs">
+      {/* Top Header Card */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               AI Knowledge Base & FAQs
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
-              RAG VECTORIZED
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">
+              RAG Vectorized
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-            Train your autonomous WhatsApp agent with property specs, brochures,
-            pricing rules, and walkthrough media.
+          <p className="text-xs text-slate-500 mt-1">
+            Train your autonomous WhatsApp agent with property specs, brochures, pricing rules, and walkthrough media.
           </p>
         </div>
 
         <button
-          onClick={handleCreateClick}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+          onClick={handleOpenAdd}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-blue-500/20 transition-all cursor-pointer shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>Add FAQ Document</span>
@@ -311,59 +311,59 @@ export default function KnowledgeBasePage() {
 
       {/* Stats Summary Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
             <BookOpen className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-2xl font-bold text-slate-900 dark:text-white font-mono">
+            <div className="text-xl font-extrabold text-slate-900">
               {docs.length}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            </div>
+            <div className="text-[11px] text-slate-500 font-medium">
               Active FAQ Knowledge Docs
-            </p>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/40">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center">
             <ImageIcon className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-2xl font-bold text-slate-900 dark:text-white font-mono">
+            <div className="text-xl font-extrabold text-slate-900">
               {totalImages}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            </div>
+            <div className="text-[11px] text-slate-500 font-medium">
               Attached Property Images
-            </p>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-900/40">
+        <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-600 border border-violet-200 flex items-center justify-center">
             <Video className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-2xl font-bold text-slate-900 dark:text-white font-mono">
+            <div className="text-xl font-extrabold text-slate-900">
               {totalVideos}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            </div>
+            <div className="text-[11px] text-slate-500 font-medium">
               Walkthrough Video Assets
-            </p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* RAG Query Simulator Sandbox */}
-      <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-slate-50 dark:from-zinc-900/90 dark:via-zinc-900/60 dark:to-zinc-950 p-5 rounded-2xl border border-blue-200/80 dark:border-blue-900/40 shadow-xs space-y-3">
+      {/* Interactive RAG Simulator Sandbox */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+            <Bot className="h-4 w-4 text-blue-600" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
               RAG Knowledge Search Simulator
             </h3>
           </div>
-          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
+          <span className="text-[10px] text-slate-400 font-mono">
             Test how AI matches buyer questions
           </span>
         </div>
@@ -372,42 +372,51 @@ export default function KnowledgeBasePage() {
           <input
             type="text"
             placeholder="Ask test question (e.g. What is the price of 3 BHK in Whitefield?)..."
-            value={simulatorQuery}
-            onChange={(e) => setSimulatorQuery(e.target.value)}
-            className="flex-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500"
+            value={testQuery}
+            onChange={(e) => setTestQuery(e.target.value)}
+            className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 shadow-2xs"
           />
           <button
             type="submit"
-            disabled={simulating || !simulatorQuery.trim()}
-            className="px-4 py-2 bg-slate-900 dark:bg-zinc-800 hover:bg-slate-800 dark:hover:bg-zinc-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            disabled={searchingRAG || !testQuery.trim()}
+            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
           >
-            {simulating ? (
+            {searchingRAG ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
+              <Zap className="h-3.5 w-3.5 text-blue-400" />
             )}
             <span>Test Match</span>
           </button>
         </form>
 
-        {matchedDoc !== null && (
-          <div className="p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 text-xs animate-in fade-in duration-150">
+        {testQuery && (
+          <div className="pt-2 border-t border-slate-100">
             {matchedDoc ? (
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Matched Document: &quot;{matchedDoc.title}&quot;</span>
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-blue-950 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
+                    Matched Document: {matchedDoc.title}
+                  </span>
+                  <span className="text-[10px] text-blue-600 font-mono">
+                    High Relevance Match
+                  </span>
                 </div>
-                <p className="text-slate-600 dark:text-zinc-400 line-clamp-2 text-[11px]">
+                <p className="text-blue-900 line-clamp-2">
                   {matchedDoc.content}
                 </p>
+                {matchedDoc.imageUrls?.length > 0 && (
+                  <span className="text-[10px] text-blue-700 font-semibold block pt-1">
+                    Includes {matchedDoc.imageUrls.length} auto-dispatchable media attachment(s)
+                  </span>
+                )}
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium text-[11px]">
-                <AlertCircle className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-1.5 text-amber-700 font-medium text-[11px] bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                 <span>
-                  No direct knowledge match found. The AI will use fallback
-                  system instructions or request agent assistance.
+                  No direct knowledge match found. The AI will use fallback system instructions or request agent assistance.
                 </span>
               </div>
             )}
@@ -415,172 +424,151 @@ export default function KnowledgeBasePage() {
         )}
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-xs">
-        <div className="relative w-full md:w-88">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
+      {/* Search Bar & Document Count */}
+      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             placeholder="Search FAQs by title or content..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-slate-100/80 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 rounded-xl py-2 pl-9 pr-8 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 transition-colors"
+            className="w-full pl-8 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs"
           />
           {search && (
             <button
+              type="button"
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
-        <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+        <div className="text-xs text-slate-500 font-medium">
           Showing{" "}
-          <span className="font-bold text-slate-900 dark:text-white">
+          <span className="font-bold text-slate-900">
             {filteredDocs.length}
           </span>{" "}
           of {docs.length} documents
         </div>
       </div>
 
-      {/* Main Grid list */}
+      {/* Documents Grid */}
       {loading ? (
-        <div className="flex flex-col justify-center items-center py-28 space-y-3 bg-white dark:bg-zinc-900/40 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 dark:border-zinc-700 border-t-blue-500" />
-          <span className="text-xs text-slate-500 dark:text-zinc-400">
+        <div className="flex flex-col justify-center items-center py-28 space-y-3 bg-white rounded-2xl border border-slate-200/90">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
+          <span className="text-xs text-slate-500">
             Loading AI Knowledge Base...
           </span>
         </div>
       ) : error ? (
-        <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 p-4 rounded-2xl text-center text-xs text-red-600 dark:text-red-400">
+        <div className="bg-red-50 border border-red-200 p-4 rounded-2xl text-center text-xs text-red-600">
           {error}
         </div>
       ) : filteredDocs.length === 0 ? (
-        <div className="text-center py-24 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl bg-white dark:bg-zinc-900/20 space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto text-slate-400 dark:text-zinc-500">
+        <div className="text-center py-24 bg-white rounded-2xl border border-slate-200/90 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
             <BookOpen className="h-6 w-6" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+          <h3 className="text-sm font-bold text-slate-900">
             No FAQ Documents Found
           </h3>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto">
-            Click &quot;Add FAQ Document&quot; above to add project
-            descriptions, pricing sheets, or floorplans.
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Click &quot;Add FAQ Document&quot; above to add project descriptions, pricing sheets, or floorplans.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filteredDocs.map((doc) => (
             <div
               key={doc.id}
-              className="bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 group"
+              className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
             >
-              <div>
-                <div className="flex items-start justify-between gap-4 mb-3 pb-3 border-b border-slate-100 dark:border-zinc-800/80">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40 shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
                       <FileText className="h-4 w-4" />
                     </div>
-                    <h3 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                    <h3 className="font-bold text-xs text-slate-900 truncate">
                       {doc.title}
                     </h3>
                   </div>
-                  <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono shrink-0 bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
-                    {doc.fileSizeKB || 1} KB
-                  </span>
+
+                  {doc.fileSizeKB && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                      {doc.fileSizeKB} KB
+                    </span>
+                  )}
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-zinc-300 line-clamp-4 leading-relaxed mb-4 whitespace-pre-wrap">
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-4 whitespace-pre-wrap">
                   {doc.content}
                 </p>
 
+                {/* Media preview chips */}
                 {((doc.imageUrls && doc.imageUrls.length > 0) ||
                   (doc.videoUrls && doc.videoUrls.length > 0)) && (
-                  <div className="flex flex-col gap-2 mb-4 bg-slate-50 dark:bg-zinc-950/60 p-3 rounded-xl border border-slate-200/80 dark:border-zinc-850">
-                    {/* Render Image Grid */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                    {/* Images gallery */}
                     {doc.imageUrls && doc.imageUrls.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {doc.imageUrls.map((url, i) => (
-                          <a
-                            key={i}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="relative h-14 w-20 rounded-lg border border-slate-200 dark:border-zinc-700 overflow-hidden shrink-0 bg-slate-100 dark:bg-zinc-900 group/img block"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={url}
-                              alt={`Property ${i + 1}`}
-                              className="h-full w-full object-cover group-hover/img:scale-105 transition-transform"
-                            />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white">
-                              <Eye className="h-3.5 w-3.5" />
+                      <div>
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                          {doc.imageUrls.map((url, i) => (
+                            <div
+                              key={i}
+                              className="relative group shrink-0 w-16 h-12 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
+                              onClick={() => setPreviewMediaUrl(url)}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={url}
+                                alt={`Media ${i}`}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                <Eye className="h-3 w-3 text-white" />
+                              </div>
                             </div>
-                          </a>
-                        ))}
+                          ))}
+                        </div>
+                        <span className="text-[10px] text-slate-500 font-medium mt-1 flex items-center gap-1">
+                          <ImageIcon className="h-3 w-3 text-slate-400" />
+                          {doc.imageUrls.length} Images attached
+                        </span>
                       </div>
                     )}
 
-                    {/* Render Video Indicators */}
+                    {/* Videos badge */}
                     {doc.videoUrls && doc.videoUrls.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {doc.videoUrls.map((url, i) => (
-                          <a
-                            key={i}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="h-12 w-20 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-900 flex items-center justify-center shrink-0 text-xs relative hover:bg-slate-200 transition-colors"
-                            title={url}
-                          >
-                            <Video className="h-4 w-4 text-violet-500" />
-                            <span className="absolute bottom-0 right-0 bg-black/75 px-1 py-0.5 text-[8px] text-white font-mono rounded-tl">
-                              V-{i + 1}
-                            </span>
-                          </a>
-                        ))}
+                      <div className="flex items-center gap-1.5 text-[10px] text-violet-700 font-semibold bg-violet-50 px-2 py-1 rounded-lg border border-violet-200">
+                        <Video className="h-3 w-3 text-violet-600" />
+                        <span>{doc.videoUrls.length} Walkthrough Video(s) attached</span>
                       </div>
                     )}
-
-                    <div className="text-[10px] text-slate-500 dark:text-zinc-400 font-medium flex gap-3 pt-1 border-t border-slate-200/60 dark:border-zinc-800/60">
-                      {doc.imageUrls && doc.imageUrls.length > 0 && (
-                        <span className="flex items-center gap-1">
-                          <ImageIcon className="h-3 w-3 text-blue-500" />
-                          {doc.imageUrls.length} images attached
-                        </span>
-                      )}
-                      {doc.videoUrls && doc.videoUrls.length > 0 && (
-                        <span className="flex items-center gap-1">
-                          <Video className="h-3 w-3 text-violet-500" />
-                          {doc.videoUrls.length} videos attached
-                        </span>
-                      )}
-                    </div>
                   </div>
                 )}
               </div>
 
-              <div className="flex justify-between items-center border-t border-slate-100 dark:border-zinc-800/80 pt-3 mt-auto">
-                <span className="text-[10px] text-slate-400 dark:text-zinc-500">
-                  Added {new Date(doc.createdAt).toLocaleDateString()}
+              {/* Action Buttons */}
+              <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between text-xs">
+                <span className="text-[10px] text-slate-400">
+                  Updated {new Date(doc.createdAt).toLocaleDateString()}
                 </span>
-                <div className="flex gap-1.5">
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => handleEditClick(doc)}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                    title="Edit document"
+                    onClick={() => handleOpenEdit(doc)}
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                   >
-                    <Edit2 className="h-3 w-3" />
+                    <Edit2 className="h-3.5 w-3.5" />
                     <span>Edit</span>
                   </button>
                   <button
                     onClick={() => handleDelete(doc.id)}
-                    className="px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                    title="Delete document"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5" />
                     <span>Delete</span>
                   </button>
                 </div>
@@ -590,226 +578,237 @@ export default function KnowledgeBasePage() {
         </div>
       )}
 
-      {/* Editor Modal */}
+      {/* ------------------- MODAL: ADD / EDIT FAQ ------------------- */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0c0c0e] border border-slate-200 dark:border-zinc-800 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-900/60 sticky top-0 z-10">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-blue-500" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-blue-600" />
                 {editingId
                   ? "Edit KB FAQ Document"
                   : "Add FAQ Knowledge Document"}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                className="p-1 text-slate-400 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {saveError && (
-                <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-xl text-xs text-center font-medium">
-                  {saveError}
-                </div>
-              )}
+            {modalError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                {modalError}
+              </div>
+            )}
 
+            <form onSubmit={handleSaveDoc} className="space-y-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
-                  Document Title / Topic *
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  FAQ Title / Property Topic *
                 </label>
                 <input
                   type="text"
                   required
-                  value={docForm.title}
-                  onChange={(e) =>
-                    setDocForm({ ...docForm, title: e.target.value })
-                  }
-                  placeholder="e.g. Orchid Heights - 3 BHK Pricing & Amenities"
-                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                  placeholder="e.g. Prestige High Fields - Pricing, Floorplans & Amenities"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-semibold"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1">
-                  FAQ Content & AI Instructions (RAG Embeddings) *
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Knowledge Body & Details *
                 </label>
                 <textarea
-                  rows={6}
                   required
-                  value={docForm.content}
-                  onChange={(e) =>
-                    setDocForm({ ...docForm, content: e.target.value })
-                  }
-                  placeholder="Enter detailed facts, prices, payment plans, possession dates, and property specs..."
-                  className="w-full bg-slate-100/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-3 text-xs focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white leading-relaxed resize-none font-mono"
+                  rows={6}
+                  placeholder="Enter detailed facts, prices, floor plans, location benefits, possession dates, or payment plans. This content will be vectorized for AI retrieval."
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono leading-relaxed resize-none"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Image Upload Area */}
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
-                    Property Images (Supabase CDN)
-                  </label>
+              {/* Upload Media Section */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Attached Media Assets
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    Dispatched automatically when buyers ask for photos/videos
+                  </span>
+                </div>
 
-                  {docForm.imageUrls && docForm.imageUrls.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 mb-2">
-                      {docForm.imageUrls.map((url, i) => (
-                        <div
-                          key={i}
-                          className="flex items-center justify-between gap-1.5 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-1.5"
-                        >
-                          <div className="relative h-10 w-14 rounded-lg overflow-hidden shrink-0 bg-slate-200 dark:bg-zinc-800">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={url}
-                              alt={`Preview ${i}`}
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[9px] text-slate-500 dark:text-zinc-400 truncate font-mono">
-                              {mediaSizes[url]
-                                ? `${mediaSizes[url]} KB`
-                                : "..."}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDocForm((prev) => ({
-                                ...prev,
-                                imageUrls: prev.imageUrls.filter(
-                                  (_, idx) => idx !== i,
-                                ),
-                              }));
-                            }}
-                            className="text-red-500 p-1 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-zinc-800 hover:border-blue-500 bg-slate-50/50 dark:bg-zinc-900/40 rounded-2xl p-4 cursor-pointer transition-colors text-center">
-                    {imageUploading ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-                    ) : (
-                      <Upload className="h-5 w-5 text-blue-500 mb-1" />
-                    )}
-                    <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                      {imageUploading
-                        ? "Uploading Image..."
-                        : "Upload Property Image"}
-                    </span>
-                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
-                      PNG, JPG, WebP up to 10MB
-                    </span>
+                {/* Upload Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Image Upload Box */}
+                  <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-blue-500 transition-colors bg-slate-50/50">
                     <input
                       type="file"
+                      id="img-upload"
                       accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, "image");
-                      }}
-                      className="hidden"
+                      onChange={handleImageUpload}
                       disabled={imageUploading}
+                      className="hidden"
                     />
-                  </label>
+                    <label
+                      htmlFor="img-upload"
+                      className="cursor-pointer flex flex-col items-center justify-center"
+                    >
+                      {imageUploading ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-blue-600 mb-1" />
+                      ) : (
+                        <Upload className="h-5 w-5 text-blue-600 mb-1" />
+                      )}
+                      <span className="text-xs font-semibold text-slate-700">
+                        {imageUploading
+                          ? "Uploading Image..."
+                          : "Upload Property Image"}
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">
+                        PNG, JPG, WebP up to 10MB
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Video Upload Box */}
+                  <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-violet-500 transition-colors bg-slate-50/50">
+                    <input
+                      type="file"
+                      id="vid-upload"
+                      accept="video/*"
+                      onChange={handleVideoUpload}
+                      disabled={videoUploading}
+                      className="hidden"
+                    />
+                    <label
+                      htmlFor="vid-upload"
+                      className="cursor-pointer flex flex-col items-center justify-center"
+                    >
+                      {videoUploading ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-violet-600 mb-1" />
+                      ) : (
+                        <Upload className="h-5 w-5 text-violet-600 mb-1" />
+                      )}
+                      <span className="text-xs font-semibold text-slate-700">
+                        {videoUploading
+                          ? "Uploading Video..."
+                          : "Upload Walkthrough Video"}
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">
+                        MP4 up to 50MB
+                      </span>
+                    </label>
+                  </div>
                 </div>
 
-                {/* Video Upload Area */}
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
-                    Walkthrough Videos (Supabase CDN)
-                  </label>
-
-                  {docForm.videoUrls && docForm.videoUrls.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 mb-2">
-                      {docForm.videoUrls.map((url, i) => (
+                {/* Image Previews list */}
+                {imageUrls.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold text-slate-700">
+                      Uploaded Images ({imageUrls.length}):
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {imageUrls.map((url, i) => (
                         <div
                           key={i}
-                          className="flex items-center justify-between gap-1.5 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-1.5"
+                          className="relative group rounded-xl overflow-hidden border border-slate-200 h-20 bg-slate-100"
                         >
-                          <div className="h-10 w-14 rounded-lg bg-slate-200 dark:bg-zinc-800 flex items-center justify-center shrink-0">
-                            <Video className="h-4 w-4 text-violet-500" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[9px] text-slate-500 dark:text-zinc-400 truncate font-mono">
-                              {mediaSizes[url]
-                                ? `${mediaSizes[url]} KB`
-                                : "..."}
-                            </p>
-                          </div>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt={`Upload ${i}`}
+                            className="w-full h-full object-cover"
+                          />
                           <button
                             type="button"
-                            onClick={() => {
-                              setDocForm((prev) => ({
-                                ...prev,
-                                videoUrls: prev.videoUrls.filter(
-                                  (_, idx) => idx !== i,
-                                ),
-                              }));
-                            }}
-                            className="text-red-500 p-1 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md"
+                            onClick={() => handleRemoveImage(url)}
+                            className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
                           >
                             <X className="h-3 w-3" />
                           </button>
                         </div>
                       ))}
                     </div>
-                  )}
+                  </div>
+                )}
 
-                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-zinc-800 hover:border-violet-500 bg-slate-50/50 dark:bg-zinc-900/40 rounded-2xl p-4 cursor-pointer transition-colors text-center">
-                    {videoUploading ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-violet-500" />
-                    ) : (
-                      <Upload className="h-5 w-5 text-violet-500 mb-1" />
-                    )}
-                    <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                      {videoUploading
-                        ? "Uploading Video..."
-                        : "Upload Walkthrough Video"}
-                    </span>
-                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 mt-0.5">
-                      MP4 up to 50MB
-                    </span>
-                    <input
-                      type="file"
-                      accept="video/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file, "video");
-                      }}
-                      className="hidden"
-                      disabled={videoUploading}
-                    />
-                  </label>
-                </div>
+                {/* Video Previews list */}
+                {videoUrls.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold text-slate-700">
+                      Uploaded Videos ({videoUrls.length}):
+                    </p>
+                    <div className="space-y-1">
+                      {videoUrls.map((url, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <div className="flex items-center gap-2 truncate min-w-0">
+                            <Video className="h-4 w-4 text-violet-600 shrink-0" />
+                            <span className="truncate text-slate-700 font-mono text-[11px]">
+                              {url}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveVideo(url)}
+                            className="p-1 text-slate-400 hover:text-red-600"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-zinc-800">
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-400 transition-colors"
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-md shadow-blue-500/20"
+                  disabled={saving || imageUploading || videoUploading}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20"
                 >
-                  {saving ? "Indexing into Vector DB..." : "Save & Index FAQ"}
+                  {saving ? "Saving Document..." : "Save Knowledge Doc"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------- LIGHTBOX MEDIA PREVIEW ------------------- */}
+      {previewMediaUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setPreviewMediaUrl(null)}
+        >
+          <div className="relative max-w-4xl max-h-[85vh] overflow-hidden rounded-2xl">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewMediaUrl}
+              alt="Full Preview"
+              className="max-h-[80vh] w-auto rounded-xl shadow-2xl"
+            />
+            <button
+              onClick={() => setPreviewMediaUrl(null)}
+              className="absolute top-3 right-3 p-2 bg-black/60 hover:bg-black text-white rounded-full transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
         </div>
       )}

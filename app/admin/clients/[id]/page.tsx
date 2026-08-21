@@ -4,7 +4,6 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
 
 interface WhatsAppConfig {
   phoneNumberId: string;
@@ -157,7 +156,6 @@ export default function ClientConfigurePage() {
             Configure Workspace
           </span>
           <div className="flex items-center gap-2">
-            <ThemeToggle />
             <button
               onClick={handleDelete}
               className="px-3 py-1.5 rounded-lg border border-red-900/30 bg-red-955/10 text-red-400 hover:bg-red-955/20 text-xs font-semibold transition-colors"
