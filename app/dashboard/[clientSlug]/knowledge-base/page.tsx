@@ -20,6 +20,8 @@ import {
   Eye,
   Loader2,
   Zap,
+  Play,
+  Film,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -55,16 +57,21 @@ export default function KnowledgeBasePage() {
   const [modalError, setModalError] = useState<string | null>(null);
 
   // Storage Upload state
-  const [imageUploading, setImageUploading] = useState(false);
-  const [videoUploading, setVideoUploading] = useState(false);
+  const [imageUploadingCount, setImageUploadingCount] = useState(0);
+  const [videoUploadingCount, setVideoUploadingCount] = useState(0);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [isDraggingVideo, setIsDraggingVideo] = useState(false);
 
   // Interactive Test Query state (RAG simulator)
   const [testQuery, setTestQuery] = useState("");
   const [matchedDoc, setMatchedDoc] = useState<KBDoc | null>(null);
   const [searchingRAG, setSearchingRAG] = useState(false);
 
-  // Media preview lightbox state
-  const [previewMediaUrl, setPreviewMediaUrl] = useState<string | null>(null);
+  // Media preview lightbox state (supports both images and videos)
+  const [previewMedia, setPreviewMedia] = useState<{
+    type: "image" | "video";
+    url: string;
+  } | null>(null);
 
   const fetchDocs = async () => {
     setLoading(true);
@@ -155,7 +162,7 @@ export default function KnowledgeBasePage() {
       const url = editingId
         ? `/api/clients/${clientSlug}/knowledge-base/${editingId}`
         : `/api/clients/${clientSlug}/knowledge-base`;
-      const method = editingId ? "PATCH" : "POST";
+      const method = editingId ? "PUT" : "POST";
 
       const res = await fetch(url, {
         method,
@@ -177,64 +184,152 @@ export default function KnowledgeBasePage() {
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Multi-upload handler for Images
+  const processImageFiles = async (files: FileList | File[]) => {
+    const fileArray = Array.from(files).filter(
+      (f) =>
+        f.type.startsWith("image/") ||
+        /\.(jpg|jpeg|png|webp|gif|svg|avif)$/i.test(f.name),
+    );
 
-    setImageUploading(true);
+    if (fileArray.length === 0) return;
+
+    setImageUploadingCount((prev) => prev + fileArray.length);
+
     try {
-      const ext = file.name.split(".").pop();
-      const fileName = `${clientSlug}/images/${Date.now()}-${Math.random().toString(36).substring(2)}.${ext}`;
+      const uploadPromises = fileArray.map(async (file) => {
+        const ext = file.name.split(".").pop() || "png";
+        const fileName = `${clientSlug}/images/${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${ext}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from("kb-media")
-        .upload(fileName, file, { cacheControl: "3600", upsert: true });
+        const { error: uploadError } = await supabase.storage
+          .from("kb-media")
+          .upload(fileName, file, { cacheControl: "3600", upsert: true });
 
-      if (uploadError) throw uploadError;
+        if (uploadError) throw uploadError;
 
-      const { data: publicUrlData } = supabase.storage
-        .from("kb-media")
-        .getPublicUrl(fileName);
+        const { data: publicUrlData } = supabase.storage
+          .from("kb-media")
+          .getPublicUrl(fileName);
 
-      const sizeKB = Math.round(file.size / 1024);
-      setImageUrls((prev) => [...prev, publicUrlData.publicUrl]);
-      setFileSizeKB((prev) => (prev || 0) + sizeKB);
+        const sizeKB = Math.round(file.size / 1024);
+        return { url: publicUrlData.publicUrl, sizeKB };
+      });
+
+      const results = await Promise.allSettled(uploadPromises);
+      const successfulUploads: Array<{ url: string; sizeKB: number }> = [];
+      let failureCount = 0;
+
+      results.forEach((res) => {
+        if (res.status === "fulfilled") {
+          successfulUploads.push(res.value);
+        } else {
+          console.error("Single image upload failed:", res.reason);
+          failureCount++;
+        }
+      });
+
+      if (successfulUploads.length > 0) {
+        const newUrls = successfulUploads.map((u) => u.url);
+        const addedSizeKB = successfulUploads.reduce(
+          (sum, u) => sum + u.sizeKB,
+          0,
+        );
+
+        setImageUrls((prev) => [...prev, ...newUrls]);
+        setFileSizeKB((prev) => (prev || 0) + addedSizeKB);
+      }
+
+      if (failureCount > 0) {
+        alert(
+          `${failureCount} image(s) failed to upload. ${successfulUploads.length} uploaded successfully.`,
+        );
+      }
     } catch (err) {
-      console.error("Upload error:", err);
-      alert("Failed to upload image.");
+      console.error("Batch image upload error:", err);
+      alert("Failed to upload selected images.");
     } finally {
-      setImageUploading(false);
+      setImageUploadingCount(0);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      await processImageFiles(e.target.files);
       e.target.value = "";
     }
   };
 
-  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Multi-upload handler for Videos
+  const processVideoFiles = async (files: FileList | File[]) => {
+    const fileArray = Array.from(files).filter(
+      (f) =>
+        f.type.startsWith("video/") ||
+        /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name),
+    );
 
-    setVideoUploading(true);
+    if (fileArray.length === 0) return;
+
+    setVideoUploadingCount((prev) => prev + fileArray.length);
+
     try {
-      const ext = file.name.split(".").pop();
-      const fileName = `${clientSlug}/videos/${Date.now()}-${Math.random().toString(36).substring(2)}.${ext}`;
+      const uploadPromises = fileArray.map(async (file) => {
+        const ext = file.name.split(".").pop() || "mp4";
+        const fileName = `${clientSlug}/videos/${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${ext}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from("kb-media")
-        .upload(fileName, file, { cacheControl: "3600", upsert: true });
+        const { error: uploadError } = await supabase.storage
+          .from("kb-media")
+          .upload(fileName, file, { cacheControl: "3600", upsert: true });
 
-      if (uploadError) throw uploadError;
+        if (uploadError) throw uploadError;
 
-      const { data: publicUrlData } = supabase.storage
-        .from("kb-media")
-        .getPublicUrl(fileName);
+        const { data: publicUrlData } = supabase.storage
+          .from("kb-media")
+          .getPublicUrl(fileName);
 
-      const sizeKB = Math.round(file.size / 1024);
-      setVideoUrls((prev) => [...prev, publicUrlData.publicUrl]);
-      setFileSizeKB((prev) => (prev || 0) + sizeKB);
+        const sizeKB = Math.round(file.size / 1024);
+        return { url: publicUrlData.publicUrl, sizeKB };
+      });
+
+      const results = await Promise.allSettled(uploadPromises);
+      const successfulUploads: Array<{ url: string; sizeKB: number }> = [];
+      let failureCount = 0;
+
+      results.forEach((res) => {
+        if (res.status === "fulfilled") {
+          successfulUploads.push(res.value);
+        } else {
+          console.error("Single video upload failed:", res.reason);
+          failureCount++;
+        }
+      });
+
+      if (successfulUploads.length > 0) {
+        const newUrls = successfulUploads.map((u) => u.url);
+        const addedSizeKB = successfulUploads.reduce(
+          (sum, u) => sum + u.sizeKB,
+          0,
+        );
+
+        setVideoUrls((prev) => [...prev, ...newUrls]);
+        setFileSizeKB((prev) => (prev || 0) + addedSizeKB);
+      }
+
+      if (failureCount > 0) {
+        alert(
+          `${failureCount} video(s) failed to upload. ${successfulUploads.length} uploaded successfully.`,
+        );
+      }
     } catch (err) {
-      console.error("Upload error:", err);
-      alert("Failed to upload video.");
+      console.error("Batch video upload error:", err);
+      alert("Failed to upload selected videos.");
     } finally {
-      setVideoUploading(false);
+      setVideoUploadingCount(0);
+    }
+  };
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      await processVideoFiles(e.target.files);
       e.target.value = "";
     }
   };
@@ -245,6 +340,14 @@ export default function KnowledgeBasePage() {
 
   const handleRemoveVideo = (urlToRemove: string) => {
     setVideoUrls((prev) => prev.filter((u) => u !== urlToRemove));
+  };
+
+  const handleClearAllImages = () => {
+    setImageUrls([]);
+  };
+
+  const handleClearAllVideos = () => {
+    setVideoUrls([]);
   };
 
   const handleSimulateRAG = (e: React.FormEvent) => {
@@ -296,7 +399,8 @@ export default function KnowledgeBasePage() {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Train your autonomous WhatsApp agent with property specs, brochures, pricing rules, and walkthrough media.
+            Train your autonomous WhatsApp agent with property specs, brochures,
+            pricing rules, and walkthrough media.
           </p>
         </div>
 
@@ -408,7 +512,8 @@ export default function KnowledgeBasePage() {
                 </p>
                 {matchedDoc.imageUrls?.length > 0 && (
                   <span className="text-[10px] text-blue-700 font-semibold block pt-1">
-                    Includes {matchedDoc.imageUrls.length} auto-dispatchable media attachment(s)
+                    Includes {matchedDoc.imageUrls.length} auto-dispatchable
+                    media attachment(s)
                   </span>
                 )}
               </div>
@@ -416,7 +521,8 @@ export default function KnowledgeBasePage() {
               <div className="flex items-center gap-1.5 text-amber-700 font-medium text-[11px] bg-amber-50 p-2.5 rounded-xl border border-amber-200">
                 <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                 <span>
-                  No direct knowledge match found. The AI will use fallback system instructions or request agent assistance.
+                  No direct knowledge match found. The AI will use fallback
+                  system instructions or request agent assistance.
                 </span>
               </div>
             )}
@@ -475,7 +581,8 @@ export default function KnowledgeBasePage() {
             No FAQ Documents Found
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Click &quot;Add FAQ Document&quot; above to add project descriptions, pricing sheets, or floorplans.
+            Click &quot;Add FAQ Document&quot; above to add project
+            descriptions, pricing sheets, or floorplans.
           </p>
         </div>
       ) : (
@@ -510,7 +617,7 @@ export default function KnowledgeBasePage() {
                 {/* Media preview chips */}
                 {((doc.imageUrls && doc.imageUrls.length > 0) ||
                   (doc.videoUrls && doc.videoUrls.length > 0)) && (
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
                     {/* Images gallery */}
                     {doc.imageUrls && doc.imageUrls.length > 0 && (
                       <div>
@@ -518,8 +625,10 @@ export default function KnowledgeBasePage() {
                           {doc.imageUrls.map((url, i) => (
                             <div
                               key={i}
-                              className="relative group shrink-0 w-16 h-12 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
-                              onClick={() => setPreviewMediaUrl(url)}
+                              className="relative group shrink-0 w-16 h-12 rounded-lg overflow-hidden border border-slate-200 cursor-pointer bg-slate-100"
+                              onClick={() =>
+                                setPreviewMedia({ type: "image", url })
+                              }
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -528,23 +637,42 @@ export default function KnowledgeBasePage() {
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
                               <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                                <Eye className="h-3 w-3 text-white" />
+                                <Eye className="h-3.5 w-3.5 text-white" />
                               </div>
                             </div>
                           ))}
                         </div>
                         <span className="text-[10px] text-slate-500 font-medium mt-1 flex items-center gap-1">
                           <ImageIcon className="h-3 w-3 text-slate-400" />
-                          {doc.imageUrls.length} Images attached
+                          {doc.imageUrls.length} Image
+                          {doc.imageUrls.length > 1 ? "s" : ""} attached
                         </span>
                       </div>
                     )}
 
-                    {/* Videos badge */}
+                    {/* Videos list / gallery */}
                     {doc.videoUrls && doc.videoUrls.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-[10px] text-violet-700 font-semibold bg-violet-50 px-2 py-1 rounded-lg border border-violet-200">
-                        <Video className="h-3 w-3 text-violet-600" />
-                        <span>{doc.videoUrls.length} Walkthrough Video(s) attached</span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center flex-wrap gap-1.5">
+                          {doc.videoUrls.map((url, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() =>
+                                setPreviewMedia({ type: "video", url })
+                              }
+                              className="flex items-center gap-1.5 text-[10px] text-violet-700 font-semibold bg-violet-50 hover:bg-violet-100 px-2 py-1 rounded-lg border border-violet-200 transition-colors cursor-pointer"
+                            >
+                              <Play className="h-2.5 w-2.5 fill-violet-600 text-violet-600" />
+                              <span>Video {i + 1}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1">
+                          <Film className="h-3 w-3 text-violet-400" />
+                          {doc.videoUrls.length} Walkthrough Video
+                          {doc.videoUrls.length > 1 ? "s" : ""} attached
+                        </span>
                       </div>
                     )}
                   </div>
@@ -636,71 +764,115 @@ export default function KnowledgeBasePage() {
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Attached Media Assets
+                    Attached Media Assets (Multi-upload)
                   </span>
                   <span className="text-[10px] text-slate-400">
                     Dispatched automatically when buyers ask for photos/videos
                   </span>
                 </div>
 
-                {/* Upload Buttons */}
+                {/* Upload Boxes with Drag & Drop */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Image Upload Box */}
-                  <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-blue-500 transition-colors bg-slate-50/50">
+                  {/* Image Multi-Upload Drop Box */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingImage(true);
+                    }}
+                    onDragLeave={() => setIsDraggingImage(false)}
+                    onDrop={async (e) => {
+                      e.preventDefault();
+                      setIsDraggingImage(false);
+                      if (
+                        e.dataTransfer.files &&
+                        e.dataTransfer.files.length > 0
+                      ) {
+                        await processImageFiles(e.dataTransfer.files);
+                      }
+                    }}
+                    className={`border-2 border-dashed rounded-xl p-4 text-center transition-all ${
+                      isDraggingImage
+                        ? "border-blue-500 bg-blue-50/70"
+                        : "border-slate-300 hover:border-blue-500 bg-slate-50/50"
+                    }`}
+                  >
                     <input
                       type="file"
                       id="img-upload"
                       accept="image/*"
+                      multiple
                       onChange={handleImageUpload}
-                      disabled={imageUploading}
+                      disabled={imageUploadingCount > 0}
                       className="hidden"
                     />
                     <label
                       htmlFor="img-upload"
                       className="cursor-pointer flex flex-col items-center justify-center"
                     >
-                      {imageUploading ? (
+                      {imageUploadingCount > 0 ? (
                         <Loader2 className="h-5 w-5 animate-spin text-blue-600 mb-1" />
                       ) : (
                         <Upload className="h-5 w-5 text-blue-600 mb-1" />
                       )}
                       <span className="text-xs font-semibold text-slate-700">
-                        {imageUploading
-                          ? "Uploading Image..."
-                          : "Upload Property Image"}
+                        {imageUploadingCount > 0
+                          ? `Uploading ${imageUploadingCount} Image(s)...`
+                          : "Upload Images (Multi-select)"}
                       </span>
                       <span className="text-[10px] text-slate-400 mt-0.5">
-                        PNG, JPG, WebP up to 10MB
+                        Select multiple PNG, JPG, WebP (up to 15MB each)
                       </span>
                     </label>
                   </div>
 
-                  {/* Video Upload Box */}
-                  <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-violet-500 transition-colors bg-slate-50/50">
+                  {/* Video Multi-Upload Drop Box */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingVideo(true);
+                    }}
+                    onDragLeave={() => setIsDraggingVideo(false)}
+                    onDrop={async (e) => {
+                      e.preventDefault();
+                      setIsDraggingVideo(false);
+                      if (
+                        e.dataTransfer.files &&
+                        e.dataTransfer.files.length > 0
+                      ) {
+                        await processVideoFiles(e.dataTransfer.files);
+                      }
+                    }}
+                    className={`border-2 border-dashed rounded-xl p-4 text-center transition-all ${
+                      isDraggingVideo
+                        ? "border-violet-500 bg-violet-50/70"
+                        : "border-slate-300 hover:border-violet-500 bg-slate-50/50"
+                    }`}
+                  >
                     <input
                       type="file"
                       id="vid-upload"
                       accept="video/*"
+                      multiple
                       onChange={handleVideoUpload}
-                      disabled={videoUploading}
+                      disabled={videoUploadingCount > 0}
                       className="hidden"
                     />
                     <label
                       htmlFor="vid-upload"
                       className="cursor-pointer flex flex-col items-center justify-center"
                     >
-                      {videoUploading ? (
+                      {videoUploadingCount > 0 ? (
                         <Loader2 className="h-5 w-5 animate-spin text-violet-600 mb-1" />
                       ) : (
                         <Upload className="h-5 w-5 text-violet-600 mb-1" />
                       )}
                       <span className="text-xs font-semibold text-slate-700">
-                        {videoUploading
-                          ? "Uploading Video..."
-                          : "Upload Walkthrough Video"}
+                        {videoUploadingCount > 0
+                          ? `Uploading ${videoUploadingCount} Video(s)...`
+                          : "Upload Videos (Multi-select)"}
                       </span>
                       <span className="text-[10px] text-slate-400 mt-0.5">
-                        MP4 up to 50MB
+                        Select multiple MP4, MOV, WebM (up to 60MB each)
                       </span>
                     </label>
                   </div>
@@ -708,10 +880,22 @@ export default function KnowledgeBasePage() {
 
                 {/* Image Previews list */}
                 {imageUrls.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] font-bold text-slate-700">
-                      Uploaded Images ({imageUrls.length}):
-                    </p>
+                  <div className="space-y-1.5 bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold text-slate-700 flex items-center gap-1.5">
+                        <ImageIcon className="h-3 w-3 text-blue-600" />
+                        Uploaded Images ({imageUrls.length}):
+                      </p>
+                      {imageUrls.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleClearAllImages}
+                          className="text-[10px] font-semibold text-red-600 hover:text-red-700 transition-colors"
+                        >
+                          Clear All Images
+                        </button>
+                      )}
+                    </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {imageUrls.map((url, i) => (
                         <div
@@ -724,13 +908,26 @@ export default function KnowledgeBasePage() {
                             alt={`Upload ${i}`}
                             className="w-full h-full object-cover"
                           />
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage(url)}
-                            className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewMedia({ type: "image", url })
+                              }
+                              className="p-1 bg-white/90 text-slate-900 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                              title="Preview full size"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(url)}
+                              className="p-1 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors cursor-pointer"
+                              title="Remove image"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -739,29 +936,56 @@ export default function KnowledgeBasePage() {
 
                 {/* Video Previews list */}
                 {videoUrls.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] font-bold text-slate-700">
-                      Uploaded Videos ({videoUrls.length}):
-                    </p>
+                  <div className="space-y-1.5 bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold text-slate-700 flex items-center gap-1.5">
+                        <Video className="h-3 w-3 text-violet-600" />
+                        Uploaded Videos ({videoUrls.length}):
+                      </p>
+                      {videoUrls.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleClearAllVideos}
+                          className="text-[10px] font-semibold text-red-600 hover:text-red-700 transition-colors"
+                        >
+                          Clear All Videos
+                        </button>
+                      )}
+                    </div>
                     <div className="space-y-1">
                       {videoUrls.map((url, i) => (
                         <div
                           key={i}
-                          className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                          className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200 text-xs hover:border-violet-300 transition-colors"
                         >
                           <div className="flex items-center gap-2 truncate min-w-0">
-                            <Video className="h-4 w-4 text-violet-600 shrink-0" />
+                            <div className="w-6 h-6 rounded-md bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+                              <Video className="h-3 w-3" />
+                            </div>
                             <span className="truncate text-slate-700 font-mono text-[11px]">
-                              {url}
+                              {url.split("/").pop() || `video-${i + 1}.mp4`}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveVideo(url)}
-                            className="p-1 text-slate-400 hover:text-red-600"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewMedia({ type: "video", url })
+                              }
+                              className="p-1 text-violet-600 hover:bg-violet-50 rounded-md transition-colors"
+                              title="Play Video"
+                            >
+                              <Play className="h-3.5 w-3.5 fill-violet-600 text-violet-600" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveVideo(url)}
+                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                              title="Remove video"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -779,10 +1003,15 @@ export default function KnowledgeBasePage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving || imageUploading || videoUploading}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20"
+                  disabled={
+                    saving || imageUploadingCount > 0 || videoUploadingCount > 0
+                  }
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 flex items-center gap-2"
                 >
-                  {saving ? "Saving Document..." : "Save Knowledge Doc"}
+                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>
+                    {saving ? "Saving Document..." : "Save Knowledge Doc"}
+                  </span>
                 </button>
               </div>
             </form>
@@ -790,22 +1019,34 @@ export default function KnowledgeBasePage() {
         </div>
       )}
 
-      {/* ------------------- LIGHTBOX MEDIA PREVIEW ------------------- */}
-      {previewMediaUrl && (
+      {/* ------------------- UNIFIED LIGHTBOX MEDIA PREVIEW (IMAGES & VIDEOS) ------------------- */}
+      {previewMedia && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => setPreviewMediaUrl(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setPreviewMedia(null)}
         >
-          <div className="relative max-w-4xl max-h-[85vh] overflow-hidden rounded-2xl">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewMediaUrl}
-              alt="Full Preview"
-              className="max-h-[80vh] w-auto rounded-xl shadow-2xl"
-            />
+          <div
+            className="relative max-w-4xl max-h-[85vh] overflow-hidden rounded-2xl flex items-center justify-center bg-black/60 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {previewMedia.type === "image" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={previewMedia.url}
+                alt="Full Preview"
+                className="max-h-[80vh] w-auto rounded-xl object-contain shadow-2xl"
+              />
+            ) : (
+              <video
+                src={previewMedia.url}
+                controls
+                autoPlay
+                className="max-h-[80vh] max-w-full rounded-xl shadow-2xl bg-black"
+              />
+            )}
             <button
-              onClick={() => setPreviewMediaUrl(null)}
-              className="absolute top-3 right-3 p-2 bg-black/60 hover:bg-black text-white rounded-full transition-colors"
+              onClick={() => setPreviewMedia(null)}
+              className="absolute top-3 right-3 p-2 bg-black/60 hover:bg-black text-white rounded-full transition-colors cursor-pointer z-10"
             >
               <X className="h-5 w-5" />
             </button>

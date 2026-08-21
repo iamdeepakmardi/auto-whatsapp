@@ -90,7 +90,7 @@ export async function GET(
   }
 }
 
-// PUT: Update document, recompute vector embedding, and clean up removed storage files
+// PUT / PATCH: Update document, recompute vector embedding, and clean up removed storage files
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> },
@@ -227,6 +227,8 @@ export async function PUT(
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
+
+export const PATCH = PUT;
 
 // DELETE: Deletes document from database and deletes attached files from Supabase Storage
 export async function DELETE(
