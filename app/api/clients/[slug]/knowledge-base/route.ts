@@ -73,8 +73,23 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { title, content, fileUrl, imageUrls, videoUrls, customFileSizeKB } =
-      body;
+    const {
+      title,
+      content,
+      fileUrl,
+      imageUrls,
+      videoUrls,
+      customFileSizeKB,
+      propertyType,
+      location,
+      city,
+      bhk,
+      priceMin,
+      priceMax,
+      priceDisplay,
+      status,
+      metadata,
+    } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -95,10 +110,22 @@ export async function POST(
       return NextResponse.json({ error: err.message }, { status: 413 });
     }
 
-    // Generate HuggingFace Vector embedding
+    // Generate HuggingFace Vector embedding using structured property synthesis
     let embeddingVector: number[] | null = null;
     try {
-      embeddingVector = await getEmbedding(content);
+      const { buildPropertyEmbeddingText } = await import("@/lib/ai/embeddings");
+      const embeddingText = buildPropertyEmbeddingText({
+        title,
+        content,
+        propertyType,
+        location,
+        city,
+        bhk: Array.isArray(bhk) ? bhk : [],
+        priceDisplay,
+        status,
+        metadata,
+      });
+      embeddingVector = await getEmbedding(embeddingText);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       console.error(
@@ -113,6 +140,15 @@ export async function POST(
         clientId: client.id,
         title,
         content,
+        propertyType: propertyType || null,
+        location: location || null,
+        city: city || null,
+        bhk: Array.isArray(bhk) ? bhk : [],
+        priceMin: priceMin !== undefined ? Number(priceMin) : null,
+        priceMax: priceMax !== undefined ? Number(priceMax) : null,
+        priceDisplay: priceDisplay || null,
+        status: status || null,
+        metadata: metadata || null,
         fileUrl: fileUrl || null,
         imageUrls: imageUrls || [],
         videoUrls: videoUrls || [],

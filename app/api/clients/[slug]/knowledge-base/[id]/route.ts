@@ -107,8 +107,23 @@ export async function PUT(
 
     const { client, doc } = res;
     const body = await request.json();
-    const { title, content, fileUrl, imageUrls, videoUrls, customFileSizeKB } =
-      body;
+    const {
+      title,
+      content,
+      fileUrl,
+      imageUrls,
+      videoUrls,
+      customFileSizeKB,
+      propertyType,
+      location,
+      city,
+      bhk,
+      priceMin,
+      priceMax,
+      priceDisplay,
+      status,
+      metadata,
+    } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -151,18 +166,28 @@ export async function PUT(
       }
     }
 
-    // Re-generate vector embedding if content changed
+    // Re-generate vector embedding using structured property synthesis
     let embeddingVector: number[] | null = null;
-    if (content !== doc.content) {
-      try {
-        embeddingVector = await getEmbedding(content);
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error(String(err));
-        console.error(
-          "⚠️ Re-indexing failed. Embedding will remain unchanged:",
-          error.message,
-        );
-      }
+    try {
+      const { buildPropertyEmbeddingText } = await import("@/lib/ai/embeddings");
+      const embeddingText = buildPropertyEmbeddingText({
+        title,
+        content,
+        propertyType: propertyType !== undefined ? propertyType : doc.propertyType,
+        location: location !== undefined ? location : doc.location,
+        city: city !== undefined ? city : doc.city,
+        bhk: Array.isArray(bhk) ? bhk : doc.bhk,
+        priceDisplay: priceDisplay !== undefined ? priceDisplay : doc.priceDisplay,
+        status: status !== undefined ? status : doc.status,
+        metadata: metadata !== undefined ? metadata : (doc.metadata as Record<string, unknown>),
+      });
+      embeddingVector = await getEmbedding(embeddingText);
+    } catch (err) {
+      const errorObj = err instanceof Error ? err : new Error(String(err));
+      console.error(
+        "⚠️ Re-indexing failed. Embedding will remain unchanged:",
+        errorObj.message,
+      );
     }
 
     const updated = await prisma.knowledgeBaseDoc.update({
@@ -170,6 +195,15 @@ export async function PUT(
       data: {
         title,
         content,
+        propertyType: propertyType !== undefined ? propertyType : doc.propertyType,
+        location: location !== undefined ? location : doc.location,
+        city: city !== undefined ? city : doc.city,
+        bhk: Array.isArray(bhk) ? bhk : doc.bhk,
+        priceMin: priceMin !== undefined ? Number(priceMin) : doc.priceMin,
+        priceMax: priceMax !== undefined ? Number(priceMax) : doc.priceMax,
+        priceDisplay: priceDisplay !== undefined ? priceDisplay : doc.priceDisplay,
+        status: status !== undefined ? status : doc.status,
+        metadata: metadata !== undefined ? metadata : doc.metadata,
         fileUrl: fileUrl || null,
         imageUrls: imageUrls || [],
         videoUrls: videoUrls || [],

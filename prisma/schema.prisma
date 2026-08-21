@@ -153,17 +153,20 @@ model Lead {
 // ─────────────────────────────────────────────
 
 model Conversation {
-  id            String             @id @default(cuid())
-  leadId        String             @unique
-  clientId      String
-  status        ConversationStatus @default(OPEN)
-  lastMessageAt DateTime?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id               String             @id @default(cuid())
+  leadId           String             @unique
+  clientId         String
+  status           ConversationStatus @default(OPEN)
+  activePropertyId String?            // Pinned property doc currently in focus
+  metadata         Json?              // Extracted lead preferences (budget, BHK, location)
+  lastMessageAt    DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   // Relations
-  lead            Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  lead            Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  client          Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  activeProperty  KnowledgeBaseDoc? @relation(fields: [activePropertyId], references: [id], onDelete: SetNull)
   messages        Message[]
   agentAssignment AgentAssignment?
 
@@ -197,21 +200,31 @@ model Message {
 // ─────────────────────────────────────────────
 
 model KnowledgeBaseDoc {
-  id        String                        @id @default(cuid())
-  clientId  String
-  title     String
-  content   String                        // Full text
+  id           String                        @id @default(cuid())
+  clientId     String
+  title        String
+  content      String                        // Full text or structured overview
+  propertyType String?                       // "APARTMENT" | "VILLA" | "PENTHOUSE" | "PLOT" | "COMMERCIAL"
+  location     String?                       // e.g. "Whitefield, Bangalore" or "Bromley, London"
+  city         String?                       // e.g. "Bangalore", "London"
+  bhk          Int[]        @default([])     // e.g. [2, 3] or [6]
+  priceMin     Float?                        // Minimum base price in currency unit
+  priceMax     Float?                        // Maximum base price in currency unit
+  priceDisplay String?                       // Human readable string e.g. "₹1.5 - 2.5 Cr" or "£2,450,000"
+  status       String?                       // "READY_TO_MOVE" | "UNDER_CONSTRUCTION"
+  metadata     Json?                         // Amenities list, brochure link, floor plans, specs
   // 384-dim vector from HuggingFace all-MiniLM-L6-v2
-  embedding Unsupported("vector(384)")?
-  fileUrl   String?                       // Supabase Storage URL if uploaded
-  fileSizeKB Int?                         // Track storage usage
-  imageUrls String[]                      // List of image URLs
-  videoUrls String[]                      // List of video URLs
-  createdAt DateTime                      @default(now())
-  updatedAt DateTime                      @updatedAt
+  embedding    Unsupported("vector(384)")?
+  fileUrl      String?                       // Supabase Storage URL if uploaded
+  fileSizeKB   Int?                          // Track storage usage
+  imageUrls    String[]                      // List of image URLs
+  videoUrls    String[]                      // List of video URLs
+  createdAt    DateTime                      @default(now())
+  updatedAt    DateTime                      @updatedAt
 
   // Relations
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client        Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
 
   @@map("knowledge_base_docs")
 }

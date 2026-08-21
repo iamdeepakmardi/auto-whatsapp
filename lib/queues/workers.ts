@@ -169,9 +169,8 @@ export async function registerWorkers() {
           return;
         }
 
-        // 3. RAG Search
-        // If the current query is short or generic (like a follow-up), combine it with the previous user message
-        // to maintain topic context awareness in vector database search.
+        // 3. Hybrid RAG Search
+        // Combines active property thread pinning, lead campaign notes, and hybrid SQL+vector search
         let searchInterfaceQuery = incomingMessage;
         const userMessages = conversation.messages.filter(
           (m) => m.direction === MessageDirection.IN,
@@ -184,10 +183,25 @@ export async function registerWorkers() {
           );
         }
 
-        const context = await retrieveRelevantContext(
+        const retrievalRes = await retrieveRelevantContext(
           conversation.clientId,
           searchInterfaceQuery,
+          {
+            activePropertyId: conversation.activePropertyId,
+            leadNotes: conversation.lead.notes,
+          },
         );
+
+        // If active property changed or pinned, update conversation record
+        if (retrievalRes.activePropertyId !== conversation.activePropertyId) {
+          await prisma.conversation.update({
+            where: { id: conversationId },
+            data: { activePropertyId: retrievalRes.activePropertyId },
+          });
+          console.log(
+            `📌 [Worker ai-reply] Updated conversation ${conversationId} activePropertyId to: ${retrievalRes.activePropertyId}`,
+          );
+        }
 
         // 4. Generate response using Groq
         const history = conversation.messages.map((m) => ({
@@ -200,7 +214,7 @@ export async function registerWorkers() {
           leadName: conversation.lead.name,
           leadPhone: conversation.lead.phone,
           conversationHistory: history,
-          context,
+          context: retrievalRes.context,
           userMessage: incomingMessage,
           calendarEnabled,
         });

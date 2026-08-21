@@ -131,9 +131,18 @@ async function main() {
 
   // 8. Create Knowledge Base Documents
   console.log("📚 Creating sample knowledge base documents...");
+  const { buildPropertyEmbeddingText } = await import("@/lib/ai/embeddings");
   const docs = [
     {
       title: "Acme Green Heights Project Details",
+      propertyType: "APARTMENT",
+      location: "Whitefield, Bangalore",
+      city: "Bangalore",
+      bhk: [2, 3],
+      priceMin: 12000000,
+      priceMax: 18000000,
+      priceDisplay: "₹1.2 Cr - ₹1.8 Cr",
+      status: "UNDER_CONSTRUCTION",
       content:
         "Acme Green Heights is a luxury residential project located in Whitefield, Bangalore. It offers spacious 2 BHK (1200 sqft) and 3 BHK (1800 sqft) apartments. The pricing starts at ₹1.2 Crores for 2 BHK and ₹1.8 Crores for 3 BHK. Amenities include a swimming pool, clubhouse, state-of-the-art gym, and 24/7 security. Possession is scheduled for December 2027.",
       imageUrls: [
@@ -143,6 +152,14 @@ async function main() {
     },
     {
       title: "Acme Green Heights Pricing and Payment Plans",
+      propertyType: "APARTMENT",
+      location: "Whitefield, Bangalore",
+      city: "Bangalore",
+      bhk: [2, 3],
+      priceMin: 12000000,
+      priceMax: 18000000,
+      priceDisplay: "₹1.2 Cr - ₹1.8 Cr",
+      status: "UNDER_CONSTRUCTION",
       content:
         "Payment plan is construction-linked. Booking amount is 10%. 20% on foundation. 10% on casting of first slab. 10% on brickwork. Rest on possession. Dedicated covered parking is included in the base price. GST is 5% extra. Registry and stamp duty charges are extra as per actual government rates.",
       imageUrls: [
@@ -158,6 +175,14 @@ async function main() {
         clientId: client.id,
         title: doc.title,
         content: doc.content,
+        propertyType: doc.propertyType,
+        location: doc.location,
+        city: doc.city,
+        bhk: doc.bhk,
+        priceMin: doc.priceMin,
+        priceMax: doc.priceMax,
+        priceDisplay: doc.priceDisplay,
+        status: doc.status,
         imageUrls: doc.imageUrls,
         videoUrls: doc.videoUrls,
       },
@@ -165,7 +190,17 @@ async function main() {
 
     try {
       console.log(`⏳ Seeding embedding for: "${doc.title}"...`);
-      const embedding = await getEmbedding(doc.content);
+      const embeddingText = buildPropertyEmbeddingText({
+        title: doc.title,
+        content: doc.content,
+        propertyType: doc.propertyType,
+        location: doc.location,
+        city: doc.city,
+        bhk: doc.bhk,
+        priceDisplay: doc.priceDisplay,
+        status: doc.status,
+      });
+      const embedding = await getEmbedding(embeddingText);
       const vectorString = `[${embedding.join(",")}]`;
       await prisma.$executeRawUnsafe(
         `UPDATE knowledge_base_docs SET embedding = $1::vector WHERE id = $2;`,

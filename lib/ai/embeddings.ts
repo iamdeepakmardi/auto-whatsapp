@@ -58,3 +58,57 @@ export async function getEmbedding(text: string): Promise<number[]> {
     throw error;
   }
 }
+
+/**
+ * Constructs high-density searchable text combining structured attributes with description.
+ * This guarantees the 384-dim vector captures location, BHK, property type, price, and specs.
+ */
+export function buildPropertyEmbeddingText(data: {
+  title: string;
+  content: string;
+  propertyType?: string | null;
+  location?: string | null;
+  city?: string | null;
+  bhk?: number[];
+  priceDisplay?: string | null;
+  status?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): string {
+  const parts: string[] = [];
+
+  parts.push(`Property: ${data.title}`);
+
+  if (data.propertyType) {
+    parts.push(`Type: ${data.propertyType}`);
+  }
+
+  if (data.bhk && data.bhk.length > 0) {
+    parts.push(`Configurations: ${data.bhk.map((b) => `${b} BHK / ${b} Bedroom`).join(", ")}`);
+  }
+
+  if (data.location || data.city) {
+    const loc = [data.location, data.city].filter(Boolean).join(", ");
+    parts.push(`Location: ${loc}`);
+  }
+
+  if (data.priceDisplay) {
+    parts.push(`Price: ${data.priceDisplay}`);
+  }
+
+  if (data.status) {
+    parts.push(`Status: ${data.status.replace(/_/g, " ")}`);
+  }
+
+  if (data.metadata) {
+    if (Array.isArray(data.metadata.amenities) && data.metadata.amenities.length > 0) {
+      parts.push(`Amenities: ${data.metadata.amenities.join(", ")}`);
+    }
+  }
+
+  if (data.content) {
+    parts.push(`Details: ${data.content}`);
+  }
+
+  return parts.join(" | ");
+}
+
