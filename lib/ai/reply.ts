@@ -52,7 +52,19 @@ export async function generateAIReply({
     throw new Error("Client workspace details not found");
   }
 
-  const model = client.aiModel || "openai/gpt-oss-20b";
+  const rawModel = client.aiModel || "openai/gpt-oss-120b";
+  const MODEL_MAP: Record<string, string> = {
+    "gpt-oss-120b": "openai/gpt-oss-120b",
+    "gpt-oss-20b": "openai/gpt-oss-20b",
+    "gpt-oss-safeguard-20b": "openai/gpt-oss-safeguard-20b",
+    "compound": "groq/compound",
+    "compound-mini": "groq/compound-mini",
+    "qwen3.6-27b": "qwen/qwen3.6-27b",
+    "minimax-m2.7": "minimaxai/minimax-m2.7",
+    "llama-3.3-70b-versatile": "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant": "llama-3.1-8b-instant",
+  };
+  const model = MODEL_MAP[rawModel] || rawModel;
   const agentName = client.agentName || "Alex";
 
   let leadContext = "";
@@ -168,6 +180,20 @@ CALENDAR SCHEDULING:
 
   const url = "https://api.groq.com/openai/v1/chat/completions";
 
+  // Check if model has reasoning capabilities to optimize latency
+  const isReasoningModel = model.includes("gpt-oss");
+  const requestPayload: Record<string, unknown> = {
+    model,
+    messages,
+    temperature: 0.3, // Lower temp for factual accuracy in RAG
+    max_tokens: 1000,
+  };
+
+  if (isReasoningModel) {
+    requestPayload.reasoning_effort = "low";
+    requestPayload.reasoning_format = "parsed";
+  }
+
   try {
     let response = await fetch(url, {
       method: "POST",
@@ -175,12 +201,7 @@ CALENDAR SCHEDULING:
         Authorization: `Bearer ${GROQ_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.3, // Lower temp for factual accuracy in RAG
-        max_tokens: 1000,
-      }),
+      body: JSON.stringify(requestPayload),
     });
 
     let data = await response.json();
@@ -205,6 +226,8 @@ CALENDAR SCHEDULING:
           messages,
           temperature: 0.3,
           max_tokens: 1000,
+          reasoning_effort: "low",
+          reasoning_format: "parsed",
         }),
       });
       data = await response.json();
@@ -220,7 +243,10 @@ CALENDAR SCHEDULING:
       );
     }
 
-    const reply = data.choices?.[0]?.message?.content?.trim() || "";
+    let reply = data.choices?.[0]?.message?.content?.trim() || "";
+
+    // Clean up reasoning <think> blocks if returned in raw text
+    reply = reply.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
     // Clean up response if it wraps in quotes, prepends assistant signatures, or contains asterisks
     let cleanedReply = reply.replace(/^"|"$/g, "").replace(/\*/g, "").trim();

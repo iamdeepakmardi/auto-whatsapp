@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { queueOutboundMessage, AIReplyPayload } from "@/lib/queues/qstash";
+import { sendWhatsAppMessage } from "@/lib/whatsapp/client";
 import { retrieveRelevantContext } from "@/lib/ai/retrieval";
 import { generateAIReply } from "@/lib/ai/reply";
 import { detectHandoffIntent } from "@/lib/ai/handoff";
@@ -70,12 +71,26 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      await queueOutboundMessage(
-        conversation.clientId,
-        conversation.lead.phone,
-        handoffAlert,
-        alertMsg.id,
-      );
+      try {
+        const waMessageId = await sendWhatsAppMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          handoffAlert,
+        );
+        if (waMessageId) {
+          await prisma.message.update({
+            where: { id: alertMsg.id },
+            data: { waMessageId },
+          });
+        }
+      } catch {
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          handoffAlert,
+          alertMsg.id,
+        );
+      }
       return NextResponse.json({ ok: true, handoff: true });
     }
 
@@ -84,7 +99,12 @@ export async function POST(request: NextRequest) {
     const userMessages = conversation.messages.filter(
       (m) => m.direction === MessageDirection.IN,
     );
-    if (userMessages.length > 1 && incomingMessage.length < 35) {
+    const isSalutation =
+      /^(hi|hello|hey|hola|namaste|good\s*(morning|afternoon|evening|day)|yo|ok|okay|thanks|thank you|cool|great|sure|fine|howdy)[!.,\s]*$/i.test(
+        incomingMessage.trim(),
+      );
+
+    if (!isSalutation && userMessages.length > 1 && incomingMessage.length < 35) {
       const lastUserMessage = userMessages[userMessages.length - 2];
       searchInterfaceQuery = `${lastUserMessage.body} ${incomingMessage}`;
       console.log(
@@ -338,24 +358,53 @@ export async function POST(request: NextRequest) {
       data: { lastMessageAt: new Date() },
     });
 
-    // 6. Queue outbound text message delivery
+    // 6. Direct Outbound Message Delivery (Bypasses redundant 2nd QStash hop to save ~3-5s)
     if (processedReplyText || suggestionButtons.length > 0) {
       let textToSend = processedReplyText;
       if (!textToSend && suggestionButtons.length > 0) {
         textToSend = "Please select one of the available slots below:";
       }
-      await queueOutboundMessage(
-        conversation.clientId,
-        conversation.lead.phone,
-        textToSend,
-        aiMsg.id,
-        null,
-        null,
-        suggestionButtons.length > 0 ? suggestionButtons : undefined,
-      );
+
+      try {
+        console.log(
+          `⚡ [Job ai-reply] Directly dispatching WhatsApp reply to ${conversation.lead.phone}...`,
+        );
+        const waMessageId = await sendWhatsAppMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          textToSend,
+          null,
+          null,
+          suggestionButtons.length > 0 ? suggestionButtons : undefined,
+        );
+
+        if (waMessageId) {
+          await prisma.message.update({
+            where: { id: aiMsg.id },
+            data: { waMessageId },
+          });
+          console.log(
+            `✅ [Job ai-reply] Message delivered directly via Meta. ID: ${waMessageId}`,
+          );
+        }
+      } catch (sendErr) {
+        console.error(
+          `⚠️ [Job ai-reply] Direct dispatch failed, falling back to QStash queue:`,
+          sendErr,
+        );
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          textToSend,
+          aiMsg.id,
+          null,
+          null,
+          suggestionButtons.length > 0 ? suggestionButtons : undefined,
+        );
+      }
     }
 
-    // Save and queue separate messages for each image attachment
+    // Save and send separate messages for each image attachment
     for (const imgUrl of imageUrls) {
       const imgMsg = await prisma.message.create({
         data: {
@@ -367,17 +416,34 @@ export async function POST(request: NextRequest) {
           mediaType: "image",
         },
       });
-      await queueOutboundMessage(
-        conversation.clientId,
-        conversation.lead.phone,
-        "",
-        imgMsg.id,
-        imgUrl,
-        "image",
-      );
+
+      try {
+        const waId = await sendWhatsAppMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          "",
+          imgUrl,
+          "image",
+        );
+        if (waId) {
+          await prisma.message.update({
+            where: { id: imgMsg.id },
+            data: { waMessageId: waId },
+          });
+        }
+      } catch {
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          "",
+          imgMsg.id,
+          imgUrl,
+          "image",
+        );
+      }
     }
 
-    // Save and queue separate messages for each video attachment
+    // Save and send separate messages for each video attachment
     for (const vidUrl of videoUrls) {
       const vidMsg = await prisma.message.create({
         data: {
@@ -389,14 +455,31 @@ export async function POST(request: NextRequest) {
           mediaType: "video",
         },
       });
-      await queueOutboundMessage(
-        conversation.clientId,
-        conversation.lead.phone,
-        "",
-        vidMsg.id,
-        vidUrl,
-        "video",
-      );
+
+      try {
+        const waId = await sendWhatsAppMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          "",
+          vidUrl,
+          "video",
+        );
+        if (waId) {
+          await prisma.message.update({
+            where: { id: vidMsg.id },
+            data: { waMessageId: waId },
+          });
+        }
+      } catch {
+        await queueOutboundMessage(
+          conversation.clientId,
+          conversation.lead.phone,
+          "",
+          vidMsg.id,
+          vidUrl,
+          "video",
+        );
+      }
     }
 
     return NextResponse.json({ ok: true, messageId: aiMsg.id });

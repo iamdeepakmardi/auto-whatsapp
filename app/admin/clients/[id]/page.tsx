@@ -569,10 +569,25 @@ export default function ClientConfigurePage() {
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
                   <option value="openai/gpt-oss-120b">
-                    GPT-OSS 120B (High Intelligence & Reasoning)
+                    OpenAI GPT-OSS 120B (High Intelligence & Reasoning, ~500 T/s)
                   </option>
                   <option value="openai/gpt-oss-20b">
-                    GPT-OSS 20B (Super Fast, Low Latency)
+                    OpenAI GPT-OSS 20B (Super Fast, Low Latency, ~1000 T/s)
+                  </option>
+                  <option value="groq/compound">
+                    Groq Compound (Agentic Tooling System, ~450 T/s)
+                  </option>
+                  <option value="groq/compound-mini">
+                    Groq Compound Mini (Fast Agentic System, ~450 T/s)
+                  </option>
+                  <option value="qwen/qwen3.6-27b">
+                    Qwen 3.6 27B (Alibaba Cloud, ~500 T/s)
+                  </option>
+                  <option value="minimaxai/minimax-m2.7">
+                    MiniMax M2.7 (Deep Context, ~260 T/s)
+                  </option>
+                  <option value="openai/gpt-oss-safeguard-20b">
+                    OpenAI Safety GPT-OSS 20B (~1000 T/s)
                   </option>
                 </select>
               </div>
