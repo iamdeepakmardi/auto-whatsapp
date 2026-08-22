@@ -587,15 +587,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    // 5. If conversation is OPEN (handled by AI), queue AI reply job
+    // 5. If conversation is OPEN (handled by AI), process AI reply directly for instant response
     if (
       result.conversation.status === ConversationStatus.OPEN &&
       config.client.aiEnabled
     ) {
-      await queueAIReply(
-        result.conversation.id,
-        result.queryForAI || result.bodyText || "",
-      );
+      const incomingPrompt = result.queryForAI || result.bodyText || "";
+      try {
+        console.log(
+          `⚡ [Webhook Inbound] Executing instant AI reply for conversation ${result.conversation.id}...`,
+        );
+        const { processAIReply } = await import("@/app/api/jobs/ai-reply/route");
+        await processAIReply({
+          conversationId: result.conversation.id,
+          incomingMessage: incomingPrompt,
+        });
+      } catch (directAiErr) {
+        console.error(
+          "⚠️ [Webhook Inbound] Direct AI reply processing failed, falling back to QStash queue:",
+          directAiErr,
+        );
+        await queueAIReply(result.conversation.id, incomingPrompt);
+      }
     } else {
       console.log(
         `ℹ️ Conversation ${result.conversation.id} is in HUMAN mode or client AI is disabled. Skipping auto-reply.`,

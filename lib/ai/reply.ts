@@ -10,6 +10,13 @@ interface GenerateReplyParams {
   userMessage: string;
   calendarEnabled?: boolean; // Whether AI scheduling is active for this client
   conversationMetadata?: Record<string, string> | null; // Previously extracted lead preferences
+  client?: {
+    name: string;
+    agentName?: string | null;
+    aiModel?: string | null;
+    aiSystemPrompt?: string | null;
+  } | null;
+  leadNotes?: string | null;
 }
 
 /**
@@ -24,6 +31,8 @@ export async function generateAIReply({
   userMessage,
   calendarEnabled = false,
   conversationMetadata = null,
+  client: preloadedClient = null,
+  leadNotes: preloadedLeadNotes = null,
 }: GenerateReplyParams): Promise<string> {
   const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
@@ -32,21 +41,28 @@ export async function generateAIReply({
     throw new Error("Groq API Key missing");
   }
 
-  // 1. Fetch Client AI configurations & Lead notes
-  const [client, lead] = await Promise.all([
-    prisma.client.findUnique({
-      where: { id: clientId },
-    }),
-    prisma.lead.findUnique({
-      where: {
-        clientId_phone: {
-          clientId,
-          phone: leadPhone,
+  // 1. Fetch Client AI configurations & Lead notes (skip if preloaded)
+  let client = preloadedClient;
+  let leadNotes = preloadedLeadNotes;
+
+  if (!client) {
+    const [fetchedClient, fetchedLead] = await Promise.all([
+      prisma.client.findUnique({
+        where: { id: clientId },
+      }),
+      prisma.lead.findUnique({
+        where: {
+          clientId_phone: {
+            clientId,
+            phone: leadPhone,
+          },
         },
-      },
-      select: { notes: true },
-    }),
-  ]);
+        select: { notes: true },
+      }),
+    ]);
+    client = fetchedClient;
+    leadNotes = fetchedLead?.notes || null;
+  }
 
   if (!client) {
     throw new Error("Client workspace details not found");
@@ -68,10 +84,10 @@ export async function generateAIReply({
   const agentName = client.agentName || "Alex";
 
   let leadContext = "";
-  if (lead?.notes) {
+  if (leadNotes) {
     leadContext = `LEAD CONTEXT & INTERESTS:
 The lead is interested in this specific property or ad campaign:
-"${lead.notes}"
+"${leadNotes}"
 Always align your responses and property descriptions to match this property context.
 `;
   }

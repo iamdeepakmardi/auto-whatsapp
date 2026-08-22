@@ -139,6 +139,7 @@ export async function retrieveRelevantContext(
         id: true,
         propertyCode: true,
         title: true,
+        content: true,
         propertyType: true,
         location: true,
         city: true,
@@ -164,7 +165,7 @@ export async function retrieveRelevantContext(
       };
     }
 
-    const lowerQuery = queryText.toLowerCase();
+    const lowerQuery = queryText.toLowerCase().replace(/[\s\-_]+/g, " ");
     const lowerNotes = (leadNotes || "").toLowerCase();
 
     // Priority 1: Exact Property Code Match in Query or Lead Notes
@@ -179,23 +180,35 @@ export async function retrieveRelevantContext(
       }
     }
 
-    // Priority 2: Direct Full Title Match if not already pinned
-    if (!currentPinnedPropertyId) {
-      for (const prop of allProperties) {
-        const cleanTitle = prop.title.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
-        if (cleanTitle.length > 5 && (lowerQuery.includes(cleanTitle) || lowerNotes.includes(cleanTitle))) {
-          currentPinnedPropertyId = prop.id;
-          console.log(`📌 [Hybrid RAG] Direct title match: "${prop.title}" -> Pinning property ${prop.id}`);
-          break;
-        }
+    // Priority 2: Keyword & Core Title Match (Overrides previous pinned property if user asks about a specific new one)
+    for (const prop of allProperties) {
+      const cleanTitle = prop.title.replace(/^the\s+/i, "").trim().toLowerCase();
+      const mainPart = cleanTitle.split(/[-–—(\/,|]/)[0].trim();
+      const words = mainPart.split(/\s+/).filter((w) => w.length > 2);
+      const keyTerm = words[0]; // e.g. "mrbeast", "razor", "sidemen"
+
+      const isTitleMatch =
+        (mainPart.length > 3 && lowerQuery.includes(mainPart)) ||
+        (keyTerm && (
+          lowerQuery.includes(keyTerm) ||
+          (keyTerm === "mrbeast" && (lowerQuery.includes("mr beast") || lowerQuery.includes("mrbeast")))
+        ));
+
+      if (isTitleMatch) {
+        currentPinnedPropertyId = prop.id;
+        console.log(`📌 [Hybrid RAG] Direct title match: "${prop.title}" -> Pinning property ${prop.id}`);
+        break;
       }
     }
 
     // Check if query is explicitly asking to view other properties or explore catalog
     const filters = extractRealEstateFilters(queryText);
     const isExplicitUnpinning =
+      filters.isBroadSearch ||
       lowerQuery.includes("other properties") ||
       lowerQuery.includes("show all") ||
+      lowerQuery.includes("what properties") ||
+      lowerQuery.includes("what do you have") ||
       lowerQuery.includes("other projects") ||
       lowerQuery.includes("explore others") ||
       lowerQuery.includes("show other") ||
@@ -207,9 +220,7 @@ export async function retrieveRelevantContext(
 
     // 3. Case A: Active Property Pinned & Lead is asking follow-up on that property
     if (currentPinnedPropertyId && !isExplicitUnpinning) {
-      const pinnedDoc = await prisma.knowledgeBaseDoc.findUnique({
-        where: { id: currentPinnedPropertyId },
-      });
+      const pinnedDoc = allProperties.find((p) => p.id === currentPinnedPropertyId);
 
       if (pinnedDoc) {
         console.log(`🎯 [Hybrid RAG] Deep-Dive Mode on Pinned Property: "${pinnedDoc.title}"`);

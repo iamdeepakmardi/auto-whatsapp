@@ -18,6 +18,16 @@ export interface InteractiveButton {
   title: string;
 }
 
+export interface PreloadedClientData {
+  name: string;
+  isActive: boolean;
+  whatsappEnabled: boolean;
+  whatsAppConfig: {
+    phoneNumberId: string;
+    accessToken: string;
+  } | null;
+}
+
 /**
  * Sends a WhatsApp message via Meta Cloud API using the client's WhatsApp config.
  */
@@ -28,13 +38,17 @@ export async function sendWhatsAppMessage(
   mediaUrl?: string | null,
   mediaType?: "image" | "video" | "document" | null,
   buttons?: InteractiveButton[],
+  preloadedClient?: PreloadedClientData | null,
 ): Promise<string | null> {
   try {
-    // 1. Fetch Client status and WhatsApp configurations
-    const client = await prisma.client.findUnique({
-      where: { id: clientId },
-      include: { whatsAppConfig: true },
-    });
+    // 1. Fetch Client status and WhatsApp configurations (skip DB query if preloaded)
+    const client =
+      preloadedClient !== undefined && preloadedClient !== null
+        ? preloadedClient
+        : await prisma.client.findUnique({
+            where: { id: clientId },
+            include: { whatsAppConfig: true },
+          });
 
     if (!client) {
       console.warn(`[WhatsApp Send] Client ${clientId} not found.`);

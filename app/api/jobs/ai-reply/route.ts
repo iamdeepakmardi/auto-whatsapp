@@ -9,19 +9,29 @@ import { detectHandoffIntent } from "@/lib/ai/handoff";
 import { createCalendarEvent, getAvailableSlots } from "@/lib/calendar/google-calendar";
 import { ConversationStatus, MessageDirection, MessageSender } from "@prisma/client";
 
-export async function POST(request: NextRequest) {
+export async function processAIReply(payload: AIReplyPayload): Promise<{
+  ok: boolean;
+  messageId?: string;
+  skipped?: string;
+  handoff?: boolean;
+  error?: string;
+}> {
   try {
-    const payload = (await request.json()) as AIReplyPayload;
     const { conversationId, incomingMessage } = payload;
 
     console.log(`[Job ai-reply] Processing conversation ID ${conversationId}`);
 
-    // 1. Fetch conversation details
+    // 1. Fetch conversation details + client configs in a single optimized DB query
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
       include: {
         lead: true,
-        client: true,
+        client: {
+          include: {
+            calendarConfig: true,
+            whatsAppConfig: true,
+          },
+        },
         messages: {
           orderBy: { timestamp: "asc" },
           take: 15, // context window
@@ -31,22 +41,17 @@ export async function POST(request: NextRequest) {
 
     if (!conversation) {
       console.warn(`[Job ai-reply] Conversation ${conversationId} not found.`);
-      return NextResponse.json({ ok: false, error: "Conversation not found" }, { status: 404 });
+      return { ok: false, error: "Conversation not found" };
     }
 
-    // Check if calendar scheduling is active for this client
-    const calendarConfig = await prisma.calendarConfig.findUnique({
-      where: { clientId: conversation.clientId },
-      select: { id: true },
-    });
-    const calendarEnabled = !!calendarConfig;
+    const calendarEnabled = !!conversation.client?.calendarConfig;
 
     // If takeover is active, AI must ignore
     if (conversation.status === ConversationStatus.HUMAN) {
       console.log(
         `[Job ai-reply] Conversation ${conversationId} is in HUMAN mode. Bypassing AI reply.`,
       );
-      return NextResponse.json({ ok: true, skipped: "HUMAN_MODE" });
+      return { ok: true, skipped: "HUMAN_MODE" };
     }
 
     // 2. Check for human handoff request
@@ -76,6 +81,10 @@ export async function POST(request: NextRequest) {
           conversation.clientId,
           conversation.lead.phone,
           handoffAlert,
+          null,
+          null,
+          undefined,
+          conversation.client,
         );
         if (waMessageId) {
           await prisma.message.update({
@@ -91,45 +100,56 @@ export async function POST(request: NextRequest) {
           alertMsg.id,
         );
       }
-      return NextResponse.json({ ok: true, handoff: true });
+      return { ok: true, handoff: true };
     }
 
     // 3. Hybrid RAG Search
-    let searchInterfaceQuery = incomingMessage;
-    const userMessages = conversation.messages.filter(
-      (m) => m.direction === MessageDirection.IN,
-    );
     const isSalutation =
-      /^(hi|hello|hey|hola|namaste|good\s*(morning|afternoon|evening|day)|yo|ok|okay|thanks|thank you|cool|great|sure|fine|howdy)[!.,\s]*$/i.test(
+      /^(hi|hello|hey|hola|namaste|good\s*(morning|afternoon|evening|day)|yo|ok|okay|thanks|thank\s*you|cool|great|sure|fine|howdy|what'?s\s*up|sup)(\s+(there|mate|bro|buddy|sir|alex|priya|team|everyone|all))?[!.,\s]*$/i.test(
         incomingMessage.trim(),
       );
 
-    if (!isSalutation && userMessages.length > 1 && incomingMessage.length < 35) {
-      const lastUserMessage = userMessages[userMessages.length - 2];
-      searchInterfaceQuery = `${lastUserMessage.body} ${incomingMessage}`;
-      console.log(
-        `[Job ai-reply] Short follow-up detected. Enriched search query to: "${searchInterfaceQuery}"`,
-      );
-    }
+    let retrievalRes: {
+      context: string;
+      matchedDocIds: string[];
+      activePropertyId: string | null;
+      isDiscoveryMode: boolean;
+      suggestedButtons: Array<{ id: string; title: string }>;
+    };
 
-    const retrievalRes = await retrieveRelevantContext(
-      conversation.clientId,
-      searchInterfaceQuery,
-      {
+    if (isSalutation) {
+      console.log(`👋 [Job ai-reply] Pure salutation/greeting detected. Fast-tracking response without heavy RAG search.`);
+      retrievalRes = {
+        context: "",
+        matchedDocIds: [],
         activePropertyId: conversation.activePropertyId,
-        leadNotes: conversation.lead.notes,
-      },
-    );
-
-    // If active property changed or pinned, update conversation record
-    if (retrievalRes.activePropertyId !== conversation.activePropertyId) {
-      await prisma.conversation.update({
-        where: { id: conversationId },
-        data: { activePropertyId: retrievalRes.activePropertyId },
-      });
-      console.log(
-        `📌 [Job ai-reply] Updated conversation ${conversationId} activePropertyId to: ${retrievalRes.activePropertyId}`,
+        isDiscoveryMode: false,
+        suggestedButtons: [
+          { id: "explore_projects", title: "Explore Projects" },
+          { id: "book_site_visit", title: "Book Site Visit" },
+          { id: "speak_agent", title: "Speak to Agent" },
+        ],
+      };
+    } else {
+      retrievalRes = await retrieveRelevantContext(
+        conversation.clientId,
+        incomingMessage,
+        {
+          activePropertyId: conversation.activePropertyId,
+          leadNotes: conversation.lead.notes,
+        },
       );
+
+      // If active property changed or pinned, update conversation record
+      if (retrievalRes.activePropertyId !== conversation.activePropertyId) {
+        await prisma.conversation.update({
+          where: { id: conversationId },
+          data: { activePropertyId: retrievalRes.activePropertyId },
+        });
+        console.log(
+          `📌 [Job ai-reply] Updated conversation ${conversationId} activePropertyId to: ${retrievalRes.activePropertyId}`,
+        );
+      }
     }
 
     // 4. Generate response using Groq
@@ -149,6 +169,8 @@ export async function POST(request: NextRequest) {
       userMessage: incomingMessage,
       calendarEnabled,
       conversationMetadata: storedMetadata,
+      client: conversation.client,
+      leadNotes: conversation.lead.notes,
     });
 
     // 4.5 Extract and persist lead preferences from the incoming message
@@ -376,6 +398,7 @@ export async function POST(request: NextRequest) {
           null,
           null,
           suggestionButtons.length > 0 ? suggestionButtons : undefined,
+          conversation.client,
         );
 
         if (waMessageId) {
@@ -424,6 +447,8 @@ export async function POST(request: NextRequest) {
           "",
           imgUrl,
           "image",
+          undefined,
+          conversation.client,
         );
         if (waId) {
           await prisma.message.update({
@@ -463,6 +488,8 @@ export async function POST(request: NextRequest) {
           "",
           vidUrl,
           "video",
+          undefined,
+          conversation.client,
         );
         if (waId) {
           await prisma.message.update({
@@ -482,10 +509,21 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, messageId: aiMsg.id });
+    return { ok: true, messageId: aiMsg.id };
   } catch (err) {
     const error = err instanceof Error ? err : new Error(String(err));
     console.error("[Job ai-reply] Critical error processing AI reply job:", error);
+    return { ok: false, error: error.message };
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const payload = (await request.json()) as AIReplyPayload;
+    const result = await processAIReply(payload);
+    return NextResponse.json(result, { status: result.error ? 500 : 200 });
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
