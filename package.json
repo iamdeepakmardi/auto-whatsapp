@@ -12,24 +12,29 @@
     "db:setup-supabase": "bun run scripts/db-setup.ts",
     "db:seed": "bun run scripts/seed.ts",
     "db:studio": "prisma studio",
-    "workers": "bun run scripts/run-workers.ts"
+    "build:worker": "opennextjs-cloudflare build",
+    "deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "preview": "opennextjs-cloudflare build && wrangler dev"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "6.19.3",
     "@prisma/client": "^6.19.3",
     "@supabase/supabase-js": "^2.112.3",
-    "bcrypt": "^6.0.0",
+    "@upstash/qstash": "^2.11.3",
+    "bcryptjs": "^3.0.3",
     "lucide-react": "^1.32.0",
     "next": "16.2.9",
     "next-auth": "^4.24.15",
     "papaparse": "^5.6.0",
     "pg": "^8.23.0",
-    "pg-boss": "^12.27.0",
+    "pg-cloudflare": "^1.4.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.2",
     "@tailwindcss/postcss": "^4.3.3",
-    "@types/bcrypt": "^6.0.0",
+    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^20.19.43",
     "@types/papaparse": "^5.5.2",
     "@types/pg": "^8.23.1",
@@ -41,6 +46,7 @@
     "prisma": "^6.19.3",
     "tailwindcss": "^4.3.3",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.125.0"
   }
 }

@@ -1,0 +1,360 @@
+// app/api/jobs/ai-reply/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { queueOutboundMessage, AIReplyPayload } from "@/lib/queues/qstash";
+import { retrieveRelevantContext } from "@/lib/ai/retrieval";
+import { generateAIReply } from "@/lib/ai/reply";
+import { detectHandoffIntent } from "@/lib/ai/handoff";
+import { createCalendarEvent, getAvailableSlots } from "@/lib/calendar/google-calendar";
+import { ConversationStatus, MessageDirection, MessageSender } from "@prisma/client";
+
+export async function POST(request: NextRequest) {
+  try {
+    const payload = (await request.json()) as AIReplyPayload;
+    const { conversationId, incomingMessage } = payload;
+
+    console.log(`[Job ai-reply] Processing conversation ID ${conversationId}`);
+
+    // 1. Fetch conversation details
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        lead: true,
+        client: true,
+        messages: {
+          orderBy: { timestamp: "asc" },
+          take: 15, // context window
+        },
+      },
+    });
+
+    if (!conversation) {
+      console.warn(`[Job ai-reply] Conversation ${conversationId} not found.`);
+      return NextResponse.json({ ok: false, error: "Conversation not found" }, { status: 404 });
+    }
+
+    // Check if calendar scheduling is active for this client
+    const calendarConfig = await prisma.calendarConfig.findUnique({
+      where: { clientId: conversation.clientId },
+      select: { id: true },
+    });
+    const calendarEnabled = !!calendarConfig;
+
+    // If takeover is active, AI must ignore
+    if (conversation.status === ConversationStatus.HUMAN) {
+      console.log(
+        `[Job ai-reply] Conversation ${conversationId} is in HUMAN mode. Bypassing AI reply.`,
+      );
+      return NextResponse.json({ ok: true, skipped: "HUMAN_MODE" });
+    }
+
+    // 2. Check for human handoff request
+    const isHandoff = detectHandoffIntent(incomingMessage);
+    if (isHandoff) {
+      console.log(
+        `[Job ai-reply] Handoff intent detected. Switching conversation ${conversationId} to HUMAN mode.`,
+      );
+
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { status: ConversationStatus.HUMAN },
+      });
+
+      const handoffAlert = `Got it. I am connecting you with one of our human representatives right away. They will reply to you here shortly!`;
+      const alertMsg = await prisma.message.create({
+        data: {
+          conversationId,
+          direction: MessageDirection.OUT,
+          sender: MessageSender.SYSTEM,
+          body: handoffAlert,
+        },
+      });
+
+      await queueOutboundMessage(
+        conversation.clientId,
+        conversation.lead.phone,
+        handoffAlert,
+        alertMsg.id,
+      );
+      return NextResponse.json({ ok: true, handoff: true });
+    }
+
+    // 3. Hybrid RAG Search
+    let searchInterfaceQuery = incomingMessage;
+    const userMessages = conversation.messages.filter(
+      (m) => m.direction === MessageDirection.IN,
+    );
+    if (userMessages.length > 1 && incomingMessage.length < 35) {
+      const lastUserMessage = userMessages[userMessages.length - 2];
+      searchInterfaceQuery = `${lastUserMessage.body} ${incomingMessage}`;
+      console.log(
+        `[Job ai-reply] Short follow-up detected. Enriched search query to: "${searchInterfaceQuery}"`,
+      );
+    }
+
+    const retrievalRes = await retrieveRelevantContext(
+      conversation.clientId,
+      searchInterfaceQuery,
+      {
+        activePropertyId: conversation.activePropertyId,
+        leadNotes: conversation.lead.notes,
+      },
+    );
+
+    // If active property changed or pinned, update conversation record
+    if (retrievalRes.activePropertyId !== conversation.activePropertyId) {
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { activePropertyId: retrievalRes.activePropertyId },
+      });
+      console.log(
+        `📌 [Job ai-reply] Updated conversation ${conversationId} activePropertyId to: ${retrievalRes.activePropertyId}`,
+      );
+    }
+
+    // 4. Generate response using Groq
+    const history = conversation.messages.map((m) => ({
+      direction: m.direction,
+      body: m.body,
+    }));
+
+    const replyText = await generateAIReply({
+      clientId: conversation.clientId,
+      leadName: conversation.lead.name,
+      leadPhone: conversation.lead.phone,
+      conversationHistory: history,
+      context: retrievalRes.context,
+      userMessage: incomingMessage,
+      calendarEnabled,
+    });
+
+    let cleanReplyText = replyText;
+    let scheduledMeetingConfirmation: string | null = null;
+    let suggestionButtons: Array<{ id: string; title: string }> = [];
+
+    // Check for slot suggestion tag [SUGGEST_MEETING_SLOTS]
+    const suggestSlotsRegex = /\[SUGGEST_MEETING_SLOTS\]/i;
+    const hasSuggestionTag = suggestSlotsRegex.test(cleanReplyText);
+
+    if (hasSuggestionTag && calendarEnabled) {
+      cleanReplyText = cleanReplyText.replace(suggestSlotsRegex, "").trim();
+      try {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
+        const freeSlots = await getAvailableSlots(
+          conversation.clientId,
+          tomorrow,
+        );
+
+        if (freeSlots && freeSlots.length > 0) {
+          suggestionButtons = freeSlots.slice(0, 3).map((slot) => {
+            const id = `book_slot:${slot.toISOString().slice(0, 16)}`;
+            const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            const dayName = days[slot.getDay()];
+            const hours = slot.getHours();
+            const minutes = slot.getMinutes();
+            const ampm = hours >= 12 ? "PM" : "AM";
+            const displayHour = hours % 12 || 12;
+            const displayMinutes = String(minutes).padStart(2, "0");
+            const title = `${dayName} ${displayHour}:${displayMinutes} ${ampm}`.slice(0, 20);
+            return { id, title };
+          });
+        }
+      } catch (slotErr) {
+        console.error(`[Job ai-reply] Failed to fetch available slots:`, slotErr);
+      }
+    }
+
+    // Dynamic AI buttons: [BUTTONS: Option 1 | Option 2 | Option 3]
+    const dynamicButtonsRegex = /(?:[-•\s]*)\[BUTTONS:\s*([^\]]+)\]?/gi;
+    let dynamicMatch;
+    while ((dynamicMatch = dynamicButtonsRegex.exec(cleanReplyText)) !== null) {
+      if (dynamicMatch[1] && suggestionButtons.length === 0) {
+        const rawOptions = dynamicMatch[1]
+          .split("|")
+          .map((opt) => opt.replace(/[*_~`]/g, "").trim())
+          .filter((opt) => opt.length > 0);
+
+        suggestionButtons = rawOptions.slice(0, 3).map((optTitle, index) => {
+          const safeTitle = optTitle.slice(0, 20);
+          const safeId = `quick_btn_${index}_${safeTitle.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 15)}`;
+          return { id: safeId, title: safeTitle };
+        });
+      }
+    }
+    cleanReplyText = cleanReplyText.replace(dynamicButtonsRegex, "").trim();
+
+    // Meeting scheduling: [SCHEDULE_MEETING: datetime]
+    const scheduleMeetingRegex = /\[SCHEDULE_MEETING:\s*([^\]]+)\]/i;
+    const scheduleMatch = scheduleMeetingRegex.exec(replyText);
+    if (scheduleMatch && calendarEnabled) {
+      const datetimeStr = scheduleMatch[1].trim();
+      cleanReplyText = cleanReplyText
+        .replace(scheduleMeetingRegex, "")
+        .trim();
+
+      try {
+        const parsedDate = new Date(datetimeStr);
+        if (isNaN(parsedDate.getTime())) {
+          throw new Error(`Invalid datetime: ${datetimeStr}`);
+        }
+
+        const createdEvent = await createCalendarEvent({
+          clientId: conversation.clientId,
+          leadName: conversation.lead.name,
+          leadEmail: conversation.lead.email,
+          conversationId,
+          leadId: conversation.lead.id,
+          startTime: parsedDate,
+        });
+
+        const formattedDate = parsedDate.toLocaleString("en-IN", {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        scheduledMeetingConfirmation = `\n\n✅ *Meeting Confirmed!*\n📅 ${formattedDate}${
+          createdEvent.meetingLink
+            ? `\n🔗 Join: ${createdEvent.meetingLink}`
+            : ""
+        }\n\nYou'll receive a calendar invitation shortly.`;
+
+        console.log(
+          `📅 [Job ai-reply] Scheduled meeting for lead ${conversation.lead.name} at ${parsedDate.toISOString()}`,
+        );
+      } catch (scheduleErr) {
+        const errMsg =
+          scheduleErr instanceof Error
+            ? scheduleErr.message
+            : String(scheduleErr);
+        console.error(`[Job ai-reply] Failed to schedule meeting: ${errMsg}`);
+      }
+    }
+
+    const finalReplyText = scheduledMeetingConfirmation
+      ? cleanReplyText + scheduledMeetingConfirmation
+      : cleanReplyText;
+
+    const imageGlobalRegex = /(?:[-•\s]*)\[SEND_IMAGE:\s*([^\s\]]+)\]?/gi;
+    const videoGlobalRegex = /(?:[-•\s]*)\[SEND_VIDEO:\s*([^\s\]]+)\]?/gi;
+
+    const imageUrls: string[] = [];
+    const videoUrls: string[] = [];
+    let processedReplyText = finalReplyText;
+
+    let match;
+    while ((match = imageGlobalRegex.exec(finalReplyText)) !== null) {
+      if (match[1] && !imageUrls.includes(match[1])) {
+        imageUrls.push(match[1]);
+      }
+    }
+    processedReplyText = processedReplyText
+      .replace(imageGlobalRegex, "")
+      .trim();
+
+    while ((match = videoGlobalRegex.exec(finalReplyText)) !== null) {
+      if (match[1] && !videoUrls.includes(match[1])) {
+        videoUrls.push(match[1]);
+      }
+    }
+    processedReplyText = processedReplyText
+      .replace(videoGlobalRegex, "")
+      .trim();
+
+    if (imageUrls.length > 0 || videoUrls.length > 0) {
+      processedReplyText = processedReplyText
+        .replace(
+          /(?:📸|🎥|📷)?\s*(?:Take a look at|Here are|Check out|Visuals|Images|Photos|Videos|Pictures)[^.\n]*:?\s*$/gi,
+          "",
+        )
+        .trim();
+    }
+
+    // 5. Save main AI text message
+    const aiMsg = await prisma.message.create({
+      data: {
+        conversationId,
+        direction: MessageDirection.OUT,
+        sender: MessageSender.AI,
+        body: processedReplyText,
+      },
+    });
+
+    // Update last message timestamp
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { lastMessageAt: new Date() },
+    });
+
+    // 6. Queue outbound text message delivery
+    if (processedReplyText || suggestionButtons.length > 0) {
+      let textToSend = processedReplyText;
+      if (!textToSend && suggestionButtons.length > 0) {
+        textToSend = "Please select one of the available slots below:";
+      }
+      await queueOutboundMessage(
+        conversation.clientId,
+        conversation.lead.phone,
+        textToSend,
+        aiMsg.id,
+        null,
+        null,
+        suggestionButtons.length > 0 ? suggestionButtons : undefined,
+      );
+    }
+
+    // Save and queue separate messages for each image attachment
+    for (const imgUrl of imageUrls) {
+      const imgMsg = await prisma.message.create({
+        data: {
+          conversationId,
+          direction: MessageDirection.OUT,
+          sender: MessageSender.AI,
+          body: "",
+          mediaUrl: imgUrl,
+          mediaType: "image",
+        },
+      });
+      await queueOutboundMessage(
+        conversation.clientId,
+        conversation.lead.phone,
+        "",
+        imgMsg.id,
+        imgUrl,
+        "image",
+      );
+    }
+
+    // Save and queue separate messages for each video attachment
+    for (const vidUrl of videoUrls) {
+      const vidMsg = await prisma.message.create({
+        data: {
+          conversationId,
+          direction: MessageDirection.OUT,
+          sender: MessageSender.AI,
+          body: "",
+          mediaUrl: vidUrl,
+          mediaType: "video",
+        },
+      });
+      await queueOutboundMessage(
+        conversation.clientId,
+        conversation.lead.phone,
+        "",
+        vidMsg.id,
+        vidUrl,
+        "video",
+      );
+    }
+
+    return NextResponse.json({ ok: true, messageId: aiMsg.id });
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    console.error("[Job ai-reply] Critical error processing AI reply job:", error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

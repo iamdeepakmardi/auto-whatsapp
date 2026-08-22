@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { checkAgentQuota } from "@/lib/quotas";
-import * as bcrypt from "bcrypt";
+import * as bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
 import { verifySession } from "@/lib/auth";
 

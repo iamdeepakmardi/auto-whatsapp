@@ -8,6 +8,7 @@ Multi-tenant SaaS for real estate brokers — 100% free stack.
 
 | Document                                      | Description                                             |
 | --------------------------------------------- | ------------------------------------------------------- |
+| [Cloudflare Deployment](../CLOUDFLARE_DEPLOYMENT.md) | **Step-by-step guide to deploying on Cloudflare Workers** |
 | [Architecture](./architecture.md)             | Free stack design, data flow, folder structure          |
 | [Database Schema](./database-schema.md)       | Prisma schema with admin quotas + free stack changes    |
 | [API Routes](./api-routes.md)                 | All REST endpoints with request/response examples       |

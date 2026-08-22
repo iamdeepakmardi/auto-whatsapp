@@ -1,7 +1,7 @@
 import { AuthOptions, getServerSession, User } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "./db";
-import * as bcrypt from "bcrypt";
+import * as bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 export const authOptions: AuthOptions = {

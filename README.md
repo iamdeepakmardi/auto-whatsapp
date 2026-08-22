@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🏠 Auto-WhatsApp Real Estate AI Lead Automation
 
-## Getting Started
+Multi-tenant WhatsApp AI SaaS for real estate brokers and property developers. Powered by **Next.js 16**, **Cloudflare Workers (OpenNext)**, **Upstash QStash**, **Supabase (PostgreSQL + pgvector)**, **Groq AI (Llama 3.3)**, and **Meta WhatsApp Cloud API**.
 
-First, run the development server:
+---
 
+## ⚡ Quick Start
+
+### 1. Install Dependencies
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Setup Database
+```bash
+# Generate Prisma client
+bun run db:generate
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+# Push schema migrations to Supabase
+bun run db:migrate
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Seed sample data (Super Admin & Demo Tenant)
+bun run db:seed
+```
 
-## Learn More
+### 3. Run Locally (Single Service)
+```bash
+bun dev
+```
+Open [http://localhost:3000](http://localhost:3000) to view the application.
 
-To learn more about Next.js, take a look at the following resources:
+* **Super Admin Panel:** `http://localhost:3000/admin` (Credentials from `.env`)
+* **Broker Dashboard:** `http://localhost:3000/dashboard/acme-realty`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 🌐 Deploy to Cloudflare Workers
 
-## Deploy on Vercel
+The project is pre-configured for 1-command deployment to **Cloudflare Workers** using OpenNext:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+# 1. Login to Cloudflare
+npx wrangler login
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 2. Deploy
+bun run deploy
+```
+
+For full setup instructions, environment secret configuration, and webhook setup, see the **[Cloudflare Deployment Guide](./CLOUDFLARE_DEPLOYMENT.md)**.
+
+---
+
+## 📚 Documentation
+
+* 📖 **[Cloudflare Deployment Guide](./CLOUDFLARE_DEPLOYMENT.md)** — Step-by-step production deployment & secrets guide.
+* 🏛️ **[Architecture Overview](./docs/architecture.md)** — System architecture, RAG search, and data flow.
+* 🗄️ **[Database Schema](./docs/database-schema.md)** — Multi-tenant schema, quotas, and pgvector embeddings.
+* 🔌 **[API Routes Reference](./docs/api-routes.md)** — REST API and webhook endpoints.
+* 📅 **[Google Calendar Integration](./docs/calendar-integration.md)** — AI slot suggestions and meeting booking.
+* 📢 **[Meta Click-to-WhatsApp Ads Guide](./docs/CLICK_TO_WHATSAPP_ADS_GUIDE.md)** — Ad attribution and auto-tagging.

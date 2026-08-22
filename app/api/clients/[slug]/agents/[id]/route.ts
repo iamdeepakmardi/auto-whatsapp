@@ -89,7 +89,7 @@ export async function PATCH(
     if (isActive !== undefined) dataToUpdate.isActive = isActive;
 
     if (password) {
-      const bcrypt = await import("bcrypt");
+      const bcrypt = await import("bcryptjs");
       dataToUpdate.passwordHash = await bcrypt.hash(password, 10);
     }
 
