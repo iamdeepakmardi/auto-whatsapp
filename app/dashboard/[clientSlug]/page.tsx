@@ -5,6 +5,20 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
+import {
   Users,
   MessageSquare,
   Sparkles,
@@ -25,8 +39,24 @@ import {
 interface Metrics {
   totalLeads: number;
   newLeadsToday: number;
-  activeConversations: number;
+  activeChats: number;
   takeoverCount: number;
+  responseRate: number;
+  aiMessagesLast7d: number;
+  agentMessagesLast7d: number;
+  avgFirstResponseSeconds: number | null;
+}
+
+interface LeadFunnelItem {
+  status: string;
+  count: number;
+}
+
+interface TrendDay {
+  day: string;
+  leads?: number;
+  ai?: number;
+  agent?: number;
 }
 
 interface RecentConversation {
@@ -45,6 +75,9 @@ export default function DashboardOverview() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [recent, setRecent] = useState<RecentConversation[]>([]);
   const [statusDist, setStatusDist] = useState<Record<string, number>>({});
+  const [leadsTrend, setLeadsTrend] = useState<TrendDay[]>([]);
+  const [messageTrend, setMessageTrend] = useState<TrendDay[]>([]);
+  const [leadFunnel, setLeadFunnel] = useState<LeadFunnelItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<{
@@ -60,6 +93,9 @@ export default function DashboardOverview() {
         setMetrics(data.metrics);
         setRecent(data.recentConversations || []);
         setStatusDist(data.statusDistribution || {});
+        setLeadsTrend(data.leadsTrend || []);
+        setMessageTrend(data.messageTrend || []);
+        setLeadFunnel(data.leadFunnel || []);
       }
     } catch (err) {
       console.error("Failed to fetch dashboard stats:", err);
@@ -122,7 +158,7 @@ export default function DashboardOverview() {
     {
       title: "TOTAL LEADS INGESTED",
       value: (metrics?.totalLeads || 0).toLocaleString(),
-      change: "+12% this week",
+      change: `+${metrics?.newLeadsToday || 0} today`,
       icon: Users,
       color: "blue",
       iconBg: "bg-blue-50 text-blue-600 border-blue-200",
@@ -139,7 +175,7 @@ export default function DashboardOverview() {
     },
     {
       title: "ACTIVE WHATSAPP CHATS",
-      value: (metrics?.activeConversations || 0).toLocaleString(),
+      value: (metrics?.activeChats || 0).toLocaleString(),
       change: "Live engagement",
       icon: MessageSquare,
       color: "violet",
@@ -265,6 +301,90 @@ export default function DashboardOverview() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Leads Over Time — 7-day area chart */}
+        <div className="lg:col-span-2 bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Leads — Last 7 Days</h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">Daily new leads coming into your pipeline</p>
+            </div>
+            <TrendingUp className="h-4 w-4 text-emerald-500" />
+          </div>
+          <ResponsiveContainer width="100%" height={160}>
+            <AreaChart data={leadsTrend} margin={{ top: 4, right: 0, left: -28, bottom: 0 }}>
+              <defs>
+                <linearGradient id="leadsGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#94a3b8" }} tickFormatter={(d: string) => d.slice(5)} />
+              <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} allowDecimals={false} />
+              <Tooltip
+                contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 8 }}
+                labelFormatter={(label: unknown) => `Date: ${String(label ?? "")}`}
+              />
+              <Area type="monotone" dataKey="leads" stroke="#3b82f6" strokeWidth={2} fill="url(#leadsGrad)" name="New Leads" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Lead Status Funnel */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Lead Funnel</h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">Pipeline stage breakdown</p>
+            </div>
+            <Activity className="h-4 w-4 text-violet-500" />
+          </div>
+          <ResponsiveContainer width="100%" height={160}>
+            <BarChart data={leadFunnel} layout="vertical" margin={{ top: 0, right: 8, left: 12, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+              <XAxis type="number" tick={{ fontSize: 10, fill: "#94a3b8" }} allowDecimals={false} />
+              <YAxis type="category" dataKey="status" tick={{ fontSize: 9, fill: "#64748b" }} width={70} />
+              <Tooltip contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 8 }} />
+              <Bar dataKey="count" fill="#8b5cf6" radius={[0, 4, 4, 0]} name="Leads" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* AI vs Agent Message Volume Chart */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Message Volume — Last 7 Days</h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">AI automated vs human agent replies per day</p>
+          </div>
+          <div className="flex items-center gap-3 text-[10px] font-semibold">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-500" />AI</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" />Agent</span>
+            {metrics?.avgFirstResponseSeconds !== null && metrics?.avgFirstResponseSeconds !== undefined && (
+              <span className="ml-2 px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-full">
+                Avg 1st Reply: {metrics.avgFirstResponseSeconds < 60
+                  ? `${metrics.avgFirstResponseSeconds}s`
+                  : `${Math.round(metrics.avgFirstResponseSeconds / 60)}m`}
+              </span>
+            )}
+          </div>
+        </div>
+        <ResponsiveContainer width="100%" height={140}>
+          <LineChart data={messageTrend} margin={{ top: 4, right: 12, left: -28, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+            <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#94a3b8" }} tickFormatter={(d: string) => d.slice(5)} />
+            <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} allowDecimals={false} />
+            <Tooltip contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 8 }} labelFormatter={(label: unknown) => `Date: ${String(label ?? "")}`} />
+            <Legend wrapperStyle={{ fontSize: 10 }} />
+            <Line type="monotone" dataKey="ai" stroke="#3b82f6" strokeWidth={2} dot={false} name="AI Replies" />
+            <Line type="monotone" dataKey="agent" stroke="#f59e0b" strokeWidth={2} dot={false} name="Agent Replies" />
+          </LineChart>
+        </ResponsiveContainer>
       </div>
 
       {/* Main Grid: Live Conversations Stream & Pipeline Breakdown */}

@@ -17,6 +17,8 @@ import {
   Sparkles,
   Bot,
   ChevronRight,
+  Calendar,
+  Megaphone,
 } from "lucide-react";
 
 export default function DashboardLayout({
@@ -88,6 +90,18 @@ export default function DashboardLayout({
       href: `/dashboard/${clientSlug}/leads`,
       icon: Users,
       description: "Lead pipelines & contacts",
+    },
+    {
+      name: "Meetings",
+      href: `/dashboard/${clientSlug}/meetings`,
+      icon: Calendar,
+      description: "Scheduled site visits",
+    },
+    {
+      name: "Campaigns",
+      href: `/dashboard/${clientSlug}/campaigns`,
+      icon: Megaphone,
+      description: "Outbound message blasts",
     },
     {
       name: "Knowledge Base",

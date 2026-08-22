@@ -31,6 +31,9 @@ interface Message {
   body: string;
   timestamp: string;
   waMessageId?: string | null;
+  isRead?: boolean;
+  deliveredAt?: string | null;
+  readAt?: string | null;
   mediaUrl?: string | null;
   mediaType?: string | null;
 }
@@ -151,6 +154,15 @@ export default function ConversationsPage() {
     }
   };
 
+  // Request browser notification permission on inbox load
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      if (Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (clientSlug) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -229,15 +241,32 @@ export default function ConversationsPage() {
     };
   }, [selectedConvoId]);
 
-  // Realtime subscription for conversations list updates
+  // Realtime subscription for conversations list updates + human takeover notifications
   useEffect(() => {
     const listChannel = supabase
       .channel("conversations-list")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "conversations" },
-        () => {
+        (payload) => {
           fetchConversations();
+          // Fire a browser notification when a conversation switches to HUMAN mode
+          if (
+            payload.eventType === "UPDATE" &&
+            payload.new?.status === "HUMAN" &&
+            payload.old?.status !== "HUMAN"
+          ) {
+            if (
+              typeof window !== "undefined" &&
+              "Notification" in window &&
+              Notification.permission === "granted"
+            ) {
+              new Notification("🚨 Human Takeover Requested", {
+                body: "A lead has requested to speak with a human agent. Check the inbox.",
+                icon: "/favicon.ico",
+              });
+            }
+          }
         },
       )
       .subscribe();
@@ -871,8 +900,17 @@ export default function ConversationsPage() {
                         <p className="whitespace-pre-wrap">{msg.body}</p>
 
                         {!isInbound && (
-                          <div className="flex justify-end mt-1 text-[10px] text-white/80">
-                            <CheckCheck className="h-3 w-3" />
+                          <div className="flex justify-end mt-1 text-[10px]">
+                            {msg.readAt ? (
+                              // Blue double tick — read
+                              <span title="Read"><CheckCheck className="h-3 w-3 text-blue-300" /></span>
+                            ) : msg.deliveredAt ? (
+                              // Grey double tick — delivered
+                              <span title="Delivered"><CheckCheck className="h-3 w-3 text-white/60" /></span>
+                            ) : (
+                              // Single faint tick — sent/queued
+                              <span title="Sent"><CheckCheck className="h-3 w-3 text-white/30" /></span>
+                            )}
                           </div>
                         )}
                       </div>

@@ -75,7 +75,8 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { bodyText, mediaUrl, mediaType } = body;
+    const { bodyText: bodyTextField, body: bodyField, mediaUrl, mediaType } = body;
+    const bodyText = bodyTextField || bodyField;
 
     if (!bodyText && !mediaUrl) {
       return NextResponse.json(

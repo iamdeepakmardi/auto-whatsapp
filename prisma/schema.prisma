@@ -95,6 +95,7 @@ model Client {
   googleSheetSyncs   GoogleSheetSync[]
   calendarConfig     CalendarConfig?
   scheduledMeetings  ScheduledMeeting[]
+  campaigns          Campaign[]
 
   @@map("clients")
 }
@@ -186,6 +187,8 @@ model Message {
   body           String
   waMessageId    String?          @unique  // Meta's message ID
   isRead         Boolean          @default(false)
+  deliveredAt    DateTime?                  // When Meta confirmed delivery
+  readAt         DateTime?                  // When lead opened/read the message
   timestamp      DateTime         @default(now())
   mediaUrl       String?
   mediaType      String?          // "image" | "video" | "document"
@@ -340,4 +343,26 @@ model ScheduledMeeting {
   lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@map("scheduled_meetings")
+}
+
+// ─────────────────────────────────────────────
+// CAMPAIGN (Outbound Message Blast Tracking)
+// ─────────────────────────────────────────────
+
+model Campaign {
+  id           String   @id @default(cuid())
+  clientId     String
+  name         String                        // Campaign label e.g. "August Property Launch"
+  targetStatus String?                       // Lead status filter: "NEW", "QUALIFIED", etc.
+  message      String                        // The message body sent
+  sentCount    Int      @default(0)
+  failedCount  Int      @default(0)
+  status       String   @default("COMPLETED") // "COMPLETED" | "FAILED"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("campaigns")
 }

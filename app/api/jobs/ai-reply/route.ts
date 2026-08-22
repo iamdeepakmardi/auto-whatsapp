@@ -118,6 +118,8 @@ export async function POST(request: NextRequest) {
       body: m.body,
     }));
 
+    const storedMetadata = conversation.metadata as Record<string, string> | null;
+
     const replyText = await generateAIReply({
       clientId: conversation.clientId,
       leadName: conversation.lead.name,
@@ -126,7 +128,53 @@ export async function POST(request: NextRequest) {
       context: retrievalRes.context,
       userMessage: incomingMessage,
       calendarEnabled,
+      conversationMetadata: storedMetadata,
     });
+
+    // 4.5 Extract and persist lead preferences from the incoming message
+    // This builds a memory profile in conversation.metadata for future turns
+    const updatedMeta: Record<string, string> = { ...(storedMetadata || {}) };
+    let metaUpdated = false;
+    const msgLower = incomingMessage.toLowerCase();
+
+    // Budget detection
+    const budgetMatch = msgLower.match(/(\d+(?:\.\d+)?)\s*(cr|crore|lakh|lac|l|k|m|million)/i);
+    if (budgetMatch && !updatedMeta.budget) {
+      updatedMeta.budget = budgetMatch[0];
+      metaUpdated = true;
+    }
+    // BHK preference
+    const bhkMatch = msgLower.match(/(\d+)\s*(?:bhk|bedroom|bed)/i);
+    if (bhkMatch && !updatedMeta.bhk) {
+      updatedMeta.bhk = `${bhkMatch[1]} BHK`;
+      metaUpdated = true;
+    }
+    // Location preference
+    const locMatch = msgLower.match(/(?:in|at|near|around)\s+([a-zA-Z]{3,20})/i);
+    if (locMatch && !updatedMeta.location) {
+      updatedMeta.location = locMatch[1];
+      metaUpdated = true;
+    }
+    // Timeline
+    if ((msgLower.includes("ready to move") || msgLower.includes("immediate")) && !updatedMeta.timeline) {
+      updatedMeta.timeline = "Ready to move in";
+      metaUpdated = true;
+    } else if ((msgLower.includes("6 month") || msgLower.includes("six month")) && !updatedMeta.timeline) {
+      updatedMeta.timeline = "Within 6 months";
+      metaUpdated = true;
+    } else if ((msgLower.includes("just browse") || msgLower.includes("exploring") || msgLower.includes("looking around")) && !updatedMeta.timeline) {
+      updatedMeta.timeline = "Just browsing";
+      metaUpdated = true;
+    }
+
+    // Persist updated metadata back to conversation
+    if (metaUpdated) {
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { metadata: updatedMeta },
+      });
+      console.log(`📝 [Job ai-reply] Updated conversation ${conversationId} metadata:`, updatedMeta);
+    }
 
     let cleanReplyText = replyText;
     let scheduledMeetingConfirmation: string | null = null;

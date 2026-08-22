@@ -9,6 +9,7 @@ interface GenerateReplyParams {
   context: string;
   userMessage: string;
   calendarEnabled?: boolean; // Whether AI scheduling is active for this client
+  conversationMetadata?: Record<string, string> | null; // Previously extracted lead preferences
 }
 
 /**
@@ -22,6 +23,7 @@ export async function generateAIReply({
   context,
   userMessage,
   calendarEnabled = false,
+  conversationMetadata = null,
 }: GenerateReplyParams): Promise<string> {
   const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
@@ -60,6 +62,15 @@ The lead is interested in this specific property or ad campaign:
 "${lead.notes}"
 Always align your responses and property descriptions to match this property context.
 `;
+  }
+
+  // Inject previously extracted preferences from conversation.metadata
+  if (conversationMetadata && Object.keys(conversationMetadata).length > 0) {
+    leadContext += `\nEXTRACTED LEAD PREFERENCES (from earlier in this conversation):\n`;
+    for (const [key, value] of Object.entries(conversationMetadata)) {
+      leadContext += `- ${key}: ${value}\n`;
+    }
+    leadContext += `Use these preferences to personalise your responses. Do not ask the same qualification questions again.\n`;
   }
 
   // 2. Build the System Prompt
@@ -139,8 +150,8 @@ CALENDAR SCHEDULING:
     { role: "system", content: systemPrompt },
   ];
 
-  // Append history (last 8 messages to prevent context overflow)
-  const historySlice = conversationHistory.slice(-8);
+  // Append history (last 15 messages to maintain longer context)
+  const historySlice = conversationHistory.slice(-15);
   historySlice.forEach((msg) => {
     messages.push({
       role: msg.direction === "IN" ? "user" : "assistant",

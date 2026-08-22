@@ -1,6 +1,5 @@
 // app/api/webhooks/whatsapp/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import {
   LeadStatus,
@@ -16,6 +15,24 @@ import {
   transcribeAudio,
   saveInboundMediaToStorage,
 } from "@/lib/whatsapp/media";
+
+/**
+ * Compute HMAC-SHA256 using the Web Crypto API (Cloudflare-edge safe).
+ */
+async function computeHmacSha256(secret: string, body: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 // GET: Verification for Meta Webhook setup
 export async function GET(request: NextRequest) {
@@ -94,38 +111,61 @@ export async function POST(request: NextRequest) {
     // Decrypt the webhook secret
     const decryptedWebhookSecret = decrypt(config.webhookSecret);
 
-    // Verify HMAC SHA256 Signature using client's webhook secret
-    const expectedSignature =
-      "sha256=" +
-      crypto
-        .createHmac("sha256", decryptedWebhookSecret)
-        .update(rawBody)
-        .digest("hex");
+    // Primary check: Verify HMAC-SHA256 against the client's webhook secret
+    const expectedHex = await computeHmacSha256(decryptedWebhookSecret, rawBody);
+    const expectedSignature = `sha256=${expectedHex}`;
 
     if (signature !== expectedSignature) {
+      // Fallback: Verify against the global Meta App Secret (if configured)
       const metaAppSecret = process.env.META_APP_SECRET;
-      const expectedMetaSignature = metaAppSecret
-        ? "sha256=" +
-          crypto
-            .createHmac("sha256", metaAppSecret)
-            .update(rawBody)
-            .digest("hex")
-        : null;
+      let metaSecretValid = false;
 
-      if (signature === expectedMetaSignature) {
+      if (metaAppSecret) {
+        const metaHex = await computeHmacSha256(metaAppSecret, rawBody);
+        metaSecretValid = signature === `sha256=${metaHex}`;
+      }
+
+      if (metaSecretValid) {
         console.log("✅ Webhook signature verified using META_APP_SECRET.");
       } else {
         console.warn(
-          "⚠️ Webhook signature validation failed. (Bypassed for local testing/development)",
+          `⚠️ Webhook signature validation failed for phoneNumberId ${phoneNumberId}. Rejecting request.`,
         );
+        // Return 200 to prevent Meta from retrying with bad signatures,
+        // but do NOT process the payload.
+        return NextResponse.json({ ok: true });
       }
     }
 
-    if (value?.statuses) {
-      console.log(
-        "ℹ️ Received Meta status update:",
-        JSON.stringify(value.statuses, null, 2),
-      );
+    // Handle Meta delivery/read status updates and persist them to Message records
+    if (value?.statuses && Array.isArray(value.statuses)) {
+      for (const statusUpdate of value.statuses) {
+        const { id: msgWaId, status: msgStatus, timestamp: msgTs } = statusUpdate;
+        if (!msgWaId || !msgStatus) continue;
+
+        const updateTime = msgTs ? new Date(parseInt(msgTs) * 1000) : new Date();
+
+        try {
+          if (msgStatus === "delivered") {
+            await prisma.message.updateMany({
+              where: { waMessageId: msgWaId, deliveredAt: null },
+              data: { deliveredAt: updateTime },
+            });
+          } else if (msgStatus === "read") {
+            await prisma.message.updateMany({
+              where: { waMessageId: msgWaId },
+              data: { isRead: true, readAt: updateTime },
+            });
+          }
+          console.log(`📬 Status update — waMessageId: ${msgWaId}, status: ${msgStatus}`);
+        } catch (statusErr) {
+          console.error(`Failed to update message status for ${msgWaId}:`, statusErr);
+        }
+      }
+      // If this was a pure status-only webhook (no message body), ack and return
+      if (!value?.messages) {
+        return NextResponse.json({ ok: true });
+      }
     }
 
     const message = value?.messages?.[0];
