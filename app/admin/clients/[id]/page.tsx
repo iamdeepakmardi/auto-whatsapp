@@ -177,13 +177,26 @@ export default function ClientConfigurePage() {
       </nav>
 
       <div className="max-w-4xl mx-auto px-6 py-8">
-        <div className="mb-8">
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            {client?.name}
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Configure tenant scopes, limits, feature sets, and integrations.
-          </p>
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              {client?.name}
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Configure tenant scopes, limits, feature sets, and integrations.
+            </p>
+          </div>
+          {client && (
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/dashboard/${client.slug}`}
+                target="_blank"
+                className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+              >
+                Client CRM & Inbox ↗
+              </Link>
+            </div>
+          )}
         </div>
 
         {success && (

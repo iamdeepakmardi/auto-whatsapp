@@ -27,8 +27,20 @@ export async function GET(
       where: { clientId: client.id },
       select: {
         id: true,
+        propertyCode: true,
         title: true,
         content: true,
+        propertyType: true,
+        location: true,
+        city: true,
+        bhk: true,
+        carpetAreaSqFt: true,
+        reraId: true,
+        priceMin: true,
+        priceMax: true,
+        priceDisplay: true,
+        status: true,
+        metadata: true,
         fileUrl: true,
         imageUrls: true,
         videoUrls: true,
@@ -74,6 +86,7 @@ export async function POST(
 
     const body = await request.json();
     const {
+      propertyCode,
       title,
       content,
       fileUrl,
@@ -84,6 +97,8 @@ export async function POST(
       location,
       city,
       bhk,
+      carpetAreaSqFt,
+      reraId,
       priceMin,
       priceMax,
       priceDisplay,
@@ -138,15 +153,29 @@ export async function POST(
     const doc = await prisma.knowledgeBaseDoc.create({
       data: {
         clientId: client.id,
+        propertyCode: propertyCode ? String(propertyCode).trim() : null,
         title,
         content,
         propertyType: propertyType || null,
         location: location || null,
         city: city || null,
         bhk: Array.isArray(bhk) ? bhk : [],
-        priceMin: priceMin !== undefined ? Number(priceMin) : null,
-        priceMax: priceMax !== undefined ? Number(priceMax) : null,
-        priceDisplay: priceDisplay || null,
+        carpetAreaSqFt:
+          carpetAreaSqFt !== undefined &&
+          carpetAreaSqFt !== null &&
+          carpetAreaSqFt !== ""
+            ? Number(carpetAreaSqFt)
+            : null,
+        reraId: reraId ? String(reraId).trim() : null,
+        priceMin:
+          priceMin !== undefined && priceMin !== null && priceMin !== ""
+            ? Number(priceMin)
+            : null,
+        priceMax:
+          priceMax !== undefined && priceMax !== null && priceMax !== ""
+            ? Number(priceMax)
+            : null,
+        priceDisplay: priceDisplay ? String(priceDisplay).trim() : null,
         status: status || null,
         metadata: metadata || null,
         fileUrl: fileUrl || null,

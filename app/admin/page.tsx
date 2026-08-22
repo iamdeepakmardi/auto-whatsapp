@@ -254,26 +254,37 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-between gap-3">
-                  <button
-                    onClick={() =>
-                      toggleClientStatus(client.id, client.isActive)
-                    }
-                    className={`flex-1 py-1.5 px-3 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
-                      client.isActive
-                        ? "border-red-200 text-red-600 hover:bg-red-50 bg-white"
-                        : "border-slate-200 text-slate-700 hover:bg-white bg-white"
-                    }`}
-                  >
-                    {client.isActive ? "Disable" : "Enable"}
-                  </button>
-                  <Link
-                    href={`/admin/clients/${client.id}`}
-                    className="flex-1 py-1.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-100 text-center text-[11px] font-semibold text-slate-900 transition-colors bg-white flex items-center justify-center gap-1 shadow-2xs"
-                  >
-                    <Settings className="h-3 w-3 text-slate-500" />
-                    <span>Configure</span>
-                  </Link>
+                <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-col gap-2">
+                  <div className="flex justify-between gap-2">
+                    <button
+                      onClick={() =>
+                        toggleClientStatus(client.id, client.isActive)
+                      }
+                      className={`flex-1 py-1.5 px-3 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
+                        client.isActive
+                          ? "border-red-200 text-red-600 hover:bg-red-50 bg-white"
+                          : "border-slate-200 text-slate-700 hover:bg-white bg-white"
+                      }`}
+                    >
+                      {client.isActive ? "Disable" : "Enable"}
+                    </button>
+                    <Link
+                      href={`/admin/clients/${client.id}`}
+                      className="flex-1 py-1.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-100 text-center text-[11px] font-semibold text-slate-900 transition-colors bg-white flex items-center justify-center gap-1 shadow-2xs"
+                    >
+                      <Settings className="h-3 w-3 text-slate-500" />
+                      <span>Configure</span>
+                    </Link>
+                  </div>
+                  <div className="flex text-[10px] font-semibold text-slate-600">
+                    <Link
+                      href={`/dashboard/${client.slug}`}
+                      target="_blank"
+                      className="flex-1 text-center py-1 bg-white hover:bg-blue-50 hover:text-blue-700 border border-slate-200 rounded-lg transition-colors"
+                    >
+                      Client CRM & Inbox ↗
+                    </Link>
+                  </div>
                 </div>
               </div>
             ))}

@@ -137,11 +137,14 @@ export async function retrieveRelevantContext(
       where: { clientId },
       select: {
         id: true,
+        propertyCode: true,
         title: true,
         propertyType: true,
         location: true,
         city: true,
         bhk: true,
+        carpetAreaSqFt: true,
+        reraId: true,
         priceDisplay: true,
         priceMin: true,
         priceMax: true,
@@ -161,51 +164,49 @@ export async function retrieveRelevantContext(
       };
     }
 
-    // Direct title matching in query or lead notes
     const lowerQuery = queryText.toLowerCase();
-    for (const prop of allProperties) {
-      const cleanTitle = prop.title.toLowerCase().replace(/[^a-z0-9\s]/g, "");
-      // Check if user mentioned property name (e.g. "Sidemen House" or "Razor House" or "MrBeast")
-      const words = cleanTitle.split(/\s+/).filter((w) => w.length > 3);
-      const isMentioned = words.some((w) => lowerQuery.includes(w)) || lowerQuery.includes(cleanTitle);
-      if (isMentioned) {
-        currentPinnedPropertyId = prop.id;
-        console.log(`📌 [Hybrid RAG] Detected direct property mention: "${prop.title}" -> Pinning property ${prop.id}`);
-        break;
-      }
-    }
+    const lowerNotes = (leadNotes || "").toLowerCase();
 
-    // If still not pinned, check lead notes (e.g. ad campaign context)
-    if (!currentPinnedPropertyId && leadNotes) {
-      const lowerNotes = leadNotes.toLowerCase();
-      for (const prop of allProperties) {
-        const cleanTitle = prop.title.toLowerCase().replace(/[^a-z0-9\s]/g, "");
-        const words = cleanTitle.split(/\s+/).filter((w) => w.length > 3);
-        if (words.some((w) => lowerNotes.includes(w)) || lowerNotes.includes(cleanTitle)) {
+    // Priority 1: Exact Property Code Match in Query or Lead Notes
+    for (const prop of allProperties) {
+      if (prop.propertyCode) {
+        const pCode = prop.propertyCode.toLowerCase();
+        if (lowerQuery.includes(pCode) || lowerNotes.includes(pCode)) {
           currentPinnedPropertyId = prop.id;
-          console.log(`📌 [Hybrid RAG] Bound active property from Lead Notes: "${prop.title}" (${prop.id})`);
+          console.log(`📌 [Hybrid RAG] Exact property code match: "${prop.propertyCode}" -> Pinning property ${prop.id}`);
           break;
         }
       }
     }
 
-    // 2. Extract structured filters from user query
+    // Priority 2: Direct Full Title Match if not already pinned
+    if (!currentPinnedPropertyId) {
+      for (const prop of allProperties) {
+        const cleanTitle = prop.title.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
+        if (cleanTitle.length > 5 && (lowerQuery.includes(cleanTitle) || lowerNotes.includes(cleanTitle))) {
+          currentPinnedPropertyId = prop.id;
+          console.log(`📌 [Hybrid RAG] Direct title match: "${prop.title}" -> Pinning property ${prop.id}`);
+          break;
+        }
+      }
+    }
+
+    // Check if query is explicitly asking to view other properties or explore catalog
     const filters = extractRealEstateFilters(queryText);
-
-    // Check if user is asking to explore OTHER properties
-    const isUnpinningRequest =
+    const isExplicitUnpinning =
       lowerQuery.includes("other properties") ||
-      lowerQuery.includes("different property") ||
-      lowerQuery.includes("show something else") ||
+      lowerQuery.includes("show all") ||
+      lowerQuery.includes("other projects") ||
       lowerQuery.includes("explore others") ||
-      filters.isBroadSearch;
+      lowerQuery.includes("show other") ||
+      lowerQuery.includes("different property");
 
-    if (isUnpinningRequest && (filters.bhk || filters.maxPrice || filters.locationKeyword || filters.propertyType)) {
+    if (isExplicitUnpinning) {
       currentPinnedPropertyId = null; // Unpin to allow broad discovery
     }
 
     // 3. Case A: Active Property Pinned & Lead is asking follow-up on that property
-    if (currentPinnedPropertyId && !isUnpinningRequest) {
+    if (currentPinnedPropertyId && !isExplicitUnpinning) {
       const pinnedDoc = await prisma.knowledgeBaseDoc.findUnique({
         where: { id: currentPinnedPropertyId },
       });
@@ -214,9 +215,12 @@ export async function retrieveRelevantContext(
         console.log(`🎯 [Hybrid RAG] Deep-Dive Mode on Pinned Property: "${pinnedDoc.title}"`);
 
         let context = `ACTIVE PROPERTY IN FOCUS: "${pinnedDoc.title}"\n`;
+        if (pinnedDoc.propertyCode) context += `Property Code / Ref: ${pinnedDoc.propertyCode}\n`;
         if (pinnedDoc.propertyType) context += `Type: ${pinnedDoc.propertyType}\n`;
         if (pinnedDoc.location || pinnedDoc.city) context += `Location: ${[pinnedDoc.location, pinnedDoc.city].filter(Boolean).join(", ")}\n`;
         if (pinnedDoc.bhk && pinnedDoc.bhk.length > 0) context += `Configurations: ${pinnedDoc.bhk.join(", ")} BHK\n`;
+        if (pinnedDoc.carpetAreaSqFt) context += `Carpet Area: ${pinnedDoc.carpetAreaSqFt} sq ft\n`;
+        if (pinnedDoc.reraId) context += `RERA Registration ID: ${pinnedDoc.reraId}\n`;
         if (pinnedDoc.priceDisplay) context += `Price: ${pinnedDoc.priceDisplay}\n`;
         if (pinnedDoc.status) context += `Status: ${pinnedDoc.status.replace(/_/g, " ")}\n`;
         context += `\nFull Specifications & Details:\n${pinnedDoc.content}`;

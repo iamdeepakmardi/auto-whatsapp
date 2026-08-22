@@ -202,12 +202,15 @@ model Message {
 model KnowledgeBaseDoc {
   id           String                        @id @default(cuid())
   clientId     String
+  propertyCode String?                       // e.g. "PROP-101", "KOL-NEWTOWN-3BHK"
   title        String
   content      String                        // Full text or structured overview
   propertyType String?                       // "APARTMENT" | "VILLA" | "PENTHOUSE" | "PLOT" | "COMMERCIAL"
   location     String?                       // e.g. "Whitefield, Bangalore" or "Bromley, London"
   city         String?                       // e.g. "Bangalore", "London"
   bhk          Int[]        @default([])     // e.g. [2, 3] or [6]
+  carpetAreaSqFt Int?                        // e.g. 1450 sq ft
+  reraId       String?                       // e.g. "WBRERA/P/KOL/2023/000123"
   priceMin     Float?                        // Minimum base price in currency unit
   priceMax     Float?                        // Maximum base price in currency unit
   priceDisplay String?                       // Human readable string e.g. "₹1.5 - 2.5 Cr" or "£2,450,000"

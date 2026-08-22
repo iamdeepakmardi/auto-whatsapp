@@ -255,6 +255,16 @@ export async function POST(request: NextRequest) {
     // Get referral object if lead came via standard Facebook click-to-WhatsApp ad
     const referral = message.referral;
 
+    // Extract property reference from text or referral if present
+    let detectedPropertyRef: string | null = null;
+    const refMatch = bodyText.match(/(?:ref|property id|property code|code)\s*[:#-]?\s*([a-zA-Z0-9_\-\.]+)/i) ||
+                     bodyText.match(/\[(PROP-[a-zA-Z0-9_\-]+)\]/i);
+    if (refMatch && refMatch[1]) {
+      detectedPropertyRef = refMatch[1].trim();
+    } else if (referral?.headline) {
+      detectedPropertyRef = referral.headline.trim();
+    }
+
     // Get profile contact name if any
     const contactName =
       payload?.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name ||
@@ -262,6 +272,22 @@ export async function POST(request: NextRequest) {
 
     // Atomically find/create lead + conversation and write message
     const result = await prisma.$transaction(async (tx) => {
+      // 0. Resolve matching property document if reference detected
+      let matchedPropertyDoc = null;
+      if (detectedPropertyRef) {
+        matchedPropertyDoc = await tx.knowledgeBaseDoc.findFirst({
+          where: {
+            clientId: config.clientId,
+            OR: [
+              { id: detectedPropertyRef },
+              { propertyCode: detectedPropertyRef },
+              { propertyCode: { equals: detectedPropertyRef, mode: "insensitive" } },
+              { title: { contains: detectedPropertyRef, mode: "insensitive" } },
+            ],
+          },
+        });
+      }
+
       // 1. Get or create Lead
       let lead = await tx.lead.findUnique({
         where: {
@@ -287,6 +313,15 @@ export async function POST(request: NextRequest) {
           },
         };
         notesUpdate = `Interested in property via Meta Ad: ${referral.headline || "Untitled Ad"} - ${referral.body || ""}`;
+      } else if (matchedPropertyDoc) {
+        notesUpdate = `Interested in property: ${matchedPropertyDoc.title} (${matchedPropertyDoc.propertyCode || matchedPropertyDoc.id})`;
+        metadataUpdate = {
+          propertyInterest: {
+            id: matchedPropertyDoc.id,
+            title: matchedPropertyDoc.title,
+            propertyCode: matchedPropertyDoc.propertyCode || null,
+          },
+        };
       }
 
       if (!lead) {
@@ -296,7 +331,7 @@ export async function POST(request: NextRequest) {
             clientId: config.clientId,
             name: contactName,
             phone: fromPhone,
-            source: "WhatsApp Webhook",
+            source: referral ? "Meta Click-to-WhatsApp Ad" : matchedPropertyDoc ? "Property Ad Link" : "WhatsApp Webhook",
             status: LeadStatus.CONTACTED,
             metadata: metadataUpdate,
             notes: notesUpdate,
@@ -307,10 +342,10 @@ export async function POST(request: NextRequest) {
         if (lead.status === LeadStatus.NEW) {
           dataToUpdate.status = LeadStatus.CONTACTED;
         }
-        if (referral && !lead.notes) {
+        if (notesUpdate && (!lead.notes || referral || matchedPropertyDoc)) {
           dataToUpdate.notes = notesUpdate;
         }
-        if (referral && !lead.metadata) {
+        if (metadataUpdate) {
           dataToUpdate.metadata = metadataUpdate;
         }
 
@@ -333,7 +368,13 @@ export async function POST(request: NextRequest) {
             clientId: config.clientId,
             leadId: lead.id,
             status: ConversationStatus.OPEN,
+            activePropertyId: matchedPropertyDoc ? matchedPropertyDoc.id : null,
           },
+        });
+      } else if (matchedPropertyDoc && conversation.activePropertyId !== matchedPropertyDoc.id) {
+        conversation = await tx.conversation.update({
+          where: { id: conversation.id },
+          data: { activePropertyId: matchedPropertyDoc.id },
         });
       }
 

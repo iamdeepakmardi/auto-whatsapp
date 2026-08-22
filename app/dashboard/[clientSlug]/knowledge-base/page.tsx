@@ -8,8 +8,6 @@ import {
   Trash2,
   Edit2,
   Search,
-  FileText,
-  BookOpen,
   Image as ImageIcon,
   Video,
   Upload,
@@ -21,14 +19,32 @@ import {
   Loader2,
   Zap,
   Play,
-  Film,
+  QrCode,
+  Copy,
+  Download,
+  Building2,
+  MapPin,
+  Bed,
+  Maximize,
+  ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 interface KBDoc {
   id: string;
+  propertyCode?: string | null;
   title: string;
   content: string;
+  propertyType?: string | null;
+  location?: string | null;
+  city?: string | null;
+  bhk?: number[];
+  carpetAreaSqFt?: number | null;
+  reraId?: string | null;
+  priceDisplay?: string | null;
+  priceMin?: number | null;
+  priceMax?: number | null;
+  status?: string | null;
   fileUrl?: string | null;
   imageUrls: string[];
   videoUrls: string[];
@@ -41,6 +57,7 @@ export default function KnowledgeBasePage() {
   const clientSlug = params.clientSlug as string;
 
   const [docs, setDocs] = useState<KBDoc[]>([]);
+  const [clientPhone, setClientPhone] = useState("+91 98765 43210");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -49,12 +66,25 @@ export default function KnowledgeBasePage() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [propertyCode, setPropertyCode] = useState("");
   const [content, setContent] = useState("");
+  const [propertyType, setPropertyType] = useState("APARTMENT");
+  const [location, setLocation] = useState("");
+  const [city, setCity] = useState("Kolkata");
+  const [bhk, setBhk] = useState<number[]>([2, 3]);
+  const [carpetAreaSqFt, setCarpetAreaSqFt] = useState<string>("");
+  const [reraId, setReraId] = useState("");
+  const [priceDisplay, setPriceDisplay] = useState("");
+  const [status, setStatus] = useState("UNDER_CONSTRUCTION");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [videoUrls, setVideoUrls] = useState<string[]>([]);
   const [fileSizeKB, setFileSizeKB] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  // Campaign & QR Share Modal State
+  const [shareDoc, setShareDoc] = useState<KBDoc | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Storage Upload state
   const [imageUploadingCount, setImageUploadingCount] = useState(0);
@@ -77,12 +107,21 @@ export default function KnowledgeBasePage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/clients/${clientSlug}/knowledge-base`);
-      const data = await res.json();
-      if (res.ok) {
-        setDocs(data.docs || []);
+      const [kbRes, settingsRes] = await Promise.all([
+        fetch(`/api/clients/${clientSlug}/knowledge-base`),
+        fetch(`/api/clients/${clientSlug}/settings`),
+      ]);
+
+      const kbData = await kbRes.json();
+      if (kbRes.ok) {
+        setDocs(kbData.docs || []);
       } else {
-        setError(data.error || "Failed to fetch documents");
+        setError(kbData.error || "Failed to fetch documents");
+      }
+
+      const settingsData = await settingsRes.json();
+      if (settingsRes.ok && settingsData.client?.whatsAppConfig?.displayPhone) {
+        setClientPhone(settingsData.client.whatsAppConfig.displayPhone);
       }
     } catch {
       setError("Network error. Failed to load documents.");
@@ -100,7 +139,7 @@ export default function KnowledgeBasePage() {
   const handleDelete = async (id: string) => {
     if (
       !confirm(
-        "Are you sure you want to delete this FAQ document? This will remove it from vector search immediately.",
+        "Are you sure you want to delete this property document? This will remove it from vector search immediately.",
       )
     ) {
       return;
@@ -126,7 +165,16 @@ export default function KnowledgeBasePage() {
   const handleOpenAdd = () => {
     setEditingId(null);
     setTitle("");
+    setPropertyCode(`PROP-${Math.floor(100 + Math.random() * 900)}`);
     setContent("");
+    setPropertyType("APARTMENT");
+    setLocation("New Town, Kolkata");
+    setCity("Kolkata");
+    setBhk([2, 3]);
+    setCarpetAreaSqFt("");
+    setReraId("WBRERA/P/KOL/");
+    setPriceDisplay("₹75 Lakhs - ₹1.4 Cr");
+    setStatus("UNDER_CONSTRUCTION");
     setImageUrls([]);
     setVideoUrls([]);
     setFileSizeKB(null);
@@ -137,7 +185,16 @@ export default function KnowledgeBasePage() {
   const handleOpenEdit = (doc: KBDoc) => {
     setEditingId(doc.id);
     setTitle(doc.title);
+    setPropertyCode(doc.propertyCode || "");
     setContent(doc.content);
+    setPropertyType(doc.propertyType || "APARTMENT");
+    setLocation(doc.location || "");
+    setCity(doc.city || "Kolkata");
+    setBhk(doc.bhk || [2, 3]);
+    setCarpetAreaSqFt(doc.carpetAreaSqFt ? String(doc.carpetAreaSqFt) : "");
+    setReraId(doc.reraId || "");
+    setPriceDisplay(doc.priceDisplay || "");
+    setStatus(doc.status || "UNDER_CONSTRUCTION");
     setImageUrls(doc.imageUrls || []);
     setVideoUrls(doc.videoUrls || []);
     setFileSizeKB(doc.fileSizeKB || null);
@@ -152,7 +209,16 @@ export default function KnowledgeBasePage() {
 
     const payload = {
       title,
+      propertyCode: propertyCode.trim() || null,
       content,
+      propertyType,
+      location,
+      city,
+      bhk,
+      carpetAreaSqFt: carpetAreaSqFt ? Number(carpetAreaSqFt) : null,
+      reraId: reraId.trim() || null,
+      priceDisplay: priceDisplay.trim() || null,
+      status,
       imageUrls,
       videoUrls,
       fileSizeKB,
@@ -350,6 +416,12 @@ export default function KnowledgeBasePage() {
     setVideoUrls([]);
   };
 
+  const handleCopyLink = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2500);
+  };
+
   const handleSimulateRAG = (e: React.FormEvent) => {
     e.preventDefault();
     if (!testQuery.trim()) return;
@@ -358,6 +430,7 @@ export default function KnowledgeBasePage() {
     const q = testQuery.toLowerCase().trim();
     const match = docs.find(
       (d) =>
+        (d.propertyCode && d.propertyCode.toLowerCase().includes(q)) ||
         d.title.toLowerCase().includes(q) ||
         d.content.toLowerCase().includes(q) ||
         q
@@ -372,8 +445,12 @@ export default function KnowledgeBasePage() {
 
   const filteredDocs = docs.filter(
     (doc) =>
+      (doc.propertyCode &&
+        doc.propertyCode.toLowerCase().includes(search.toLowerCase())) ||
       doc.title.toLowerCase().includes(search.toLowerCase()) ||
-      doc.content.toLowerCase().includes(search.toLowerCase()),
+      doc.content.toLowerCase().includes(search.toLowerCase()) ||
+      (doc.location &&
+        doc.location.toLowerCase().includes(search.toLowerCase())),
   );
 
   const totalImages = docs.reduce(
@@ -385,6 +462,8 @@ export default function KnowledgeBasePage() {
     0,
   );
 
+  const cleanPhone = clientPhone.replace(/[^0-9]/g, "");
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Top Header Card */}
@@ -392,39 +471,40 @@ export default function KnowledgeBasePage() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              AI Knowledge Base & FAQs
+              Property Inventory & AI Knowledge Base
             </h1>
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">
               RAG Vectorized
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Train your autonomous WhatsApp agent with property specs, brochures,
-            pricing rules, and walkthrough media.
+            Manage property listings, auto-generate Click-to-WhatsApp Facebook ad links, and train your AI sales bot.
           </p>
         </div>
 
-        <button
-          onClick={handleOpenAdd}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-blue-500/20 transition-all cursor-pointer shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add FAQ Document</span>
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            onClick={handleOpenAdd}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Property Listing</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats Summary Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
-            <BookOpen className="h-5 w-5" />
+            <Building2 className="h-5 w-5" />
           </div>
           <div>
             <div className="text-xl font-extrabold text-slate-900">
               {docs.length}
             </div>
             <div className="text-[11px] text-slate-500 font-medium">
-              Active FAQ Knowledge Docs
+              Active Property Listings
             </div>
           </div>
         </div>
@@ -438,7 +518,7 @@ export default function KnowledgeBasePage() {
               {totalImages}
             </div>
             <div className="text-[11px] text-slate-500 font-medium">
-              Attached Property Images
+              Attached High-Res Photos
             </div>
           </div>
         </div>
@@ -452,7 +532,7 @@ export default function KnowledgeBasePage() {
               {totalVideos}
             </div>
             <div className="text-[11px] text-slate-500 font-medium">
-              Walkthrough Video Assets
+              Virtual Walkthrough Videos
             </div>
           </div>
         </div>
@@ -464,18 +544,18 @@ export default function KnowledgeBasePage() {
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-blue-600" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-              RAG Knowledge Search Simulator
+              RAG Knowledge & Property Match Simulator
             </h3>
           </div>
           <span className="text-[10px] text-slate-400 font-mono">
-            Test how AI matches buyer questions
+            Test how AI matches buyer queries or Property Ref codes
           </span>
         </div>
 
         <form onSubmit={handleSimulateRAG} className="flex gap-2">
           <input
             type="text"
-            placeholder="Ask test question (e.g. What is the price of 3 BHK in Whitefield?)..."
+            placeholder="Ask test query or enter code (e.g. PROP-101 or 3 BHK near New Town)..."
             value={testQuery}
             onChange={(e) => setTestQuery(e.target.value)}
             className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 shadow-2xs"
@@ -501,7 +581,7 @@ export default function KnowledgeBasePage() {
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-blue-950 flex items-center gap-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                    Matched Document: {matchedDoc.title}
+                    Matched: {matchedDoc.title} {matchedDoc.propertyCode ? `(${matchedDoc.propertyCode})` : ""}
                   </span>
                   <span className="text-[10px] text-blue-600 font-mono">
                     High Relevance Match
@@ -512,8 +592,7 @@ export default function KnowledgeBasePage() {
                 </p>
                 {matchedDoc.imageUrls?.length > 0 && (
                   <span className="text-[10px] text-blue-700 font-semibold block pt-1">
-                    Includes {matchedDoc.imageUrls.length} auto-dispatchable
-                    media attachment(s)
+                    Includes {matchedDoc.imageUrls.length} auto-dispatchable image attachment(s)
                   </span>
                 )}
               </div>
@@ -521,8 +600,7 @@ export default function KnowledgeBasePage() {
               <div className="flex items-center gap-1.5 text-amber-700 font-medium text-[11px] bg-amber-50 p-2.5 rounded-xl border border-amber-200">
                 <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                 <span>
-                  No direct knowledge match found. The AI will use fallback
-                  system instructions or request agent assistance.
+                  No direct knowledge match found. The AI will use broad catalog discovery mode.
                 </span>
               </div>
             )}
@@ -536,7 +614,7 @@ export default function KnowledgeBasePage() {
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Search FAQs by title or content..."
+            placeholder="Search by code, project, or location..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-8 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs"
@@ -556,7 +634,7 @@ export default function KnowledgeBasePage() {
           <span className="font-bold text-slate-900">
             {filteredDocs.length}
           </span>{" "}
-          of {docs.length} documents
+          of {docs.length} properties
         </div>
       </div>
 
@@ -565,7 +643,7 @@ export default function KnowledgeBasePage() {
         <div className="flex flex-col justify-center items-center py-28 space-y-3 bg-white rounded-2xl border border-slate-200/90">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
           <span className="text-xs text-slate-500">
-            Loading AI Knowledge Base...
+            Loading Property Knowledge Base...
           </span>
         </div>
       ) : error ? (
@@ -575,14 +653,13 @@ export default function KnowledgeBasePage() {
       ) : filteredDocs.length === 0 ? (
         <div className="text-center py-24 bg-white rounded-2xl border border-slate-200/90 space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
-            <BookOpen className="h-6 w-6" />
+            <Building2 className="h-6 w-6" />
           </div>
           <h3 className="text-sm font-bold text-slate-900">
-            No FAQ Documents Found
+            No Properties Found
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Click &quot;Add FAQ Document&quot; above to add project
-            descriptions, pricing sheets, or floorplans.
+            Click &quot;Add Property Listing&quot; to publish your first property and generate WhatsApp marketing links.
           </p>
         </div>
       ) : (
@@ -593,24 +670,62 @@ export default function KnowledgeBasePage() {
               className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div className="space-y-3">
+                {/* Header with Title and Property Code */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
-                      <FileText className="h-4 w-4" />
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {doc.propertyCode && (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                          {doc.propertyCode}
+                        </span>
+                      )}
+                      {doc.status && (
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                          {doc.status.replace(/_/g, " ")}
+                        </span>
+                      )}
+                      {doc.reraId && (
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-0.5">
+                          <ShieldCheck className="h-2.5 w-2.5" />
+                          {doc.reraId}
+                        </span>
+                      )}
                     </div>
-                    <h3 className="font-bold text-xs text-slate-900 truncate">
+                    <h3 className="font-bold text-sm text-slate-900 truncate">
                       {doc.title}
                     </h3>
                   </div>
 
-                  {doc.fileSizeKB && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                      {doc.fileSizeKB} KB
+                  {doc.priceDisplay && (
+                    <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl shrink-0">
+                      {doc.priceDisplay}
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed line-clamp-4 whitespace-pre-wrap">
+                {/* Property Specs Pill Bar */}
+                <div className="flex items-center gap-3 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 p-2 rounded-xl">
+                  {(doc.location || doc.city) && (
+                    <div className="flex items-center gap-1 truncate">
+                      <MapPin className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                      <span className="truncate">{[doc.location, doc.city].filter(Boolean).join(", ")}</span>
+                    </div>
+                  )}
+                  {doc.bhk && doc.bhk.length > 0 && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Bed className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                      <span>{doc.bhk.join(", ")} BHK</span>
+                    </div>
+                  )}
+                  {doc.carpetAreaSqFt && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Maximize className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                      <span>{doc.carpetAreaSqFt} sq.ft</span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-3 whitespace-pre-wrap">
                   {doc.content}
                 </p>
 
@@ -644,8 +759,7 @@ export default function KnowledgeBasePage() {
                         </div>
                         <span className="text-[10px] text-slate-500 font-medium mt-1 flex items-center gap-1">
                           <ImageIcon className="h-3 w-3 text-slate-400" />
-                          {doc.imageUrls.length} Image
-                          {doc.imageUrls.length > 1 ? "s" : ""} attached
+                          {doc.imageUrls.length} Photo{doc.imageUrls.length > 1 ? "s" : ""} attached
                         </span>
                       </div>
                     )}
@@ -668,11 +782,6 @@ export default function KnowledgeBasePage() {
                             </button>
                           ))}
                         </div>
-                        <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1">
-                          <Film className="h-3 w-3 text-violet-400" />
-                          {doc.videoUrls.length} Walkthrough Video
-                          {doc.videoUrls.length > 1 ? "s" : ""} attached
-                        </span>
                       </div>
                     )}
                   </div>
@@ -681,9 +790,14 @@ export default function KnowledgeBasePage() {
 
               {/* Action Buttons */}
               <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between text-xs">
-                <span className="text-[10px] text-slate-400">
-                  Updated {new Date(doc.createdAt).toLocaleDateString()}
-                </span>
+                <button
+                  onClick={() => setShareDoc(doc)}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Ad & QR Links</span>
+                </button>
+
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleOpenEdit(doc)}
@@ -697,7 +811,6 @@ export default function KnowledgeBasePage() {
                     className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Delete</span>
                   </button>
                 </div>
               </div>
@@ -706,16 +819,110 @@ export default function KnowledgeBasePage() {
         </div>
       )}
 
-      {/* ------------------- MODAL: ADD / EDIT FAQ ------------------- */}
+      {/* ------------------- MODAL: CAMPAIGN & QR SHARE ------------------- */}
+      {shareDoc && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <QrCode className="h-4 w-4 text-emerald-600" />
+                  <span>Ad Campaign Links & QR Generator</span>
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {shareDoc.title} ({shareDoc.propertyCode || shareDoc.id})
+                </p>
+              </div>
+              <button
+                onClick={() => setShareDoc(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {(() => {
+              const refCode = shareDoc.propertyCode || shareDoc.id;
+              const waText = encodeURIComponent(
+                `Hi! I am interested in ${shareDoc.title} (Ref: ${refCode}). Please send details.`,
+              );
+              const waDirectUrl = `https://wa.me/${cleanPhone}?text=${waText}`;
+              const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
+                waDirectUrl,
+              )}`;
+
+              return (
+                <div className="space-y-4">
+                  {/* 1. Click-to-WhatsApp (wa.me) URL */}
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                      WhatsApp Direct Chat Link (For Facebook & Instagram Ads)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={waDirectUrl}
+                        className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 select-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCopyLink(waDirectUrl, "wa")}
+                        className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                      >
+                        {copiedKey === "wa" ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>{copiedKey === "wa" ? "Copied!" : "Copy Link"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* QR Code Preview Box */}
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrImageUrl}
+                      alt="Property QR Code"
+                      className="w-32 h-32 rounded-xl bg-white p-2 border border-slate-200 shadow-sm shrink-0"
+                    />
+                    <div className="space-y-2 text-center sm:text-left">
+                      <span className="text-xs font-bold text-slate-900 block">
+                        Printable WhatsApp Direct QR Code
+                      </span>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        Place this QR code on site office hoardings, newspaper ads, and marketing flyers. Scanning opens WhatsApp directly with the property reference.
+                      </p>
+                      <a
+                        href={qrImageUrl}
+                        target="_blank"
+                        download={`QR_${refCode}.png`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
+                      >
+                        <Download className="h-3 w-3" />
+                        <span>Open / Save High-Res QR</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* ------------------- MODAL: ADD / EDIT PROPERTY ------------------- */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-blue-600" />
+                <Building2 className="h-4 w-4 text-blue-600" />
                 {editingId
-                  ? "Edit KB FAQ Document"
-                  : "Add FAQ Knowledge Document"}
+                  ? "Edit Property Listing"
+                  : "Add New Property Listing"}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -732,28 +939,131 @@ export default function KnowledgeBasePage() {
             )}
 
             <form onSubmit={handleSaveDoc} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  FAQ Title / Property Topic *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Prestige High Fields - Pricing, Floorplans & Amenities"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-semibold"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Property / Project Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Acme Green Heights"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Property Ref Code
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="PROP-101"
+                    value={propertyCode}
+                    onChange={(e) => setPropertyCode(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono uppercase"
+                  />
+                </div>
+              </div>
+
+              {/* Property Specs Row */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Property Type
+                  </label>
+                  <select
+                    value={propertyType}
+                    onChange={(e) => setPropertyType(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
+                  >
+                    <option value="APARTMENT">Apartment</option>
+                    <option value="VILLA">Villa / Bungalow</option>
+                    <option value="PENTHOUSE">Penthouse</option>
+                    <option value="COMMERCIAL">Commercial</option>
+                    <option value="PLOT">Plot / Land</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Price Display
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="₹75L - ₹1.4 Cr"
+                    value={priceDisplay}
+                    onChange={(e) => setPriceDisplay(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-semibold text-emerald-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Carpet Area (sq ft)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="1250"
+                    value={carpetAreaSqFt}
+                    onChange={(e) => setCarpetAreaSqFt(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
+                  >
+                    <option value="UNDER_CONSTRUCTION">Under Construction</option>
+                    <option value="READY_TO_MOVE">Ready to Move</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Location & Landmark
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Action Area II, New Town"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    WBRERA Registration Number
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. WBRERA/P/KOL/2023/000123"
+                    value={reraId}
+                    onChange={(e) => setReraId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono text-purple-700"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Knowledge Body & Details *
+                  Full Project Specifications & Highlights *
                 </label>
                 <textarea
                   required
-                  rows={6}
-                  placeholder="Enter detailed facts, prices, floor plans, location benefits, possession dates, or payment plans. This content will be vectorized for AI retrieval."
+                  rows={5}
+                  placeholder="Enter detailed facts, prices, payment plans, floor plans, amenities, and possession schedules. This content is vectorized for AI responses."
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono leading-relaxed resize-none"
@@ -764,10 +1074,10 @@ export default function KnowledgeBasePage() {
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Attached Media Assets (Multi-upload)
+                    Attached Photos & Walkthrough Videos
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    Dispatched automatically when buyers ask for photos/videos
+                    Dispatched automatically on WhatsApp
                   </span>
                 </div>
 
@@ -817,10 +1127,10 @@ export default function KnowledgeBasePage() {
                       <span className="text-xs font-semibold text-slate-700">
                         {imageUploadingCount > 0
                           ? `Uploading ${imageUploadingCount} Image(s)...`
-                          : "Upload Images (Multi-select)"}
+                          : "Upload Photos (Multi-select)"}
                       </span>
                       <span className="text-[10px] text-slate-400 mt-0.5">
-                        Select multiple PNG, JPG, WebP (up to 15MB each)
+                        PNG, JPG, WebP (up to 15MB each)
                       </span>
                     </label>
                   </div>
@@ -869,10 +1179,10 @@ export default function KnowledgeBasePage() {
                       <span className="text-xs font-semibold text-slate-700">
                         {videoUploadingCount > 0
                           ? `Uploading ${videoUploadingCount} Video(s)...`
-                          : "Upload Videos (Multi-select)"}
+                          : "Upload Walkthrough Videos"}
                       </span>
                       <span className="text-[10px] text-slate-400 mt-0.5">
-                        Select multiple MP4, MOV, WebM (up to 60MB each)
+                        MP4, MOV, WebM (up to 60MB each)
                       </span>
                     </label>
                   </div>
@@ -884,7 +1194,7 @@ export default function KnowledgeBasePage() {
                     <div className="flex items-center justify-between">
                       <p className="text-[10px] font-bold text-slate-700 flex items-center gap-1.5">
                         <ImageIcon className="h-3 w-3 text-blue-600" />
-                        Uploaded Images ({imageUrls.length}):
+                        Uploaded Photos ({imageUrls.length}):
                       </p>
                       {imageUrls.length > 1 && (
                         <button
@@ -892,7 +1202,7 @@ export default function KnowledgeBasePage() {
                           onClick={handleClearAllImages}
                           className="text-[10px] font-semibold text-red-600 hover:text-red-700 transition-colors"
                         >
-                          Clear All Images
+                          Clear All
                         </button>
                       )}
                     </div>
@@ -915,7 +1225,6 @@ export default function KnowledgeBasePage() {
                                 setPreviewMedia({ type: "image", url })
                               }
                               className="p-1 bg-white/90 text-slate-900 rounded-lg hover:bg-white transition-colors cursor-pointer"
-                              title="Preview full size"
                             >
                               <Eye className="h-3 w-3" />
                             </button>
@@ -923,7 +1232,6 @@ export default function KnowledgeBasePage() {
                               type="button"
                               onClick={() => handleRemoveImage(url)}
                               className="p-1 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors cursor-pointer"
-                              title="Remove image"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -1006,11 +1314,11 @@ export default function KnowledgeBasePage() {
                   disabled={
                     saving || imageUploadingCount > 0 || videoUploadingCount > 0
                   }
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 flex items-center gap-2"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 flex items-center gap-2 cursor-pointer"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>
-                    {saving ? "Saving Document..." : "Save Knowledge Doc"}
+                    {saving ? "Saving Property..." : "Save Property"}
                   </span>
                 </button>
               </div>
@@ -1019,7 +1327,7 @@ export default function KnowledgeBasePage() {
         </div>
       )}
 
-      {/* ------------------- UNIFIED LIGHTBOX MEDIA PREVIEW (IMAGES & VIDEOS) ------------------- */}
+      {/* ------------------- UNIFIED LIGHTBOX MEDIA PREVIEW ------------------- */}
       {previewMedia && (
         <div
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"

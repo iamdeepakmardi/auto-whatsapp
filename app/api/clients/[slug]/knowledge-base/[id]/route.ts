@@ -108,6 +108,7 @@ export async function PUT(
     const { client, doc } = res;
     const body = await request.json();
     const {
+      propertyCode,
       title,
       content,
       fileUrl,
@@ -118,6 +119,8 @@ export async function PUT(
       location,
       city,
       bhk,
+      carpetAreaSqFt,
+      reraId,
       priceMin,
       priceMax,
       priceDisplay,
@@ -173,12 +176,12 @@ export async function PUT(
       const embeddingText = buildPropertyEmbeddingText({
         title,
         content,
-        propertyType: propertyType !== undefined ? propertyType : doc.propertyType,
-        location: location !== undefined ? location : doc.location,
-        city: city !== undefined ? city : doc.city,
+        propertyType: propertyType || doc.propertyType,
+        location: location || doc.location,
+        city: city || doc.city,
         bhk: Array.isArray(bhk) ? bhk : doc.bhk,
-        priceDisplay: priceDisplay !== undefined ? priceDisplay : doc.priceDisplay,
-        status: status !== undefined ? status : doc.status,
+        priceDisplay: priceDisplay || doc.priceDisplay,
+        status: status || doc.status,
         metadata: metadata !== undefined ? metadata : (doc.metadata as Record<string, unknown>),
       });
       embeddingVector = await getEmbedding(embeddingText);
@@ -193,16 +196,30 @@ export async function PUT(
     const updated = await prisma.knowledgeBaseDoc.update({
       where: { id },
       data: {
+        propertyCode: propertyCode ? String(propertyCode).trim() : null,
         title,
         content,
-        propertyType: propertyType !== undefined ? propertyType : doc.propertyType,
-        location: location !== undefined ? location : doc.location,
-        city: city !== undefined ? city : doc.city,
+        propertyType: propertyType || null,
+        location: location || null,
+        city: city || null,
         bhk: Array.isArray(bhk) ? bhk : doc.bhk,
-        priceMin: priceMin !== undefined ? Number(priceMin) : doc.priceMin,
-        priceMax: priceMax !== undefined ? Number(priceMax) : doc.priceMax,
-        priceDisplay: priceDisplay !== undefined ? priceDisplay : doc.priceDisplay,
-        status: status !== undefined ? status : doc.status,
+        carpetAreaSqFt:
+          carpetAreaSqFt !== undefined &&
+          carpetAreaSqFt !== null &&
+          carpetAreaSqFt !== ""
+            ? Number(carpetAreaSqFt)
+            : null,
+        reraId: reraId ? String(reraId).trim() : null,
+        priceMin:
+          priceMin !== undefined && priceMin !== null && priceMin !== ""
+            ? Number(priceMin)
+            : null,
+        priceMax:
+          priceMax !== undefined && priceMax !== null && priceMax !== ""
+            ? Number(priceMax)
+            : null,
+        priceDisplay: priceDisplay ? String(priceDisplay).trim() : null,
+        status: status || null,
         metadata: metadata !== undefined ? metadata : doc.metadata,
         fileUrl: fileUrl || null,
         imageUrls: imageUrls || [],
