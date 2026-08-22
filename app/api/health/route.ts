@@ -20,6 +20,7 @@ export async function GET() {
         status: "error",
         database: "disconnected",
         error: err.message,
+        stack: err.stack,
       },
       { status: 500 },
     );

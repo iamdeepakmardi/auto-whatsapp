@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "auto-whatsapp",
   "main": ".open-next/worker.js",
-  "compatibility_date": "2024-09-23",
+  "compatibility_date": "2025-05-05",
   "compatibility_flags": [
     "nodejs_compat"
   ],
@@ -10,6 +10,16 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "routes": [
+    {
+      "pattern": "heirviewhq.com/*",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.heirviewhq.com/*",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "enabled": true
   }
