@@ -12,11 +12,11 @@
   },
   "routes": [
     {
-      "pattern": "heirviewhq.com/*",
+      "pattern": "heirviewhq.com",
       "custom_domain": true
     },
     {
-      "pattern": "www.heirviewhq.com/*",
+      "pattern": "www.heirviewhq.com",
       "custom_domain": true
     }
   ],
