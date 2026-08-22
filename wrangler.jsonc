@@ -18,6 +18,10 @@
     {
       "pattern": "www.heirviewhq.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "admin.heirviewhq.com",
+      "custom_domain": true
     }
   ],
   "observability": {
