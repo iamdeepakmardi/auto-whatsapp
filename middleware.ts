@@ -9,6 +9,16 @@ export async function middleware(request: NextRequest) {
     secret: process.env.NEXTAUTH_SECRET,
   });
 
+  const isLocal = host.includes("localhost") || host.includes("127.0.0.1");
+  const proto = request.headers.get("x-forwarded-proto");
+
+  // Force HTTPS in production to prevent cookie rejection and insecure logins
+  if (!isLocal && proto === "http") {
+    const httpsUrl = new URL(request.url);
+    httpsUrl.protocol = "https:";
+    return NextResponse.redirect(httpsUrl, 301);
+  }
+
   const isAdminDomain =
     host.startsWith("admin.") ||
     host.startsWith("admin-localhost");
