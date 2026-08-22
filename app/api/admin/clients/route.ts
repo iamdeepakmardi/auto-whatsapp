@@ -1,25 +1,15 @@
 // app/api/admin/clients/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { verifySuperAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import * as bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
 
-// Helper to check super-admin auth
-async function checkSuperAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "SUPER_ADMIN") {
-    return false;
-  }
-  return true;
-}
 
 // GET: List all clients with user/lead counts
-export async function GET() {
-  if (!(await checkSuperAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function GET(request: NextRequest) {
+  const { errorResponse } = await verifySuperAdminSession(request);
+  if (errorResponse) return errorResponse;
 
   try {
     const clients = await prisma.client.findMany({
@@ -44,9 +34,8 @@ export async function GET() {
 
 // POST: Create a new client and its admin user atomically
 export async function POST(request: NextRequest) {
-  if (!(await checkSuperAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { errorResponse } = await verifySuperAdminSession(request);
+  if (errorResponse) return errorResponse;
 
   try {
     const body = await request.json();

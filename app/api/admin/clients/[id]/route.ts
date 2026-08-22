@@ -1,16 +1,7 @@
 // app/api/admin/clients/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { verifySuperAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-
-async function checkSuperAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "SUPER_ADMIN") {
-    return false;
-  }
-  return true;
-}
 
 // GET: Fetch client details
 export async function GET(
@@ -18,9 +9,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  if (!(await checkSuperAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { errorResponse } = await verifySuperAdminSession(request);
+  if (errorResponse) return errorResponse;
 
   try {
     const client = await prisma.client.findUnique({
@@ -55,9 +45,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  if (!(await checkSuperAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { errorResponse: putError } = await verifySuperAdminSession(request);
+  if (putError) return putError;
+
 
   try {
     const body = await request.json();
@@ -161,9 +151,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  if (!(await checkSuperAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { errorResponse: delError } = await verifySuperAdminSession(request);
+  if (delError) return delError;
+
 
   try {
     await prisma.client.delete({

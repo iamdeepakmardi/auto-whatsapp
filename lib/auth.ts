@@ -1,8 +1,9 @@
-import { AuthOptions, getServerSession, User } from "next-auth";
+import { AuthOptions, User } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { getToken } from "next-auth/jwt";
 import { prisma } from "./db";
 import * as bcrypt from "bcryptjs";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const authOptions: AuthOptions = {
   providers: [
@@ -90,13 +91,29 @@ export const authOptions: AuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
 };
 
+/**
+ * Read the JWT token directly from the request cookie.
+ *
+ * IMPORTANT: Do NOT use getServerSession() in Cloudflare Workers route handlers.
+ * getServerSession() makes an internal HTTP fetch to /api/auth/session, but a
+ * Cloudflare Worker cannot call itself — the request hangs until the runtime
+ * kills it with a CPU timeout error.
+ *
+ * getToken() reads the JWT from the cookie directly with no network call.
+ */
+async function getSessionToken(request: Request) {
+  return getToken({
+    req: request as NextRequest,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+}
+
 export async function verifySession(
   request: Request,
   allowedClientSlug?: string,
 ) {
-  void request;
-  const session = await getServerSession(authOptions);
-  if (!session) {
+  const token = await getSessionToken(request);
+  if (!token) {
     return {
       errorResponse: NextResponse.json(
         { error: "Unauthorized" },
@@ -107,8 +124,8 @@ export async function verifySession(
   }
   if (allowedClientSlug) {
     if (
-      session.user.role !== "SUPER_ADMIN" &&
-      session.user.clientSlug !== allowedClientSlug
+      token.role !== "SUPER_ADMIN" &&
+      token.clientSlug !== allowedClientSlug
     ) {
       return {
         errorResponse: NextResponse.json(
@@ -119,13 +136,25 @@ export async function verifySession(
       };
     }
   }
-  return { errorResponse: null, session };
+  // Return a session-shaped object from the token so callers don't need changes
+  return {
+    errorResponse: null,
+    session: {
+      user: {
+        id: token.id as string,
+        name: token.name as string,
+        email: token.email as string,
+        role: token.role as string,
+        clientId: token.clientId as string | null,
+        clientSlug: token.clientSlug as string | null,
+      },
+    },
+  };
 }
 
 export async function verifySuperAdminSession(request: Request) {
-  void request;
-  const session = await getServerSession(authOptions);
-  if (!session) {
+  const token = await getSessionToken(request);
+  if (!token) {
     return {
       errorResponse: NextResponse.json(
         { error: "Unauthorized" },
@@ -134,11 +163,26 @@ export async function verifySuperAdminSession(request: Request) {
       session: null,
     };
   }
-  if (session.user.role !== "SUPER_ADMIN") {
+  if (token.role !== "SUPER_ADMIN") {
     return {
       errorResponse: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
       session: null,
     };
   }
-  return { errorResponse: null, session };
+  return {
+    errorResponse: null,
+    session: {
+      user: {
+        id: token.id as string,
+        name: token.name as string,
+        email: token.email as string,
+        role: token.role as string,
+        clientId: token.clientId as string | null,
+        clientSlug: token.clientSlug as string | null,
+      },
+    },
+  };
 }
+
+
+
