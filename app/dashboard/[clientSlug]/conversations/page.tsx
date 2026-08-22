@@ -211,27 +211,42 @@ export default function ConversationsPage() {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "messages",
-          filter: `conversation_id=eq.${selectedConvoId}`,
         },
         (payload) => {
-          const newMsg: Message = {
-            id: payload.new.id,
-            conversationId: payload.new.conversation_id,
-            direction: payload.new.direction,
-            sender: payload.new.sender,
-            body: payload.new.body,
-            timestamp: payload.new.timestamp || payload.new.created_at,
-            waMessageId: payload.new.wa_message_id,
-            mediaUrl: payload.new.media_url,
-            mediaType: payload.new.media_type,
+          const raw = payload.new as Record<string, unknown>;
+          if (!raw) return;
+
+          const msgConvoId = raw.conversationId || raw.conversation_id;
+          if (msgConvoId !== selectedConvoId) return;
+
+          const updatedMsg: Message = {
+            id: String(raw.id),
+            conversationId: String(msgConvoId),
+            direction: raw.direction as "IN" | "OUT",
+            sender: raw.sender as "AI" | "AGENT" | "SYSTEM",
+            body: String(raw.body || ""),
+            timestamp: String(raw.timestamp || raw.created_at || new Date().toISOString()),
+            waMessageId: (raw.waMessageId || raw.wa_message_id || null) as string | null,
+            isRead: Boolean(raw.isRead ?? raw.is_read ?? false),
+            deliveredAt: (raw.deliveredAt || raw.delivered_at || null) as string | null,
+            readAt: (raw.readAt || raw.read_at || null) as string | null,
+            mediaUrl: (raw.mediaUrl || raw.media_url || null) as string | null,
+            mediaType: (raw.mediaType || raw.media_type || null) as string | null,
           };
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === newMsg.id)) return prev;
-            return [...prev, newMsg];
-          });
+
+          if (payload.eventType === "INSERT") {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === updatedMsg.id)) return prev;
+              return [...prev, updatedMsg];
+            });
+          } else if (payload.eventType === "UPDATE") {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === updatedMsg.id ? { ...m, ...updatedMsg } : m)),
+            );
+          }
         },
       )
       .subscribe();
