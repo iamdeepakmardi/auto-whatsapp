@@ -16,16 +16,16 @@ export default function DashboardError({
   }, [error]);
 
   return (
-    <div className="flex h-[75vh] w-full flex-col items-center justify-center bg-slate-50/50 dark:bg-[#09090b] px-4 text-center">
-      <div className="max-w-md p-8 rounded-3xl bg-white dark:bg-zinc-900/80 border border-slate-200/90 dark:border-zinc-800/80 shadow-md space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 flex items-center justify-center mx-auto">
+    <div className="flex h-[75vh] w-full flex-col items-center justify-center bg-transparent px-4 text-center">
+      <div className="max-w-md p-8 rounded-3xl bg-white border border-slate-200/90 shadow-md space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 border border-red-200 flex items-center justify-center mx-auto">
           <AlertCircle className="h-6 w-6" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
             Workspace Connection Error
           </h2>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">
+          <p className="text-xs text-slate-500">
             An issue occurred while loading this section. Please verify your
             connection or click below to retry.
           </p>
