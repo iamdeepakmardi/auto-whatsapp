@@ -85,15 +85,13 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const {
-      name,
-      agentName,
-      primaryColor,
-      aiModel,
-      aiSystemPrompt, // Add custom system prompt extraction
-      whatsAppConfig,
-      googleSheetSync,
-    } = body;
+    const name = body.name;
+    const agentName = body.agentName;
+    const primaryColor = body.primaryColor;
+    const aiModel = body.aiModel || body.model;
+    const aiSystemPrompt = body.aiSystemPrompt !== undefined ? body.aiSystemPrompt : body.systemPrompt;
+    const whatsAppConfig = body.whatsAppConfig || body.whatsappConfig;
+    const googleSheetSync = body.googleSheetSync || body.sheetSync;
 
     // Perform updates atomically in a transaction
     const updatedClient = await prisma.$transaction(async (tx) => {

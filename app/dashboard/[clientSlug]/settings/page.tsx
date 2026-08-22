@@ -50,14 +50,18 @@ interface ClientData {
   name: string;
   slug: string;
   primaryColor: string;
-  systemPrompt: string;
+  systemPrompt?: string;
+  aiSystemPrompt?: string;
   agentName: string;
-  model: string;
+  model?: string;
+  aiModel?: string;
   plan: string;
   storageUsedMB?: number;
   maxStorageMB?: number;
-  whatsappConfig: WhatsAppConfig | null;
-  sheetSyncs: SheetSync[];
+  whatsappConfig?: WhatsAppConfig | null;
+  whatsAppConfig?: WhatsAppConfig | null;
+  sheetSyncs?: SheetSync[];
+  googleSheetSyncs?: SheetSync[];
 }
 
 interface Agent {
@@ -182,30 +186,32 @@ export default function SettingsPage() {
       const data = await res.json();
       if (res.ok) {
         setClient(data.client);
-        setPrompt(data.client.systemPrompt || "");
+        setPrompt(data.client.aiSystemPrompt || data.client.systemPrompt || "");
         setAgentName(data.client.agentName || "Priya");
-        setModel(data.client.model || "gpt-oss-120b");
+        setModel(data.client.aiModel || data.client.model || "gpt-oss-120b");
         setPrimaryColor(data.client.primaryColor || "#3b82f6");
         setWorkspaceName(data.client.name || "");
 
-        if (data.client.whatsappConfig) {
-          setPhoneId(data.client.whatsappConfig.phoneNumberId || "");
-          setWabaId(data.client.whatsappConfig.wabaId || "");
-          setDisplayPhone(data.client.whatsappConfig.displayPhone || "");
-          setGreeting(data.client.whatsappConfig.greetingTemplate || "");
-          setWebhookSecret(data.client.whatsappConfig.webhookSecret || "");
+        const wa = data.client.whatsAppConfig || data.client.whatsappConfig;
+        if (wa) {
+          setPhoneId(wa.phoneNumberId || "");
+          setWabaId(wa.wabaId || "");
+          setDisplayPhone(wa.displayPhone || "");
+          setGreeting(wa.greetingTemplate || "");
+          setWebhookSecret(wa.webhookSecret || "");
         }
 
-        if (data.client.sheetSyncs && data.client.sheetSyncs.length > 0) {
-          const s = data.client.sheetSyncs[0];
+        const sheets = data.client.googleSheetSyncs || data.client.sheetSyncs;
+        if (sheets && sheets.length > 0) {
+          const s = sheets[0];
           setSheetId(s.sheetId);
           setSheetName(s.sheetName);
           setPollInterval(s.pollIntervalMinutes);
           if (s.columnMapping) {
-            setNameCol(s.columnMapping.nameIndex ?? 0);
-            setPhoneCol(s.columnMapping.phoneIndex ?? 1);
-            setEmailCol(s.columnMapping.emailIndex ?? 2);
-            setNotesCol(s.columnMapping.notesIndex ?? 3);
+            setNameCol(s.columnMapping.nameIndex ?? s.columnMapping.name ?? 0);
+            setPhoneCol(s.columnMapping.phoneIndex ?? s.columnMapping.phone ?? 1);
+            setEmailCol(s.columnMapping.emailIndex ?? s.columnMapping.email ?? 2);
+            setNotesCol(s.columnMapping.notesIndex ?? s.columnMapping.notes ?? 3);
           }
         }
 
@@ -379,22 +385,26 @@ export default function SettingsPage() {
     setSaving(true);
     setError(null);
     setSuccess(false);
-
     try {
+      const waPayload = {
+        phoneNumberId: phoneId,
+        wabaId,
+        displayPhone,
+        accessToken: metaToken || undefined,
+        greetingTemplate: greeting,
+        webhookSecret: webhookSecret || undefined,
+      };
+
       const payload: Record<string, unknown> = {
         name: workspaceName,
         systemPrompt: prompt,
+        aiSystemPrompt: prompt,
         agentName,
         model,
+        aiModel: model,
         primaryColor,
-        whatsappConfig: {
-          phoneNumberId: phoneId,
-          wabaId,
-          displayPhone,
-          accessToken: metaToken || undefined,
-          greetingTemplate: greeting,
-          webhookSecret: webhookSecret || undefined,
-        },
+        whatsAppConfig: waPayload,
+        whatsappConfig: waPayload,
       };
 
       if (sheetId) {
