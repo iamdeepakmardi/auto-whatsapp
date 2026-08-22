@@ -116,10 +116,10 @@ export default function DashboardLayout({
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-500 selection:text-white">
+    <div className="h-screen flex flex-col md:flex-row bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-500 selection:text-white overflow-hidden">
       {/* Sidebar Desktop */}
-      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-slate-200/90 z-30 shrink-0 shadow-xs">
-        <div className="p-5 flex flex-col justify-between h-full">
+      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-slate-200/90 z-30 shrink-0 shadow-xs h-full">
+        <div className="p-5 flex flex-col justify-between h-full overflow-y-auto">
           <div>
             {/* Workspace Brand Box */}
             <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 mb-6 shadow-xs">
