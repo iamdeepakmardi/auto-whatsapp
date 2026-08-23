@@ -47,6 +47,37 @@ enum MessageSender {
   SYSTEM
 }
 
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_CLIENT
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketCategory {
+  TECHNICAL
+  WHATSAPP_API
+  BILLING
+  FEATURE_REQUEST
+  BUG
+  ACCOUNT_ACCESS
+  OTHER
+}
+
+enum TicketSenderType {
+  CLIENT
+  ADMIN
+  SYSTEM
+}
+
 // ─────────────────────────────────────────────
 // CLIENT (Tenant) — includes admin quota fields
 // ─────────────────────────────────────────────
@@ -96,6 +127,7 @@ model Client {
   calendarConfig     CalendarConfig?
   scheduledMeetings  ScheduledMeeting[]
   campaigns          Campaign[]
+  supportTickets     SupportTicket[]
 
   @@map("clients")
 }
@@ -119,6 +151,9 @@ model User {
   // Relations
   client           Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   agentAssignments AgentAssignment[]
+  ticketsCreated   SupportTicket[]  @relation("TicketsCreated")
+  ticketsAssigned  SupportTicket[]  @relation("TicketsAssigned")
+  ticketMessages   TicketMessage[]
 
   @@map("users")
 }
@@ -366,3 +401,58 @@ model Campaign {
 
   @@map("campaigns")
 }
+
+// ─────────────────────────────────────────────
+// SUPPORT TICKET
+// ─────────────────────────────────────────────
+
+model SupportTicket {
+  id            String         @id @default(cuid())
+  ticketNumber  Int            @default(autoincrement())
+  clientId      String
+  createdById   String
+  assignedToId  String?
+  subject       String
+  description   String
+  status        TicketStatus   @default(OPEN)
+  priority      TicketPriority @default(MEDIUM)
+  category      TicketCategory @default(TECHNICAL)
+  lastRepliedAt DateTime?
+  resolvedAt    DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdBy  User            @relation("TicketsCreated", fields: [createdById], references: [id], onDelete: Cascade)
+  assignedTo User?           @relation("TicketsAssigned", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages   TicketMessage[]
+
+  @@index([clientId, status])
+  @@index([status, priority])
+  @@map("support_tickets")
+}
+
+// ─────────────────────────────────────────────
+// TICKET MESSAGE
+// ─────────────────────────────────────────────
+
+model TicketMessage {
+  id             String           @id @default(cuid())
+  ticketId       String
+  senderId       String
+  senderType     TicketSenderType @default(CLIENT)
+  message        String
+  isInternalNote Boolean          @default(false)
+  attachments    String[]         @default([])
+  createdAt      DateTime         @default(now())
+
+  // Relations
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
+}
+

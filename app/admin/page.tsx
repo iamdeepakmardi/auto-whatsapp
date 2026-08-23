@@ -2,12 +2,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
 import Link from "next/link";
 import {
   Building2,
   Plus,
-  LogOut,
   Settings,
   X,
 } from "lucide-react";
@@ -123,56 +121,25 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans antialiased">
-      {/* Header */}
-      <nav className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-2xs">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex justify-between h-16 items-center">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-8 bg-blue-600 rounded-xl flex items-center justify-center font-bold text-xs text-white shadow-xs">
-                AW
-              </div>
-              <div>
-                <span className="text-sm font-bold tracking-tight text-slate-900">
-                  AutoWhatsApp Admin Panel
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 tracking-wider">
-                Super Admin
-              </span>
-              <button
-                onClick={() => signOut({ callbackUrl: "/login" })}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Logout</span>
-              </button>
-            </div>
-          </div>
+    <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
+      {/* Page Header */}
+      <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Client Workspaces
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Manage client tenant accounts, feature flags, quotas, and service profiles.
+          </p>
         </div>
-      </nav>
-
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              Broker Client Tenants
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Manage client organizations, quotas, feature sets, and service profiles.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Create Client</span>
-          </button>
-        </div>
+        <button
+          onClick={() => setShowModal(true)}
+          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Create Workspace</span>
+        </button>
+      </div>
 
         {loading ? (
           <div className="flex justify-center items-center py-24">
@@ -290,7 +257,6 @@ export default function AdminDashboard() {
             ))}
           </div>
         )}
-      </div>
 
       {/* Creation Modal */}
       {showModal && (

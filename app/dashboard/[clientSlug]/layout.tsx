@@ -21,6 +21,7 @@ import {
   Megaphone,
   ShieldAlert,
   AlertTriangle,
+  LifeBuoy,
 } from "lucide-react";
 
 export default function DashboardLayout({
@@ -179,6 +180,12 @@ export default function DashboardLayout({
       href: `/dashboard/${clientSlug}/knowledge-base`,
       icon: BookOpen,
       description: "AI FAQs & media vector hub",
+    },
+    {
+      name: "Support & Help",
+      href: `/dashboard/${clientSlug}/tickets`,
+      icon: LifeBuoy,
+      description: "Help desk & support tickets",
     },
     {
       name: "Settings",
