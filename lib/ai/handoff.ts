@@ -5,8 +5,10 @@ const HANDOFF_KEYWORDS = [
   "speak to human",
   "speak to agent",
   "connect to agent",
+  "connect with agent",
   "human agent",
   "talk to person",
+  "speak to person",
   "call me",
   "phone call",
   "urgent",
@@ -15,17 +17,14 @@ const HANDOFF_KEYWORDS = [
   "are you a bot",
   "are you ai",
   "want to call",
-  "meeting",
-  "site visit",
-  "schedule a visit",
   "talk to owner",
-  "need help",
   "real person",
-  "hindi", // keyword example triggers if they request voice/agent
+  "human representative",
+  "speak with someone",
+  "talk to someone",
   "representative",
   "manager",
   "executive",
-  "appointment",
 ];
 
 /**

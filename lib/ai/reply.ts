@@ -20,6 +20,19 @@ interface GenerateReplyParams {
   leadNotes?: string | null;
 }
 
+interface GroqChatCompletionResponse {
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+    };
+  }>;
+  error?: {
+    code?: string;
+    message?: string;
+    type?: string;
+  };
+}
+
 /**
  * Sends prompt and context to Groq API and returns generated reply text.
  */
@@ -226,7 +239,33 @@ CALENDAR SCHEDULING:
       body: JSON.stringify(requestPayload),
     });
 
-    let data = await response.json();
+    let data: GroqChatCompletionResponse = {};
+    try {
+      data = (await response.json()) as GroqChatCompletionResponse;
+    } catch {
+      data = {};
+    }
+
+    // Fallback directly to Groq API if Cloudflare AI Gateway fails or returns an error
+    if (!response.ok && url.includes("gateway.ai.cloudflare.com")) {
+      console.warn(
+        `⚠️ Cloudflare AI Gateway returned ${response.status}. Falling back directly to Groq API...`,
+      );
+      const directGroqUrl = "https://api.groq.com/openai/v1/chat/completions";
+      response = await fetch(directGroqUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${GROQ_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestPayload),
+      });
+      try {
+        data = (await response.json()) as GroqChatCompletionResponse;
+      } catch {
+        data = {};
+      }
+    }
 
     // Fallback to openai/gpt-oss-20b if the requested model is not accessible
     if (
@@ -237,12 +276,12 @@ CALENDAR SCHEDULING:
       console.warn(
         `⚠️ Model ${model} not available. Retrying with openai/gpt-oss-20b...`,
       );
-      response = await fetch(url, {
+      const fallbackUrl = "https://api.groq.com/openai/v1/chat/completions";
+      response = await fetch(fallbackUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${GROQ_API_KEY}`,
           "Content-Type": "application/json",
-          ...aiGatewayHeaders,
         },
         body: JSON.stringify({
           model: "openai/gpt-oss-20b",
@@ -253,7 +292,11 @@ CALENDAR SCHEDULING:
           reasoning_format: "parsed",
         }),
       });
-      data = await response.json();
+      try {
+        data = (await response.json()) as GroqChatCompletionResponse;
+      } catch {
+        data = {};
+      }
     }
 
     if (!response.ok) {

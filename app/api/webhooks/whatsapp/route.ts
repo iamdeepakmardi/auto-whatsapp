@@ -411,11 +411,22 @@ export async function POST(request: NextRequest) {
             activePropertyId: matchedPropertyDoc ? matchedPropertyDoc.id : null,
           },
         });
-      } else if (matchedPropertyDoc && conversation.activePropertyId !== matchedPropertyDoc.id) {
-        conversation = await tx.conversation.update({
-          where: { id: conversation.id },
-          data: { activePropertyId: matchedPropertyDoc.id },
-        });
+      } else {
+        const convoUpdates: Prisma.ConversationUpdateInput = {};
+        // If conversation was previously closed, automatically reopen it on new lead message
+        if (conversation.status === ConversationStatus.CLOSED) {
+          convoUpdates.status = ConversationStatus.OPEN;
+        }
+        if (matchedPropertyDoc && conversation.activePropertyId !== matchedPropertyDoc.id) {
+          convoUpdates.activeProperty = { connect: { id: matchedPropertyDoc.id } };
+        }
+
+        if (Object.keys(convoUpdates).length > 0) {
+          conversation = await tx.conversation.update({
+            where: { id: conversation.id },
+            data: convoUpdates,
+          });
+        }
       }
 
       // Check if message was already processed (Meta sometimes retries)

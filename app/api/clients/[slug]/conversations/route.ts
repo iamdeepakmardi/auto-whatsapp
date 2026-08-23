@@ -15,7 +15,8 @@ export async function GET(
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "ALL"; // ALL, OPEN, HUMAN, CLOSED
-    const query = searchParams.get("query") || "";
+    const query =
+      searchParams.get("query") || searchParams.get("search") || "";
 
     const client = await prisma.client.findUnique({
       where: { slug },
@@ -47,10 +48,11 @@ export async function GET(
       include: {
         lead: {
           select: {
+            id: true,
             name: true,
             phone: true,
             status: true,
-            notes: true, // Fetch lead notes
+            notes: true,
           },
         },
         messages: {
@@ -63,6 +65,7 @@ export async function GET(
               select: {
                 id: true,
                 name: true,
+                email: true,
               },
             },
           },
@@ -71,7 +74,14 @@ export async function GET(
       orderBy: { lastMessageAt: "desc" },
     });
 
-    return NextResponse.json({ conversations });
+    const mapped = conversations.map((convo) => ({
+      ...convo,
+      lastMessageText: convo.messages[0]?.body || null,
+      assignedAgentId: convo.agentAssignment?.agentId || null,
+      agent: convo.agentAssignment?.agent || null,
+    }));
+
+    return NextResponse.json({ conversations: mapped });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 500 });
