@@ -11,9 +11,14 @@ export async function GET(
     const client = await prisma.client.findUnique({
       where: { slug },
       select: {
+        id: true,
         name: true,
         primaryColor: true,
         logoUrl: true,
+        agentName: true,
+        plan: true,
+        isActive: true,
+        expiresAt: true,
       },
     });
 

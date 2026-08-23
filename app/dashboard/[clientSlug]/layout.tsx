@@ -19,6 +19,8 @@ import {
   ChevronRight,
   Calendar,
   Megaphone,
+  ShieldAlert,
+  AlertTriangle,
 } from "lucide-react";
 
 export default function DashboardLayout({
@@ -33,9 +35,12 @@ export default function DashboardLayout({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [clientInfo, setClientInfo] = useState<{
+    id?: string;
     name: string;
     primaryColor: string;
     agentName?: string;
+    isActive?: boolean;
+    expiresAt?: string | null;
   } | null>(null);
 
   // Fetch client brand configuration on mount
@@ -47,10 +52,10 @@ export default function DashboardLayout({
           const data = await res.json();
           setClientInfo(data.client);
         } else {
-          setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6" });
+          setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6", isActive: true });
         }
       } catch {
-        setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6" });
+        setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6", isActive: true });
       }
     };
     if (clientSlug) fetchClientBrand();
@@ -66,6 +71,72 @@ export default function DashboardLayout({
         <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest animate-pulse">
           Loading Workspace...
         </p>
+      </div>
+    );
+  }
+
+  const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";
+  const isDeactivated = clientInfo?.isActive === false;
+  const isExpired = clientInfo?.expiresAt ? new Date(clientInfo.expiresAt) < new Date() : false;
+  const isLockedOut = (isDeactivated || isExpired) && !isSuperAdmin;
+
+  // Render Lockout Screen for Client Users & Team Members
+  if (isLockedOut) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        {/* Ambient background glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-red-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl relative z-10 flex flex-col items-center text-center">
+          <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mb-6 shadow-inner">
+            <ShieldAlert className="h-8 w-8" />
+          </div>
+
+          <span className="text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 mb-3">
+            {isExpired ? "Subscription Expired" : "Workspace Suspended"}
+          </span>
+
+          <h1 className="text-xl font-bold text-white tracking-tight">
+            {clientInfo?.name || "Workspace"} is Deactivated
+          </h1>
+
+          <p className="text-xs text-slate-400 mt-2.5 leading-relaxed">
+            {isExpired
+              ? "Your organization's workspace subscription has expired. Access for all team members has been temporarily paused."
+              : "This workspace has been deactivated by the system administrator. Inbound WhatsApp automations, AI responses, and team portal access are currently disabled."}
+          </p>
+
+          <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 mt-6 text-left space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500">Logged User:</span>
+              <span className="font-semibold text-slate-300 truncate max-w-[200px]">{session?.user?.email}</span>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500">Organization:</span>
+              <span className="font-semibold text-slate-300">{clientInfo?.name || clientSlug}</span>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500">Status:</span>
+              <span className="font-bold text-red-400">Suspended / Inactive</span>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full">
+            <button
+              onClick={() => signOut({ callbackUrl: "/login" })}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-all border border-slate-700 shadow-xs cursor-pointer"
+            >
+              <LogOut className="h-4 w-4 text-slate-400" />
+              Sign Out
+            </button>
+            <a
+              href="mailto:support@heirviewhq.com"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-all shadow-md shadow-blue-500/20"
+            >
+              Contact Support
+            </a>
+          </div>
+        </div>
       </div>
     );
   }
@@ -212,9 +283,15 @@ export default function DashboardLayout({
                   Auto WhatsApp AI
                 </span>
               </div>
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-300">
-                ACTIVE
-              </span>
+              {isDeactivated || isExpired ? (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-300">
+                  PAUSED
+                </span>
+              ) : (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-300">
+                  ACTIVE
+                </span>
+              )}
             </div>
 
             {/* User Profile bar */}
@@ -338,6 +415,26 @@ export default function DashboardLayout({
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Super Admin Notice Banner when Workspace is Inactive */}
+        {isSuperAdmin && (isDeactivated || isExpired) && (
+          <div className="bg-amber-500 text-slate-950 px-6 py-2.5 text-xs font-semibold flex items-center justify-between shadow-xs sticky top-0 z-30 shrink-0">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-slate-900" />
+              <span>
+                <strong>Workspace Inactive (Super Admin View):</strong> {clientInfo?.name || clientSlug} is currently {isExpired ? "expired" : "deactivated"}. Client users and team members are locked out, and WhatsApp messaging is paused.
+              </span>
+            </div>
+            {clientInfo?.id && (
+              <Link
+                href={`/admin/clients/${clientInfo.id}`}
+                className="underline hover:opacity-80 text-[11px] shrink-0 font-bold ml-4"
+              >
+                Configure in Admin →
+              </Link>
+            )}
+          </div>
+        )}
+
         {/* Top Header Bar for Desktop */}
         <header className="hidden md:flex items-center justify-between px-8 py-3.5 border-b border-slate-200/90 bg-white/90 backdrop-blur-md sticky top-0 z-20 shadow-2xs">
           <div className="flex items-center gap-3">
@@ -352,10 +449,17 @@ export default function DashboardLayout({
 
           <div className="flex items-center gap-3">
             {/* Live WhatsApp Status Badge */}
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium shadow-2xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>WhatsApp Live Gateway</span>
-            </div>
+            {isDeactivated || isExpired ? (
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-medium shadow-2xs">
+                <span className="h-2 w-2 rounded-full bg-red-500" />
+                <span>WhatsApp Paused</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium shadow-2xs">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>WhatsApp Live Gateway</span>
+              </div>
+            )}
           </div>
         </header>
 

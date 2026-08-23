@@ -122,11 +122,76 @@ export async function verifySession(
       session: null,
     };
   }
+
+  // Super Admin has global bypass across clients
+  if (token.role === "SUPER_ADMIN") {
+    return {
+      errorResponse: null,
+      session: {
+        user: {
+          id: token.id as string,
+          name: token.name as string,
+          email: token.email as string,
+          role: token.role as string,
+          clientId: token.clientId as string | null,
+          clientSlug: token.clientSlug as string | null,
+        },
+      },
+    };
+  }
+
+  // For regular client users, verify user and client active status in DB
+  const user = await prisma.user.findUnique({
+    where: { id: token.id as string },
+    select: {
+      id: true,
+      isActive: true,
+      role: true,
+      clientId: true,
+      client: {
+        select: {
+          id: true,
+          slug: true,
+          isActive: true,
+          expiresAt: true,
+        },
+      },
+    },
+  });
+
+  if (!user || !user.isActive) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "User account is deactivated", code: "USER_DISABLED" },
+        { status: 403 },
+      ),
+      session: null,
+    };
+  }
+
+  if (user.client) {
+    if (!user.client.isActive) {
+      return {
+        errorResponse: NextResponse.json(
+          { error: "Client workspace is deactivated", code: "CLIENT_DISABLED" },
+          { status: 403 },
+        ),
+        session: null,
+      };
+    }
+    if (user.client.expiresAt && user.client.expiresAt < new Date()) {
+      return {
+        errorResponse: NextResponse.json(
+          { error: "Client subscription has expired", code: "CLIENT_EXPIRED" },
+          { status: 403 },
+        ),
+        session: null,
+      };
+    }
+  }
+
   if (allowedClientSlug) {
-    if (
-      token.role !== "SUPER_ADMIN" &&
-      token.clientSlug !== allowedClientSlug
-    ) {
+    if (user.client?.slug !== allowedClientSlug) {
       return {
         errorResponse: NextResponse.json(
           { error: "Forbidden" },
@@ -136,17 +201,17 @@ export async function verifySession(
       };
     }
   }
-  // Return a session-shaped object from the token so callers don't need changes
+
   return {
     errorResponse: null,
     session: {
       user: {
-        id: token.id as string,
+        id: user.id,
         name: token.name as string,
         email: token.email as string,
-        role: token.role as string,
-        clientId: token.clientId as string | null,
-        clientSlug: token.clientSlug as string | null,
+        role: user.role,
+        clientId: user.clientId,
+        clientSlug: user.client?.slug || null,
       },
     },
   };

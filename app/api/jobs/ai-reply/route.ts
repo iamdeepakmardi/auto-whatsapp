@@ -44,6 +44,13 @@ export async function processAIReply(payload: AIReplyPayload): Promise<{
       return { ok: false, error: "Conversation not found" };
     }
 
+    if (!conversation.client?.isActive || (conversation.client?.expiresAt && conversation.client.expiresAt < new Date())) {
+      console.log(
+        `[Job ai-reply] Client ${conversation.clientId} is inactive or expired. Bypassing AI reply.`,
+      );
+      return { ok: true, skipped: "CLIENT_INACTIVE" };
+    }
+
     const calendarEnabled = !!conversation.client?.calendarConfig;
 
     // If takeover is active, AI must ignore
