@@ -24,6 +24,20 @@
       "custom_domain": true
     }
   ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "461b834f0b77456e8d2991fe53eb75a0",
+      "localConnectionString": "postgresql://postgres.jeqdvbgnqfkjmrtyjkkv:NlCLpGBUpPpQQQ8b@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres?pgbouncer=true"
+    }
+  ],
+  // Cloudflare R2 Bucket Binding (Uncomment once R2 is enabled in Cloudflare Dashboard)
+  // "r2_buckets": [
+  //   {
+  //     "binding": "R2_BUCKET",
+  //     "bucket_name": "auto-whatsapp-media"
+  //   }
+  // ],
   "observability": {
     "enabled": true
   }

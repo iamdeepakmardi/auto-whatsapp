@@ -22,6 +22,40 @@ function isCloudflareRuntime(): boolean {
 }
 
 /**
+ * Resolves database connection string, prioritizing Cloudflare Hyperdrive connection pooling
+ * for ultra-fast query execution (~15ms vs ~250ms).
+ */
+function getDatabaseConnectionString(): string {
+  // 1. Check for explicit Hyperdrive URL in environment
+  if (process.env.HYPERDRIVE_DATABASE_URL) {
+    return process.env.HYPERDRIVE_DATABASE_URL;
+  }
+
+  // 2. Check for Cloudflare Worker runtime Hyperdrive binding
+  if (isCloudflareRuntime()) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { getCloudflareContext } = require("@opennextjs/cloudflare");
+      const ctx = getCloudflareContext?.({ async: false });
+      const hyperdrive = ctx?.env?.HYPERDRIVE as { connectionString?: string } | undefined;
+      if (hyperdrive?.connectionString) {
+        return hyperdrive.connectionString;
+      }
+    } catch {
+      // Non-worker or binding not attached
+    }
+  }
+
+  // 3. Fallback to standard DATABASE_URL
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL environment variable is not set");
+  }
+
+  return connectionString;
+}
+
+/**
  * Create a Prisma client backed by a pg Pool.
  *
  * CF Workers: fresh pool per invocation with max=1 and zero idle timeout.
@@ -35,10 +69,7 @@ function isCloudflareRuntime(): boolean {
  * (from `pg-cloudflare`) instead of Node.js net/tls — no manual patching needed.
  */
 function createPrismaClient(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error("DATABASE_URL environment variable is not set");
-  }
+  const connectionString = getDatabaseConnectionString();
 
   const pool = new Pool({
     connectionString,

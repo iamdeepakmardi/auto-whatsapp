@@ -1,5 +1,6 @@
 // lib/whatsapp/media.ts
-import { supabase } from "@/lib/supabase";
+import { getAIGatewayEndpoint, getAIGatewayHeaders } from "@/lib/ai/gateway";
+import { uploadMediaFile } from "@/lib/storage";
 
 /**
  * Retrieves the direct download URL for a Meta media ID and downloads its binary buffer.
@@ -47,7 +48,8 @@ export async function downloadMetaMedia(
 }
 
 /**
- * Transcribes audio buffer using Groq Whisper API (whisper-large-v3).
+ * Transcribes audio buffer using Groq Whisper API (whisper-large-v3)
+ * routed through Cloudflare AI Gateway when configured.
  */
 export async function transcribeAudio(
   audioBuffer: Buffer,
@@ -65,16 +67,17 @@ export async function transcribeAudio(
     formData.append("file", blob, "voice_note.ogg");
     formData.append("model", "whisper-large-v3");
 
-    const res = await fetch(
-      "https://api.groq.com/openai/v1/audio/transcriptions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: formData,
+    const url = getAIGatewayEndpoint("groq", "/audio/transcriptions");
+    const aiGatewayHeaders = getAIGatewayHeaders();
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        ...aiGatewayHeaders,
       },
-    );
+      body: formData,
+    });
 
     if (!res.ok) {
       const errBody = await res.text();
@@ -92,7 +95,7 @@ export async function transcribeAudio(
 }
 
 /**
- * Saves inbound file buffer to Supabase Storage 'kb-media' bucket and returns its public URL.
+ * Saves inbound file buffer to Cloudflare R2 / Supabase Storage and returns its public URL.
  */
 export async function saveInboundMediaToStorage(
   clientId: string,
@@ -104,25 +107,17 @@ export async function saveInboundMediaToStorage(
     const ext = mimeType.split("/")[1]?.split(";")[0] || "bin";
     const fileName = `inbound-${clientId}-${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-    const { error: uploadError } = await supabase.storage
-      .from("kb-media")
-      .upload(fileName, buffer, {
-        contentType: mimeType,
-        upsert: true,
-      });
+    const result = await uploadMediaFile({
+      buffer,
+      fileName,
+      mimeType,
+      bucketName: "kb-media",
+    });
 
-    if (uploadError) {
-      console.error(
-        "⚠️ Failed to upload inbound media to Supabase:",
-        uploadError.message,
-      );
-      return null;
-    }
-
-    const { data } = supabase.storage.from("kb-media").getPublicUrl(fileName);
-    return data.publicUrl || null;
+    return result.url;
   } catch (err) {
     console.error("⚠️ Error saving inbound media:", err);
     return null;
   }
 }
+

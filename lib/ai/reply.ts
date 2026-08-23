@@ -1,5 +1,6 @@
 // lib/ai/reply.ts
 import { prisma } from "../db";
+import { getAIGatewayEndpoint, getAIGatewayHeaders } from "./gateway";
 
 interface GenerateReplyParams {
   clientId: string;
@@ -194,7 +195,11 @@ CALENDAR SCHEDULING:
     `🤖 Requesting LLM completion from Groq (${model}) for lead ${leadName}...`,
   );
 
-  const url = "https://api.groq.com/openai/v1/chat/completions";
+  const url = getAIGatewayEndpoint("groq", "/chat/completions");
+  const aiGatewayHeaders = getAIGatewayHeaders({
+    cacheTtlSeconds: 1800, // 30-minute edge cache for identical queries
+    metadata: { clientId, model, leadPhone },
+  });
 
   // Check if model has reasoning capabilities to optimize latency
   const isReasoningModel = model.includes("gpt-oss");
@@ -216,6 +221,7 @@ CALENDAR SCHEDULING:
       headers: {
         Authorization: `Bearer ${GROQ_API_KEY}`,
         "Content-Type": "application/json",
+        ...aiGatewayHeaders,
       },
       body: JSON.stringify(requestPayload),
     });
@@ -236,6 +242,7 @@ CALENDAR SCHEDULING:
         headers: {
           Authorization: `Bearer ${GROQ_API_KEY}`,
           "Content-Type": "application/json",
+          ...aiGatewayHeaders,
         },
         body: JSON.stringify({
           model: "openai/gpt-oss-20b",
