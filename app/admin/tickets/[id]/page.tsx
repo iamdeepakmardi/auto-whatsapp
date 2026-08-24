@@ -127,20 +127,41 @@ export default function AdminTicketDetailPage() {
     fetchTicket();
   }, [fetchTicket]);
 
-  const handleUpdateTicket = async (updates: Partial<{ status: string; priority: string; category: string }>) => {
+  const handleUpdateTicket = async (updates: Partial<{
+    status: SupportTicketDetail["status"];
+    priority: SupportTicketDetail["priority"];
+    category: SupportTicketDetail["category"];
+  }>) => {
+    if (!ticket) return;
+    const prevTicket = ticket;
+
+    // Optimistically update properties
+    setTicket((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...updates,
+            updatedAt: new Date().toISOString(),
+          }
+        : null,
+    );
     setUpdatingStatus(true);
+
     try {
       const res = await fetch(`/api/admin/tickets/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setTicket((prev) => (prev ? { ...prev, ...data.ticket } : null));
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setTicket(prevTicket);
+        alert(data?.error || "Failed to update ticket properties. Reverting.");
       }
     } catch (err) {
       console.error("Failed to update ticket properties:", err);
+      setTicket(prevTicket);
+      alert("Network error updating ticket. Reverting.");
     } finally {
       setUpdatingStatus(false);
     }
@@ -148,37 +169,80 @@ export default function AdminTicketDetailPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyMessage.trim()) return;
+    if (!replyMessage.trim() || !ticket) return;
 
+    const savedMsg = replyMessage.trim();
+    const isInternalNote = activeTab === "note";
+    const prevTicket = ticket;
+    const optimisticId = `opt-admin-msg-${Date.now()}`;
+
+    const optimisticMessage: TicketMessage = {
+      id: optimisticId,
+      message: savedMsg,
+      senderType: "ADMIN",
+      isInternalNote,
+      attachments: [],
+      createdAt: new Date().toISOString(),
+      sender: {
+        id: "admin-current",
+        name: "Super Admin",
+        email: "",
+        role: "ADMIN",
+      },
+    };
+
+    // Optimistically update timeline and status immediately
+    setTicket((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: !isInternalNote ? (replyStatus as SupportTicketDetail["status"]) : prev.status,
+            updatedAt: new Date().toISOString(),
+            lastRepliedAt: !isInternalNote ? new Date().toISOString() : prev.lastRepliedAt,
+            messages: [...prev.messages, optimisticMessage],
+          }
+        : null,
+    );
+    setReplyMessage("");
     setSubmittingReply(true);
     setReplyError(null);
-
-    const isInternalNote = activeTab === "note";
 
     try {
       const res = await fetch(`/api/admin/tickets/${id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: replyMessage.trim(),
+          message: savedMsg,
           isInternalNote,
           newStatus: !isInternalNote ? replyStatus : undefined,
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
-        setReplyMessage("");
-        fetchTicket();
-      } else {
-        setReplyError(data.error || "Failed to post message");
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.message) {
+        setTicket((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: prev.messages.map((m) =>
+                  m.id === optimisticId ? { ...m, ...data.message } : m,
+                ),
+              }
+            : null,
+        );
+      } else if (!res.ok) {
+        // Rollback
+        setTicket(prevTicket);
+        setReplyError(data?.error || "Failed to post message. Reverting.");
       }
     } catch {
-      setReplyError("Network error while sending message");
+      setTicket(prevTicket);
+      setReplyError("Network error while sending message. Reverting.");
     } finally {
       setSubmittingReply(false);
     }
   };
+
 
   const handleDeleteTicket = async () => {
     if (!confirm("Are you sure you want to permanently delete this ticket and all its messages?")) {
@@ -260,7 +324,11 @@ export default function AdminTicketDetailPage() {
           <select
             disabled={updatingStatus}
             value={ticket.status}
-            onChange={(e) => handleUpdateTicket({ status: e.target.value })}
+            onChange={(e) =>
+              handleUpdateTicket({
+                status: e.target.value as SupportTicketDetail["status"],
+              })
+            }
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${statusConfig.bg} ${statusConfig.border} focus:outline-none cursor-pointer`}
           >
             <option value="OPEN">Status: Open</option>
@@ -274,7 +342,11 @@ export default function AdminTicketDetailPage() {
           <select
             disabled={updatingStatus}
             value={ticket.priority}
-            onChange={(e) => handleUpdateTicket({ priority: e.target.value })}
+            onChange={(e) =>
+              handleUpdateTicket({
+                priority: e.target.value as SupportTicketDetail["priority"],
+              })
+            }
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${priorityConfig.bg} ${priorityConfig.border} focus:outline-none cursor-pointer`}
           >
             <option value="LOW">Priority: Low</option>

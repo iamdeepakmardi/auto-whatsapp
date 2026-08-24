@@ -76,34 +76,65 @@ export default function CampaignsPage() {
     )
       return;
 
+    const savedName = name.trim();
+    const savedMsg = message.trim();
+    const savedTarget = targetStatus;
+    const prevCampaigns = campaigns;
+    const optimisticId = `opt-camp-${Date.now()}`;
+
+    const optimisticCampaign: Campaign = {
+      id: optimisticId,
+      name: savedName,
+      targetStatus: savedTarget === "ALL" ? null : savedTarget,
+      message: savedMsg,
+      sentCount: 0,
+      failedCount: 0,
+      status: "QUEUED",
+      createdAt: new Date().toISOString(),
+    };
+
+    // Optimistically add to history list and clear form
+    setCampaigns((prev) => [optimisticCampaign, ...prev]);
+    setName("");
+    setMessage("");
     setSending(true);
-    setNotice(null);
+    setNotice({
+      type: "success",
+      msg: `Campaign "${savedName}" queued for dispatch!`,
+    });
 
     try {
       const res = await fetch(`/api/clients/${clientSlug}/campaigns`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, targetStatus, message }),
+        body: JSON.stringify({ name: savedName, targetStatus: savedTarget, message: savedMsg }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+
       if (res.ok) {
         setNotice({
           type: "success",
-          msg: `Campaign sent! ${data.sentCount} messages queued, ${data.failedCount} failed.`,
+          msg: `Campaign dispatched! ${data.sentCount ?? 0} messages queued, ${data.failedCount ?? 0} failed.`,
         });
-        setName("");
-        setMessage("");
         fetchCampaigns();
       } else {
-        setNotice({ type: "error", msg: data.error || "Failed to send campaign." });
+        // Rollback
+        setCampaigns(prevCampaigns);
+        setName(savedName);
+        setMessage(savedMsg);
+        setNotice({ type: "error", msg: data?.error || "Failed to send campaign. Reverting." });
       }
     } catch {
+      setCampaigns(prevCampaigns);
+      setName(savedName);
+      setMessage(savedMsg);
       setNotice({ type: "error", msg: "Network error. Please try again." });
     } finally {
       setSending(false);
       setTimeout(() => setNotice(null), 8000);
     }
   };
+
 
   const charCount = message.length;
   const charWarning = charCount > 4000;

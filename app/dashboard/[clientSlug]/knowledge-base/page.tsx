@@ -146,6 +146,11 @@ export default function KnowledgeBasePage() {
       return;
     }
 
+    const prevDocs = docs;
+
+    // Optimistically remove
+    setDocs((prev) => prev.filter((d) => d.id !== id));
+
     try {
       const res = await fetch(
         `/api/clients/${clientSlug}/knowledge-base/${id}`,
@@ -153,13 +158,14 @@ export default function KnowledgeBasePage() {
           method: "DELETE",
         },
       );
-      if (res.ok) {
-        setDocs((prev) => prev.filter((d) => d.id !== id));
-      } else {
-        alert("Failed to delete document");
+      if (!res.ok) {
+        setDocs(prevDocs);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete document. Restoring.");
       }
     } catch {
-      alert("Network error deleting document.");
+      setDocs(prevDocs);
+      alert("Network error deleting document. Restoring.");
     }
   };
 
@@ -205,8 +211,7 @@ export default function KnowledgeBasePage() {
 
   const handleSaveDoc = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setModalError(null);
+    const prevDocs = docs;
 
     const payload = {
       title,
@@ -225,11 +230,35 @@ export default function KnowledgeBasePage() {
       fileSizeKB,
     };
 
+    const isEdit = Boolean(editingId);
+    const targetId = editingId;
+    const optimisticId = `opt-kb-${Date.now()}`;
+
+    if (isEdit && targetId) {
+      // Optimistically update in place
+      setDocs((prev) =>
+        prev.map((d) => (d.id === targetId ? { ...d, ...payload } : d)),
+      );
+    } else {
+      // Optimistically prepend new doc
+      const optimisticDoc: KBDoc = {
+        id: optimisticId,
+        ...payload,
+        createdAt: new Date().toISOString(),
+      };
+      setDocs((prev) => [optimisticDoc, ...prev]);
+    }
+
+    // Close modal immediately for instant responsiveness
+    setShowModal(false);
+    setSaving(true);
+    setModalError(null);
+
     try {
-      const url = editingId
-        ? `/api/clients/${clientSlug}/knowledge-base/${editingId}`
+      const url = isEdit
+        ? `/api/clients/${clientSlug}/knowledge-base/${targetId}`
         : `/api/clients/${clientSlug}/knowledge-base`;
-      const method = editingId ? "PUT" : "POST";
+      const method = isEdit ? "PUT" : "POST";
 
       const res = await fetch(url, {
         method,
@@ -237,19 +266,28 @@ export default function KnowledgeBasePage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+
       if (res.ok) {
-        setShowModal(false);
-        fetchDocs();
+        if (!isEdit && data?.doc?.id) {
+          // Reconcile optimistic ID
+          setDocs((prev) =>
+            prev.map((d) => (d.id === optimisticId ? { ...d, ...data.doc } : d)),
+          );
+        }
       } else {
-        setModalError(data.error || "Failed to save document.");
+        // Rollback
+        setDocs(prevDocs);
+        alert(data?.error || "Failed to save knowledge document. Reverting.");
       }
     } catch {
-      setModalError("Network error. Failed to save knowledge doc.");
+      setDocs(prevDocs);
+      alert("Network error saving knowledge doc. Reverting.");
     } finally {
       setSaving(false);
     }
   };
+
 
   // Multi-upload handler for Images
   const processImageFiles = async (files: FileList | File[]) => {

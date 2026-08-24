@@ -165,10 +165,21 @@ export default function LeadsPage() {
 
   const handleBulkStatusChange = async (targetStatus: string) => {
     if (selectedLeadIds.length === 0) return;
+    const prevLeads = leads;
+    const targetIds = [...selectedLeadIds];
+
+    // Optimistically update selected leads
+    setLeads((prev) =>
+      prev.map((l) =>
+        targetIds.includes(l.id) ? { ...l, status: targetStatus } : l,
+      ),
+    );
+    setSelectedLeadIds([]);
     setBulkUpdating(true);
+
     try {
-      await Promise.all(
-        selectedLeadIds.map((id) =>
+      const results = await Promise.all(
+        targetIds.map((id) =>
           fetch(`/api/clients/${clientSlug}/leads/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -176,9 +187,14 @@ export default function LeadsPage() {
           }),
         ),
       );
-      fetchLeads();
+      const hasFailed = results.some((r) => !r.ok);
+      if (hasFailed) {
+        setLeads(prevLeads);
+        alert("Failed to update some leads. Reverting changes.");
+      }
     } catch {
-      alert("Failed to update some leads.");
+      setLeads(prevLeads);
+      alert("Network error updating leads. Reverting.");
     } finally {
       setBulkUpdating(false);
     }
@@ -192,94 +208,161 @@ export default function LeadsPage() {
     )
       return;
 
+    const prevLeads = leads;
+    const prevTotal = totalLeads;
+    const targetIds = [...selectedLeadIds];
+
+    // Optimistically remove
+    setLeads((prev) => prev.filter((l) => !targetIds.includes(l.id)));
+    setTotalLeads((prev) => Math.max(0, prev - targetIds.length));
+    setSelectedLeadIds([]);
     setBulkUpdating(true);
+
     try {
-      await Promise.all(
-        selectedLeadIds.map((id) =>
+      const results = await Promise.all(
+        targetIds.map((id) =>
           fetch(`/api/clients/${clientSlug}/leads/${id}`, {
             method: "DELETE",
           }),
         ),
       );
-      fetchLeads();
+      const hasFailed = results.some((r) => !r.ok);
+      if (hasFailed) {
+        setLeads(prevLeads);
+        setTotalLeads(prevTotal);
+        alert("Failed to delete some leads. Reverting.");
+      }
     } catch {
-      alert("Failed to delete leads.");
+      setLeads(prevLeads);
+      setTotalLeads(prevTotal);
+      alert("Network error deleting leads. Reverting.");
     } finally {
       setBulkUpdating(false);
     }
   };
 
   const handleUpdateStatus = async (id: string, newStatus: string) => {
+    const prevLeads = leads;
+
+    // Optimistically update
+    setLeads((prev) =>
+      prev.map((l) => (l.id === id ? { ...l, status: newStatus } : l)),
+    );
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        setLeads((prev) =>
-          prev.map((l) => (l.id === id ? { ...l, status: newStatus } : l)),
-        );
+      if (!res.ok) {
+        setLeads(prevLeads);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to update lead status. Reverting.");
       }
     } catch (err) {
-      console.error(err);
+      console.error("Failed to update status:", err);
+      setLeads(prevLeads);
+      alert("Network error updating status.");
     }
   };
 
   const handleDeleteLead = async (id: string) => {
     if (!confirm("Are you sure you want to delete this lead?")) return;
+
+    const prevLeads = leads;
+    const prevTotal = totalLeads;
+
+    // Optimistically remove
+    setLeads((prev) => prev.filter((l) => l.id !== id));
+    setTotalLeads((prev) => Math.max(0, prev - 1));
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads/${id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        setLeads((prev) => prev.filter((l) => l.id !== id));
-        setTotalLeads((prev) => prev - 1);
+      if (!res.ok) {
+        setLeads(prevLeads);
+        setTotalLeads(prevTotal);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete lead. Restoring.");
       }
     } catch (err) {
-      console.error(err);
+      console.error("Failed to delete lead:", err);
+      setLeads(prevLeads);
+      setTotalLeads(prevTotal);
+      alert("Network error deleting lead.");
     }
   };
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAddSaving(true);
-    setAddError(null);
 
     let cleanPhone = newPhone.replace(/[^0-9]/g, "");
     if (!cleanPhone.startsWith("91") && cleanPhone.length === 10) {
       cleanPhone = "91" + cleanPhone;
     }
 
+    const optimisticId = `opt-lead-${Date.now()}`;
+    const prevLeads = leads;
+    const prevTotal = totalLeads;
+
+    const optimisticLead: Lead = {
+      id: optimisticId,
+      name: newName,
+      phone: cleanPhone,
+      email: newEmail || null,
+      status: newStatus,
+      source: "MANUAL",
+      notes: newNotes || null,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Optimistically update list & total, close modal immediately
+    setLeads((prev) => [optimisticLead, ...prev]);
+    setTotalLeads((prev) => prev + 1);
+    setShowAddModal(false);
+    setNewName("");
+    setNewPhone("");
+    setNewEmail("");
+    setNewNotes("");
+    setAddError(null);
+    setAddSaving(true);
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: newName,
-          phone: cleanPhone,
-          email: newEmail || undefined,
-          status: newStatus,
-          notes: newNotes || undefined,
+          name: optimisticLead.name,
+          phone: optimisticLead.phone,
+          email: optimisticLead.email || undefined,
+          status: optimisticLead.status,
+          notes: optimisticLead.notes || undefined,
         }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setShowAddModal(false);
-        setNewName("");
-        setNewPhone("");
-        setNewEmail("");
-        setNewNotes("");
-        fetchLeads();
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.lead) {
+        // Reconcile ID
+        setLeads((prev) =>
+          prev.map((l) => (l.id === optimisticId ? { ...l, ...data.lead } : l)),
+        );
       } else {
-        setAddError(data.error || "Failed to create lead.");
+        // Rollback
+        setLeads(prevLeads);
+        setTotalLeads(prevTotal);
+        alert(data?.error || "Failed to create lead. Reverting.");
       }
     } catch {
-      setAddError("Network error. Failed to add lead.");
+      setLeads(prevLeads);
+      setTotalLeads(prevTotal);
+      alert("Network error creating lead. Reverting.");
     } finally {
       setAddSaving(false);
     }
   };
+
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

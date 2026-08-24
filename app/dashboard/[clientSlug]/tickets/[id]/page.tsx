@@ -139,8 +139,40 @@ export default function ClientTicketDetailPage() {
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyMessage.trim()) return;
+    if (!replyMessage.trim() || !ticket) return;
 
+    const savedMsg = replyMessage.trim();
+    const savedAttach = attachmentUrl ? [attachmentUrl] : [];
+    const prevTicket = ticket;
+    const optimisticId = `opt-msg-${Date.now()}`;
+
+    const optimisticMessage: TicketMessage = {
+      id: optimisticId,
+      message: savedMsg,
+      senderType: "CLIENT",
+      attachments: savedAttach,
+      createdAt: new Date().toISOString(),
+      sender: {
+        id: "user-current",
+        name: "You",
+        email: "",
+        role: "CLIENT_AGENT",
+      },
+    };
+
+    // Optimistically update ticket messages thread and clear composer immediately
+    setTicket((prev) =>
+      prev
+        ? {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            lastRepliedAt: new Date().toISOString(),
+            messages: [...prev.messages, optimisticMessage],
+          }
+        : null,
+    );
+    setReplyMessage("");
+    setAttachmentUrl("");
     setSubmittingReply(true);
     setReplyError(null);
 
@@ -149,44 +181,73 @@ export default function ClientTicketDetailPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: replyMessage.trim(),
-          attachments: attachmentUrl ? [attachmentUrl] : [],
+          message: savedMsg,
+          attachments: savedAttach,
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
-        setReplyMessage("");
-        setAttachmentUrl("");
-        fetchTicket();
-      } else {
-        setReplyError(data.error || "Failed to send response");
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.message) {
+        setTicket((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: prev.messages.map((m) =>
+                  m.id === optimisticId ? { ...m, ...data.message } : m,
+                ),
+              }
+            : null,
+        );
+      } else if (!res.ok) {
+        // Rollback
+        setTicket(prevTicket);
+        setReplyError(data?.error || "Failed to send response. Reverting.");
       }
     } catch {
-      setReplyError("Network error sending response");
+      setTicket(prevTicket);
+      setReplyError("Network error sending response. Reverting.");
     } finally {
       setSubmittingReply(false);
     }
   };
 
   const handleStatusChange = async (newStatus: "RESOLVED" | "CLOSED" | "OPEN") => {
+    if (!ticket) return;
+    const prevTicket = ticket;
+
+    // Optimistically update status
+    setTicket((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: newStatus,
+            resolvedAt: newStatus === "RESOLVED" ? new Date().toISOString() : prev.resolvedAt,
+            closedAt: newStatus === "CLOSED" ? new Date().toISOString() : prev.closedAt,
+          }
+        : null,
+    );
     setUpdatingStatus(true);
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/tickets/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
-      const data = await res.json();
-      if (res.ok && data.ticket) {
-        setTicket((prev) => (prev ? { ...prev, ...data.ticket } : null));
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setTicket(prevTicket);
+        alert(data?.error || "Failed to update status. Reverting.");
       }
     } catch (err) {
       console.error("Status update error:", err);
+      setTicket(prevTicket);
+      alert("Network error updating status. Reverting.");
     } finally {
       setUpdatingStatus(false);
     }
   };
+
 
   if (loading) {
     return (

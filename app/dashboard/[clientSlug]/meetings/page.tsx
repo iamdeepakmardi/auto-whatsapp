@@ -66,7 +66,16 @@ export default function MeetingsPage() {
 
   const handleCancel = async (meetingId: string) => {
     if (!confirm("Cancel this meeting? The lead will NOT be automatically notified via WhatsApp.")) return;
+
+    const prevMeetings = meetings;
+
+    // Optimistically update status
+    setMeetings((prev) =>
+      prev.map((m) => (m.id === meetingId ? { ...m, status: "CANCELLED" } : m)),
+    );
     setCancelling(meetingId);
+    setNotice({ type: "success", msg: "Meeting cancelled successfully." });
+
     try {
       const res = await fetch(
         `/api/clients/${clientSlug}/calendar/meetings/${meetingId}`,
@@ -76,15 +85,14 @@ export default function MeetingsPage() {
           body: JSON.stringify({ status: "CANCELLED" }),
         },
       );
-      if (res.ok) {
-        setNotice({ type: "success", msg: "Meeting cancelled successfully." });
-        fetchMeetings();
-      } else {
-        const data = await res.json();
-        setNotice({ type: "error", msg: data.error || "Failed to cancel." });
+      if (!res.ok) {
+        setMeetings(prevMeetings);
+        const data = await res.json().catch(() => null);
+        setNotice({ type: "error", msg: data?.error || "Failed to cancel. Reverting." });
       }
     } catch {
-      setNotice({ type: "error", msg: "Network error. Try again." });
+      setMeetings(prevMeetings);
+      setNotice({ type: "error", msg: "Network error. Reverting." });
     } finally {
       setCancelling(null);
       setTimeout(() => setNotice(null), 5000);
@@ -92,7 +100,15 @@ export default function MeetingsPage() {
   };
 
   const handleRestore = async (meetingId: string) => {
+    const prevMeetings = meetings;
+
+    // Optimistically update status
+    setMeetings((prev) =>
+      prev.map((m) => (m.id === meetingId ? { ...m, status: "CONFIRMED" } : m)),
+    );
     setCancelling(meetingId);
+    setNotice({ type: "success", msg: "Meeting restored to Confirmed." });
+
     try {
       const res = await fetch(
         `/api/clients/${clientSlug}/calendar/meetings/${meetingId}`,
@@ -102,20 +118,20 @@ export default function MeetingsPage() {
           body: JSON.stringify({ status: "CONFIRMED" }),
         },
       );
-      if (res.ok) {
-        setNotice({ type: "success", msg: "Meeting restored to Confirmed." });
-        fetchMeetings();
-      } else {
-        const data = await res.json();
-        setNotice({ type: "error", msg: data.error || "Failed to restore." });
+      if (!res.ok) {
+        setMeetings(prevMeetings);
+        const data = await res.json().catch(() => null);
+        setNotice({ type: "error", msg: data?.error || "Failed to restore. Reverting." });
       }
     } catch {
-      setNotice({ type: "error", msg: "Network error. Try again." });
+      setMeetings(prevMeetings);
+      setNotice({ type: "error", msg: "Network error. Reverting." });
     } finally {
       setCancelling(null);
       setTimeout(() => setNotice(null), 5000);
     }
   };
+
 
   const upcomingCount = meetings.filter(
     (m) => m.status === "CONFIRMED" && new Date(m.startTime) > new Date(),

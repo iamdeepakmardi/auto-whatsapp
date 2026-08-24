@@ -243,7 +243,22 @@ export default function ConversationsPage() {
 
           if (payload.eventType === "INSERT") {
             setMessages((prev) => {
+              // If already present by real ID, don't duplicate
               if (prev.some((m) => m.id === updatedMsg.id)) return prev;
+
+              // Reconcile matching optimistic temporary message
+              const optIndex = prev.findIndex(
+                (m) =>
+                  m.id.startsWith("opt-") &&
+                  m.body === updatedMsg.body &&
+                  m.direction === updatedMsg.direction,
+              );
+              if (optIndex !== -1) {
+                const next = [...prev];
+                next[optIndex] = updatedMsg;
+                return next;
+              }
+
               return [...prev, updatedMsg];
             });
           } else if (payload.eventType === "UPDATE") {
@@ -296,7 +311,7 @@ export default function ConversationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientSlug]);
 
-  // 4. Send outgoing Agent message
+  // 4. Send outgoing Agent message (Optimistic)
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!inputMessage.trim() && !attachedMedia) || !selectedConvoId || sending)
@@ -304,9 +319,47 @@ export default function ConversationsPage() {
 
     const messageText = inputMessage.trim();
     const mediaToSend = attachedMedia;
+    const optimisticId = `opt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const nowIso = new Date().toISOString();
+
+    // 1. Snapshot previous state for rollback
+    const prevMessages = messages;
+    const prevConversations = conversations;
+
+    // 2. Clear composer inputs immediately for snappy feel
     setInputMessage("");
     setAttachedMedia(null);
     setSending(true);
+
+    // 3. Optimistic Message
+    const optimisticMsg: Message = {
+      id: optimisticId,
+      conversationId: selectedConvoId,
+      direction: "OUT",
+      sender: "AGENT",
+      body: messageText,
+      timestamp: nowIso,
+      mediaUrl: mediaToSend?.url || null,
+      mediaType: mediaToSend?.type || null,
+      isRead: false,
+      deliveredAt: null,
+      readAt: null,
+    };
+
+    // Optimistically update message thread
+    setMessages((prev) => [...prev, optimisticMsg]);
+
+    // Optimistically update sidebar conversation item snippet and move to top
+    setConversations((prev) => {
+      const target = prev.find((c) => c.id === selectedConvoId);
+      if (!target) return prev;
+      const updated: Conversation = {
+        ...target,
+        lastMessageText: messageText || (mediaToSend ? `[${mediaToSend.type}]` : "Sent attachment"),
+        lastMessageAt: nowIso,
+      };
+      return [updated, ...prev.filter((c) => c.id !== selectedConvoId)];
+    });
 
     try {
       const res = await fetch(
@@ -322,13 +375,40 @@ export default function ConversationsPage() {
         },
       );
 
-      if (!res.ok) {
-        const errorData = await res.json();
-        alert(errorData.error || "Failed to send message via WhatsApp");
+      const data = await res.json().catch(() => null);
+
+      if (res.ok) {
+        // Reconcile temporary ID if real message returned
+        if (data?.message?.id) {
+          const realMsg: Message = {
+            id: String(data.message.id),
+            conversationId: selectedConvoId,
+            direction: "OUT",
+            sender: (data.message.sender as "AI" | "AGENT" | "SYSTEM") || "AGENT",
+            body: data.message.body || messageText,
+            timestamp: data.message.timestamp || data.message.createdAt || nowIso,
+            waMessageId: data.message.waMessageId || null,
+            isRead: Boolean(data.message.isRead),
+            deliveredAt: data.message.deliveredAt || null,
+            readAt: data.message.readAt || null,
+            mediaUrl: data.message.mediaUrl || mediaToSend?.url || null,
+            mediaType: data.message.mediaType || mediaToSend?.type || null,
+          };
+          setMessages((prev) =>
+            prev.map((m) => (m.id === optimisticId ? realMsg : m)),
+          );
+        }
+      } else {
+        // Server rejected - rollback
+        setMessages(prevMessages);
+        setConversations(prevConversations);
+        alert(data?.error || "Failed to send message via WhatsApp. Rolling back.");
       }
     } catch (err) {
-      console.error(err);
-      alert("Error sending message. Check connection.");
+      console.error("Optimistic send failed:", err);
+      setMessages(prevMessages);
+      setConversations(prevConversations);
+      alert("Network error sending message. Please check connection.");
     } finally {
       setSending(false);
     }
@@ -376,14 +456,23 @@ export default function ConversationsPage() {
     }
   };
 
-  // 6. Handle Takeover Status change
+  // 6. Handle Takeover Status change (Optimistic)
   const handleTakeover = async (
     convoId: string,
     currentStatus: string,
     targetStatus?: "OPEN" | "HUMAN" | "CLOSED",
   ) => {
-    const newStatus =
+    const newStatus: "OPEN" | "HUMAN" | "CLOSED" =
       targetStatus || (currentStatus === "HUMAN" ? "OPEN" : "HUMAN");
+
+    // Snapshot for rollback
+    const prevConversations = conversations;
+
+    // Optimistically update
+    setConversations((prev) =>
+      prev.map((c) => (c.id === convoId ? { ...c, status: newStatus } : c)),
+    );
+
     try {
       const res = await fetch(
         `/api/clients/${clientSlug}/conversations/${convoId}/takeover`,
@@ -394,21 +483,45 @@ export default function ConversationsPage() {
         },
       );
 
-      if (res.ok) {
-        setConversations((prev) =>
-          prev.map((c) => (c.id === convoId ? { ...c, status: newStatus } : c)),
-        );
+      if (!res.ok) {
+        setConversations(prevConversations);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to update takeover status. Reverting.");
       }
     } catch (err) {
       console.error("Failed to update takeover status:", err);
+      setConversations(prevConversations);
+      alert("Network error updating takeover mode.");
     }
   };
 
-  // 7. Handle Agent Assignment
+  // 7. Handle Agent Assignment (Optimistic)
   const handleAssignAgent = async (
     convoId: string,
     agentId: string | null,
   ) => {
+    const prevConversations = conversations;
+    const foundAgent = agents.find((a) => a.id === agentId) || null;
+
+    // Optimistically update
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convoId
+          ? {
+              ...c,
+              assignedAgentId: agentId,
+              agent: foundAgent
+                ? {
+                    id: foundAgent.id,
+                    name: foundAgent.name,
+                    email: foundAgent.email,
+                  }
+                : null,
+            }
+          : c,
+      ),
+    );
+
     setAssigningAgent(true);
     try {
       const res = await fetch(
@@ -420,54 +533,51 @@ export default function ConversationsPage() {
         },
       );
 
-      if (res.ok) {
-        const foundAgent = agents.find((a) => a.id === agentId) || null;
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === convoId
-              ? {
-                  ...c,
-                  assignedAgentId: agentId,
-                  agent: foundAgent
-                    ? {
-                        id: foundAgent.id,
-                        name: foundAgent.name,
-                        email: foundAgent.email,
-                      }
-                    : null,
-                }
-              : c,
-          ),
-        );
+      if (!res.ok) {
+        setConversations(prevConversations);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to assign agent. Reverting.");
       }
     } catch (err) {
       console.error("Failed to assign agent:", err);
+      setConversations(prevConversations);
+      alert("Network error while assigning agent.");
     } finally {
       setAssigningAgent(false);
     }
   };
 
-  // 8. Handle Lead Stage Update
+  // 8. Handle Lead Stage Update (Optimistic)
   const handleUpdateLeadStatus = async (leadId: string, newStatus: string) => {
+    const prevConversations = conversations;
+
+    // Optimistically update
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.lead.id === leadId
+          ? { ...c, lead: { ...c.lead, status: newStatus } }
+          : c,
+      ),
+    );
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/leads/${leadId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.lead.id === leadId
-              ? { ...c, lead: { ...c.lead, status: newStatus } }
-              : c,
-          ),
-        );
+      if (!res.ok) {
+        setConversations(prevConversations);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to update lead status. Reverting.");
       }
     } catch (err) {
       console.error("Failed to update lead status:", err);
+      setConversations(prevConversations);
+      alert("Network error updating lead status.");
     }
   };
+
 
   const selectedConvo = conversations.find((c) => c.id === selectedConvoId);
 

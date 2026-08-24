@@ -202,6 +202,57 @@ export default function ClientTicketsPage() {
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newSubject.trim() || !newDescription.trim()) return;
+
+    const prevTickets = tickets;
+    const prevMetrics = metrics;
+    const prevTotal = total;
+    const optimisticId = `opt-tkt-${Date.now()}`;
+
+    const optimisticTicket: ClientSupportTicket = {
+      id: optimisticId,
+      ticketNumber: (total || 0) + 1,
+      subject: newSubject.trim(),
+      description: newDescription.trim(),
+      category: newCategory as ClientSupportTicket["category"],
+      priority: newPriority as ClientSupportTicket["priority"],
+      status: "OPEN",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastRepliedAt: null,
+      createdBy: {
+        id: "user-current",
+        name: "You",
+        email: "",
+      },
+      _count: {
+        messages: 1,
+      },
+      messages: [
+        {
+          id: `opt-msg-${Date.now()}`,
+          message: newDescription.trim(),
+          createdAt: new Date().toISOString(),
+          senderType: "CLIENT",
+        },
+      ],
+    };
+
+    // Optimistically update tickets list, metrics, and close modal immediately
+    setTickets((prev) => [optimisticTicket, ...prev]);
+    setTotal((prev) => prev + 1);
+    setMetrics((prev) => ({
+      ...prev,
+      TOTAL: (prev.TOTAL || 0) + 1,
+      OPEN: (prev.OPEN || 0) + 1,
+    }));
+    setShowCreateModal(false);
+    setNewSubject("");
+    setNewDescription("");
+    setNewCategory("TECHNICAL");
+    setNewPriority("MEDIUM");
+    setAttachmentUrl("");
+    setUploadSuccess(false);
     setSubmitting(true);
     setCreateError(null);
 
@@ -210,33 +261,36 @@ export default function ClientTicketsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          subject: newSubject.trim(),
-          description: newDescription.trim(),
-          category: newCategory,
-          priority: newPriority,
+          subject: optimisticTicket.subject,
+          description: optimisticTicket.description,
+          category: optimisticTicket.category,
+          priority: optimisticTicket.priority,
           attachments: attachmentUrl ? [attachmentUrl] : [],
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
-        setShowCreateModal(false);
-        setNewSubject("");
-        setNewDescription("");
-        setNewCategory("TECHNICAL");
-        setNewPriority("MEDIUM");
-        setAttachmentUrl("");
-        setUploadSuccess(false);
-        fetchTickets();
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ticket) {
+        setTickets((prev) =>
+          prev.map((t) => (t.id === optimisticId ? { ...t, ...data.ticket } : t)),
+        );
       } else {
-        setCreateError(data.error || "Failed to submit ticket");
+        // Rollback
+        setTickets(prevTickets);
+        setMetrics(prevMetrics);
+        setTotal(prevTotal);
+        alert(data?.error || "Failed to submit ticket. Reverting.");
       }
     } catch {
-      setCreateError("Network error. Please try again.");
+      setTickets(prevTickets);
+      setMetrics(prevMetrics);
+      setTotal(prevTotal);
+      alert("Network error creating ticket. Reverting.");
     } finally {
       setSubmitting(false);
     }
   };
+
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-6xl mx-auto w-full font-sans antialiased text-slate-900">

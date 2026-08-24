@@ -318,25 +318,30 @@ export default function SettingsPage() {
 
   const handleDisconnectCalendar = async () => {
     if (!confirm("Are you sure you want to disconnect Google Calendar?")) return;
+
+    const prevCalStatus = calendarStatus;
+    // Optimistically disconnect
+    setCalendarStatus({ connected: false, enabled: false });
+    setCalendarNotice({
+      type: "success",
+      msg: "Google Calendar disconnected.",
+    });
     setCalendarDisconnecting(true);
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/calendar`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        setCalendarNotice({
-          type: "success",
-          msg: "Google Calendar disconnected.",
-        });
-        fetchCalendar();
-      } else {
-        const data = await res.json();
+      if (!res.ok) {
+        setCalendarStatus(prevCalStatus);
+        const data = await res.json().catch(() => null);
         setCalendarNotice({
           type: "error",
-          msg: data.error || "Failed to disconnect.",
+          msg: data?.error || "Failed to disconnect.",
         });
       }
     } catch {
+      setCalendarStatus(prevCalStatus);
       setCalendarNotice({
         type: "error",
         msg: "Network error disconnecting Calendar.",
@@ -444,6 +449,27 @@ export default function SettingsPage() {
 
   const handleInviteAgent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newAgentName.trim() || !newAgentEmail.trim()) return;
+
+    const prevAgents = agents;
+    const optimisticId = `opt-agent-${Date.now()}`;
+
+    const optimisticAgent: Agent = {
+      id: optimisticId,
+      name: newAgentName.trim(),
+      email: newAgentEmail.trim(),
+      role: newAgentRole,
+      phone: newAgentPhone.trim() || null,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Optimistically update agents list and close modal
+    setAgents((prev) => [optimisticAgent, ...prev]);
+    setShowInviteModal(false);
+    setNewAgentName("");
+    setNewAgentEmail("");
+    setNewAgentPassword("");
+    setNewAgentPhone("");
     setInviteSaving(true);
     setInviteError(null);
 
@@ -452,27 +478,27 @@ export default function SettingsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: newAgentName,
-          email: newAgentEmail,
+          name: optimisticAgent.name,
+          email: optimisticAgent.email,
           password: newAgentPassword,
-          role: newAgentRole,
-          phone: newAgentPhone || undefined,
+          role: optimisticAgent.role,
+          phone: optimisticAgent.phone || undefined,
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
-        setShowInviteModal(false);
-        setNewAgentName("");
-        setNewAgentEmail("");
-        setNewAgentPassword("");
-        setNewAgentPhone("");
-        fetchSettings();
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.agent) {
+        setAgents((prev) =>
+          prev.map((a) => (a.id === optimisticId ? { ...a, ...data.agent } : a)),
+        );
       } else {
-        setInviteError(data.error || "Failed to invite agent.");
+        // Rollback
+        setAgents(prevAgents);
+        alert(data?.error || "Failed to invite agent. Reverting.");
       }
     } catch {
-      setInviteError("Network error. Failed to invite agent.");
+      setAgents(prevAgents);
+      alert("Network error inviting agent. Reverting.");
     } finally {
       setInviteSaving(false);
     }
@@ -490,32 +516,42 @@ export default function SettingsPage() {
   const handleSaveEditAgent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingAgent) return;
+
+    const prevAgents = agents;
+    const targetAgentId = editingAgent.id;
+    const updatedFields = {
+      name: editAgentName.trim(),
+      role: editAgentRole,
+      phone: editAgentPhone.trim() || null,
+    };
+
+    // Optimistically update
+    setAgents((prev) =>
+      prev.map((a) => (a.id === targetAgentId ? { ...a, ...updatedFields } : a)),
+    );
+    setShowEditAgentModal(false);
     setEditingAgentSaving(true);
     setEditAgentError(null);
 
     try {
       const res = await fetch(
-        `/api/clients/${clientSlug}/agents/${editingAgent.id}`,
+        `/api/clients/${clientSlug}/agents/${targetAgentId}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: editAgentName,
-            role: editAgentRole,
-            phone: editAgentPhone || null,
-          }),
+          body: JSON.stringify(updatedFields),
         },
       );
 
-      const data = await res.json();
-      if (res.ok) {
-        setShowEditAgentModal(false);
-        fetchSettings();
-      } else {
-        setEditAgentError(data.error || "Failed to update agent.");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        // Rollback
+        setAgents(prevAgents);
+        alert(data?.error || "Failed to update agent. Reverting.");
       }
     } catch {
-      setEditAgentError("Network error. Failed to update agent.");
+      setAgents(prevAgents);
+      alert("Network error updating agent. Reverting.");
     } finally {
       setEditingAgentSaving(false);
     }
@@ -525,19 +561,26 @@ export default function SettingsPage() {
     if (!confirm("Are you sure you want to remove this agent from the team?"))
       return;
 
+    const prevAgents = agents;
+
+    // Optimistically remove
+    setAgents((prev) => prev.filter((a) => a.id !== id));
+
     try {
       const res = await fetch(`/api/clients/${clientSlug}/agents/${id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        setAgents((prev) => prev.filter((a) => a.id !== id));
-      } else {
-        alert("Failed to delete agent");
+      if (!res.ok) {
+        setAgents(prevAgents);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete agent. Restoring.");
       }
     } catch {
-      alert("Network error deleting agent.");
+      setAgents(prevAgents);
+      alert("Network error deleting agent. Restoring.");
     }
   };
+
 
   const webhookCallbackUrl =
     typeof window !== "undefined"

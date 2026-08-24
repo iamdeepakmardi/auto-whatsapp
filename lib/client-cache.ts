@@ -72,3 +72,26 @@ export function invalidateClientCache(urlPrefixOrExact: string): void {
     }
   }
 }
+
+/**
+ * Optimistically update a client cache entry.
+ */
+export function updateClientCache<T = unknown>(
+  url: string,
+  updater: (prev: T | undefined) => T,
+): void {
+  const existing = clientMemoryCache.get(url);
+  const updatedData = updater(existing?.data as T | undefined);
+  clientMemoryCache.set(url, {
+    data: updatedData,
+    timestamp: Date.now(),
+  });
+}
+
+/**
+ * Clear all memory cache.
+ */
+export function clearClientCache(): void {
+  clientMemoryCache.clear();
+  clientInFlight.clear();
+}

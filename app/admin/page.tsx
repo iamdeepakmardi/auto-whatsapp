@@ -73,6 +73,41 @@ export default function AdminDashboard() {
 
   const handleCreateClient = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newClient.name.trim() || !newClient.slug.trim()) return;
+
+    const prevClients = clients;
+    const optimisticId = `opt-client-${Date.now()}`;
+
+    const optimisticClient: ClientConfig = {
+      id: optimisticId,
+      name: newClient.name.trim(),
+      slug: newClient.slug.trim(),
+      plan: newClient.plan,
+      isActive: true,
+      expiresAt: null,
+      maxLeads: parseInt(newClient.maxLeads) || 500,
+      maxAgents: parseInt(newClient.maxAgents) || 3,
+      createdAt: new Date().toISOString(),
+      _count: {
+        users: 1,
+        leads: 0,
+        knowledgeBaseDocs: 0,
+      },
+    };
+
+    // Optimistically update list and close modal immediately
+    setClients((prev) => [optimisticClient, ...prev]);
+    setShowModal(false);
+    setNewClient({
+      name: "",
+      slug: "",
+      plan: "starter",
+      maxLeads: "500",
+      maxAgents: "3",
+      adminEmail: "",
+      adminPassword: "",
+      adminName: "",
+    });
     setSubmitting(true);
     setSubmitError(null);
 
@@ -80,46 +115,59 @@ export default function AdminDashboard() {
       const res = await fetch("/api/admin/clients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newClient),
+        body: JSON.stringify({
+          name: optimisticClient.name,
+          slug: optimisticClient.slug,
+          plan: optimisticClient.plan,
+          maxLeads: optimisticClient.maxLeads,
+          maxAgents: optimisticClient.maxAgents,
+        }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setShowModal(false);
-        setNewClient({
-          name: "",
-          slug: "",
-          plan: "starter",
-          maxLeads: "500",
-          maxAgents: "3",
-          adminEmail: "",
-          adminPassword: "",
-          adminName: "",
-        });
-        fetchClients();
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.client) {
+        setClients((prev) =>
+          prev.map((c) => (c.id === optimisticId ? { ...c, ...data.client } : c)),
+        );
       } else {
-        setSubmitError(data.error || "Failed to create client");
+        // Rollback
+        setClients(prevClients);
+        alert(data?.error || "Failed to create workspace. Reverting.");
       }
     } catch {
-      setSubmitError("Network error. Please try again.");
+      setClients(prevClients);
+      alert("Network error creating workspace. Reverting.");
     } finally {
       setSubmitting(false);
     }
   };
 
   const toggleClientStatus = async (id: string, currentStatus: boolean) => {
+    const prevClients = clients;
+
+    // Optimistically toggle
+    setClients((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, isActive: !currentStatus } : c)),
+    );
+
     try {
       const res = await fetch(`/api/admin/clients/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: !currentStatus }),
       });
-      if (res.ok) {
-        fetchClients();
+      if (!res.ok) {
+        setClients(prevClients);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to update workspace status. Reverting.");
       }
     } catch (err) {
-      console.error(err);
+      console.error("Status toggle error:", err);
+      setClients(prevClients);
+      alert("Network error updating workspace status. Reverting.");
     }
   };
+
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full">

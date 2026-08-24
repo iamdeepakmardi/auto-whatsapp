@@ -202,6 +202,75 @@ export default function AdminTicketsPage() {
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newTicket.clientId || !newTicket.subject.trim() || !newTicket.description.trim()) return;
+
+    const prevTickets = tickets;
+    const prevMetrics = metrics;
+    const prevTotal = total;
+    const optimisticId = `opt-admin-tkt-${Date.now()}`;
+    const selectedClient = clientsList.find((c) => c.id === newTicket.clientId);
+
+    const optimisticTicket: SupportTicket = {
+      id: optimisticId,
+      ticketNumber: (total || 0) + 1,
+      subject: newTicket.subject.trim(),
+      description: newTicket.description.trim(),
+      priority: newTicket.priority as SupportTicket["priority"],
+      category: newTicket.category as SupportTicket["category"],
+      status: "OPEN",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastRepliedAt: null,
+      client: {
+        id: newTicket.clientId,
+        name: selectedClient?.name || "Client",
+        slug: "",
+        plan: "starter",
+      },
+      createdBy: {
+        id: "admin-current",
+        name: "Super Admin",
+        email: "",
+        role: "ADMIN",
+      },
+      assignedTo: null,
+      _count: {
+        messages: newTicket.initialMessage ? 1 : 0,
+      },
+      messages: newTicket.initialMessage
+        ? [
+            {
+              id: `opt-msg-${Date.now()}`,
+              message: newTicket.initialMessage.trim(),
+              createdAt: new Date().toISOString(),
+              senderType: "ADMIN",
+              isInternalNote: false,
+            },
+          ]
+        : [],
+    };
+
+    // Optimistically update tickets list, metrics, and close modal immediately
+    setTickets((prev) => [optimisticTicket, ...prev]);
+    setTotal((prev) => prev + 1);
+    setMetrics((prev) => ({
+      ...prev,
+      TOTAL: (prev.TOTAL || 0) + 1,
+      OPEN: (prev.OPEN || 0) + 1,
+      urgentCount:
+        newTicket.priority === "URGENT"
+          ? (prev.urgentCount || 0) + 1
+          : prev.urgentCount,
+    }));
+    setShowCreateModal(false);
+    setNewTicket({
+      clientId: "",
+      subject: "",
+      description: "",
+      priority: "MEDIUM",
+      category: "TECHNICAL",
+      initialMessage: "",
+    });
     setSubmitting(true);
     setCreateError(null);
 
@@ -212,29 +281,40 @@ export default function AdminTicketsPage() {
         body: JSON.stringify(newTicket),
       });
 
-      const data = await res.json();
-      if (res.ok) {
-        setShowCreateModal(false);
-        setNewTicket({
-          clientId: "",
-          subject: "",
-          description: "",
-          priority: "MEDIUM",
-          category: "TECHNICAL",
-          initialMessage: "",
-        });
-        fetchTickets();
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ticket) {
+        setTickets((prev) =>
+          prev.map((t) => (t.id === optimisticId ? { ...t, ...data.ticket } : t)),
+        );
       } else {
-        setCreateError(data.error || "Failed to create support ticket");
+        // Rollback
+        setTickets(prevTickets);
+        setMetrics(prevMetrics);
+        setTotal(prevTotal);
+        alert(data?.error || "Failed to create support ticket. Reverting.");
       }
     } catch {
-      setCreateError("Network error. Please try again.");
+      setTickets(prevTickets);
+      setMetrics(prevMetrics);
+      setTotal(prevTotal);
+      alert("Network error creating support ticket. Reverting.");
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleQuickStatusChange = async (ticketId: string, newStatus: string) => {
+    const prevTickets = tickets;
+
+    // Optimistically update status in list
+    setTickets((prev) =>
+      prev.map((t) =>
+        t.id === ticketId
+          ? { ...t, status: newStatus as SupportTicket["status"] }
+          : t,
+      ),
+    );
+
     try {
       const res = await fetch(`/api/admin/tickets/${ticketId}`, {
         method: "PATCH",
@@ -242,15 +322,18 @@ export default function AdminTicketsPage() {
         body: JSON.stringify({ status: newStatus }),
       });
 
-      if (res.ok) {
-        setTickets((prev) =>
-          prev.map((t) => (t.id === ticketId ? { ...t, status: newStatus as SupportTicket["status"] } : t))
-        );
+      if (!res.ok) {
+        setTickets(prevTickets);
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to update ticket status. Reverting.");
       }
     } catch (err) {
       console.error(err);
+      setTickets(prevTickets);
+      alert("Network error updating ticket status. Reverting.");
     }
   };
+
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full font-sans antialiased text-slate-900">
