@@ -26,7 +26,14 @@ interface Campaign {
   createdAt: string;
 }
 
-const LEAD_STATUSES = ["ALL", "NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "LOST"];
+const LEAD_STATUSES = [
+  "ALL",
+  "NEW",
+  "CONTACTED",
+  "QUALIFIED",
+  "CONVERTED",
+  "LOST",
+];
 
 export default function CampaignsPage() {
   const params = useParams();
@@ -107,7 +114,11 @@ export default function CampaignsPage() {
       const res = await fetch(`/api/clients/${clientSlug}/campaigns`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: savedName, targetStatus: savedTarget, message: savedMsg }),
+        body: JSON.stringify({
+          name: savedName,
+          targetStatus: savedTarget,
+          message: savedMsg,
+        }),
       });
       const data = await res.json().catch(() => null);
 
@@ -122,7 +133,10 @@ export default function CampaignsPage() {
         setCampaigns(prevCampaigns);
         setName(savedName);
         setMessage(savedMsg);
-        setNotice({ type: "error", msg: data?.error || "Failed to send campaign. Reverting." });
+        setNotice({
+          type: "error",
+          msg: data?.error || "Failed to send campaign. Reverting.",
+        });
       }
     } catch {
       setCampaigns(prevCampaigns);
@@ -134,7 +148,6 @@ export default function CampaignsPage() {
       setTimeout(() => setNotice(null), 8000);
     }
   };
-
 
   const charCount = message.length;
   const charWarning = charCount > 4000;
@@ -152,18 +165,19 @@ export default function CampaignsPage() {
           </h1>
         </div>
         <p className="text-xs text-slate-500 pl-11">
-          Send a proactive WhatsApp message to a group of leads. Messages are queued and dispatched
-          via the WhatsApp Cloud API.
+          Send a proactive WhatsApp message to a group of leads. Messages are
+          queued and dispatched via the WhatsApp Cloud API.
         </p>
 
         <div className="mt-3 pl-11 flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
           <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
           <span>
-            <strong>WhatsApp Policy:</strong> You can only send free-form messages to leads who
-            messaged you within the last 24 hours. For leads outside that window, use a
-            pre-approved Meta Message Template (contact Meta Business Manager). We recommend using
-            this feature for{" "}
-            <strong>CONTACTED / QUALIFIED</strong> leads who are actively in conversation.
+            <strong>WhatsApp Policy:</strong> You can only send free-form
+            messages to leads who messaged you within the last 24 hours. For
+            leads outside that window, use a pre-approved Meta Message Template
+            (contact Meta Business Manager). We recommend using this feature for{" "}
+            <strong>CONTACTED / QUALIFIED</strong> leads who are actively in
+            conversation.
           </span>
         </div>
       </div>
@@ -207,7 +221,7 @@ export default function CampaignsPage() {
 
           {/* Target Lead Status */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
+            <label className="text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
               <Filter className="h-3 w-3" />
               Target Lead Status
             </label>
@@ -228,7 +242,8 @@ export default function CampaignsPage() {
               ))}
             </div>
             <p className="text-[11px] text-slate-400 mt-1.5">
-              Selects all leads with this status. &apos;ALL&apos; targets every lead in your workspace.
+              Selects all leads with this status. &apos;ALL&apos; targets every
+              lead in your workspace.
             </p>
           </div>
 
@@ -253,7 +268,8 @@ export default function CampaignsPage() {
               className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none transition-all font-mono"
             />
             <p className="text-[11px] text-slate-400 mt-1">
-              Tip: The lead&apos;s name is available for personalisation (future feature). Keep messages concise and valuable.
+              Tip: The lead&apos;s name is available for personalisation (future
+              feature). Keep messages concise and valuable.
             </p>
           </div>
 
@@ -272,7 +288,9 @@ export default function CampaignsPage() {
 
             <button
               type="submit"
-              disabled={sending || !name.trim() || !message.trim() || charWarning}
+              disabled={
+                sending || !name.trim() || !message.trim() || charWarning
+              }
               className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-xl shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:cursor-not-allowed"
             >
               {sending ? (
@@ -288,7 +306,9 @@ export default function CampaignsPage() {
 
       {/* Campaign History */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-        <h2 className="text-sm font-bold text-slate-900 mb-5">Campaign History</h2>
+        <h2 className="text-sm font-bold text-slate-900 mb-5">
+          Campaign History
+        </h2>
 
         {loading ? (
           <CampaignHistorySkeleton count={3} />
@@ -300,7 +320,10 @@ export default function CampaignsPage() {
         ) : (
           <div className="divide-y divide-slate-100">
             {campaigns.map((campaign) => (
-              <div key={campaign.id} className="py-4 flex items-center justify-between gap-4">
+              <div
+                key={campaign.id}
+                className="py-4 flex items-center justify-between gap-4"
+              >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-semibold text-slate-900 truncate">
@@ -323,13 +346,16 @@ export default function CampaignsPage() {
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="h-3 w-3" />
-                      {new Date(campaign.createdAt).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {new Date(campaign.createdAt).toLocaleDateString(
+                        "en-IN",
+                        {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        },
+                      )}
                     </span>
                     <span className="text-emerald-600 font-semibold">
                       ✓ {campaign.sentCount} sent

@@ -272,7 +272,9 @@ export default function KnowledgeBasePage() {
         if (!isEdit && data?.doc?.id) {
           // Reconcile optimistic ID
           setDocs((prev) =>
-            prev.map((d) => (d.id === optimisticId ? { ...d, ...data.doc } : d)),
+            prev.map((d) =>
+              d.id === optimisticId ? { ...d, ...data.doc } : d,
+            ),
           );
         }
       } else {
@@ -287,7 +289,6 @@ export default function KnowledgeBasePage() {
       setSaving(false);
     }
   };
-
 
   // Multi-upload handler for Images
   const processImageFiles = async (files: FileList | File[]) => {
@@ -517,7 +518,8 @@ export default function KnowledgeBasePage() {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Manage property listings, auto-generate Click-to-WhatsApp Facebook ad links, and train your AI sales bot.
+            Manage property listings, auto-generate Click-to-WhatsApp Facebook
+            ad links, and train your AI sales bot.
           </p>
         </div>
 
@@ -620,7 +622,10 @@ export default function KnowledgeBasePage() {
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-blue-950 flex items-center gap-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                    Matched: {matchedDoc.title} {matchedDoc.propertyCode ? `(${matchedDoc.propertyCode})` : ""}
+                    Matched: {matchedDoc.title}{" "}
+                    {matchedDoc.propertyCode
+                      ? `(${matchedDoc.propertyCode})`
+                      : ""}
                   </span>
                   <span className="text-[10px] text-blue-600 font-mono">
                     High Relevance Match
@@ -631,7 +636,8 @@ export default function KnowledgeBasePage() {
                 </p>
                 {matchedDoc.imageUrls?.length > 0 && (
                   <span className="text-[10px] text-blue-700 font-semibold block pt-1">
-                    Includes {matchedDoc.imageUrls.length} auto-dispatchable image attachment(s)
+                    Includes {matchedDoc.imageUrls.length} auto-dispatchable
+                    image attachment(s)
                   </span>
                 )}
               </div>
@@ -639,7 +645,8 @@ export default function KnowledgeBasePage() {
               <div className="flex items-center gap-1.5 text-amber-700 font-medium text-[11px] bg-amber-50 p-2.5 rounded-xl border border-amber-200">
                 <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                 <span>
-                  No direct knowledge match found. The AI will use broad catalog discovery mode.
+                  No direct knowledge match found. The AI will use broad catalog
+                  discovery mode.
                 </span>
               </div>
             )}
@@ -693,7 +700,8 @@ export default function KnowledgeBasePage() {
             No Properties Found
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Click &quot;Add Property Listing&quot; to publish your first property and generate WhatsApp marketing links.
+            Click &quot;Add Property Listing&quot; to publish your first
+            property and generate WhatsApp marketing links.
           </p>
         </div>
       ) : (
@@ -742,7 +750,9 @@ export default function KnowledgeBasePage() {
                   {(doc.location || doc.city) && (
                     <div className="flex items-center gap-1 truncate">
                       <MapPin className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-                      <span className="truncate">{[doc.location, doc.city].filter(Boolean).join(", ")}</span>
+                      <span className="truncate">
+                        {[doc.location, doc.city].filter(Boolean).join(", ")}
+                      </span>
                     </div>
                   )}
                   {doc.bhk && doc.bhk.length > 0 && (
@@ -793,7 +803,8 @@ export default function KnowledgeBasePage() {
                         </div>
                         <span className="text-[10px] text-slate-500 font-medium mt-1 flex items-center gap-1">
                           <ImageIcon className="h-3 w-3 text-slate-400" />
-                          {doc.imageUrls.length} Photo{doc.imageUrls.length > 1 ? "s" : ""} attached
+                          {doc.imageUrls.length} Photo
+                          {doc.imageUrls.length > 1 ? "s" : ""} attached
                         </span>
                       </div>
                     )}
@@ -909,7 +920,9 @@ export default function KnowledgeBasePage() {
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
-                        <span>{copiedKey === "wa" ? "Copied!" : "Copy Link"}</span>
+                        <span>
+                          {copiedKey === "wa" ? "Copied!" : "Copy Link"}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -927,7 +940,9 @@ export default function KnowledgeBasePage() {
                         Printable WhatsApp Direct QR Code
                       </span>
                       <p className="text-[11px] text-slate-500 leading-relaxed">
-                        Place this QR code on site office hoardings, newspaper ads, and marketing flyers. Scanning opens WhatsApp directly with the property reference.
+                        Place this QR code on site office hoardings, newspaper
+                        ads, and marketing flyers. Scanning opens WhatsApp
+                        directly with the property reference.
                       </p>
                       <a
                         href={qrImageUrl}
@@ -1030,7 +1045,7 @@ export default function KnowledgeBasePage() {
                     placeholder="₹75L - ₹1.4 Cr"
                     value={priceDisplay}
                     onChange={(e) => setPriceDisplay(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-semibold text-emerald-700"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs focus:bg-white focus:outline-none font-semibold text-emerald-700"
                   />
                 </div>
 
@@ -1056,7 +1071,9 @@ export default function KnowledgeBasePage() {
                     onChange={(e) => setStatus(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
                   >
-                    <option value="UNDER_CONSTRUCTION">Under Construction</option>
+                    <option value="UNDER_CONSTRUCTION">
+                      Under Construction
+                    </option>
                     <option value="READY_TO_MOVE">Ready to Move</option>
                   </select>
                 </div>
@@ -1085,7 +1102,7 @@ export default function KnowledgeBasePage() {
                     placeholder="e.g. WBRERA/P/KOL/2023/000123"
                     value={reraId}
                     onChange={(e) => setReraId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:bg-white focus:outline-none font-mono text-purple-700"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs focus:bg-white focus:outline-none font-mono text-purple-700"
                   />
                 </div>
               </div>
@@ -1351,9 +1368,7 @@ export default function KnowledgeBasePage() {
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 flex items-center gap-2 cursor-pointer"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>
-                    {saving ? "Saving Property..." : "Save Property"}
-                  </span>
+                  <span>{saving ? "Saving Property..." : "Save Property"}</span>
                 </button>
               </div>
             </form>

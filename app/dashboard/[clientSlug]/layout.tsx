@@ -62,10 +62,18 @@ export default function DashboardLayout({
         if (data?.client) {
           setClientInfo(data.client);
         } else {
-          setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6", isActive: true });
+          setClientInfo({
+            name: "Broker Workspace",
+            primaryColor: "#3b82f6",
+            isActive: true,
+          });
         }
       } catch {
-        setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6", isActive: true });
+        setClientInfo({
+          name: "Broker Workspace",
+          primaryColor: "#3b82f6",
+          isActive: true,
+        });
       }
     };
     if (clientSlug) fetchClientBrand();
@@ -77,7 +85,9 @@ export default function DashboardLayout({
 
   const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";
   const isDeactivated = clientInfo?.isActive === false;
-  const isExpired = clientInfo?.expiresAt ? new Date(clientInfo.expiresAt) < new Date() : false;
+  const isExpired = clientInfo?.expiresAt
+    ? new Date(clientInfo.expiresAt) < new Date()
+    : false;
   const isLockedOut = (isDeactivated || isExpired) && !isSuperAdmin;
 
   // Render Lockout Screen for Client Users & Team Members
@@ -109,15 +119,21 @@ export default function DashboardLayout({
           <div className="w-full bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 mt-6 text-left space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-500">Logged User:</span>
-              <span className="font-semibold text-slate-300 truncate max-w-[200px]">{session?.user?.email}</span>
+              <span className="font-semibold text-slate-300 truncate max-w-50">
+                {session?.user?.email}
+              </span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-500">Organization:</span>
-              <span className="font-semibold text-slate-300">{clientInfo?.name || clientSlug}</span>
+              <span className="font-semibold text-slate-300">
+                {clientInfo?.name || clientSlug}
+              </span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-500">Status:</span>
-              <span className="font-bold text-red-400">Suspended / Inactive</span>
+              <span className="font-bold text-red-400">
+                Suspended / Inactive
+              </span>
             </div>
           </div>
 
@@ -303,7 +319,7 @@ export default function DashboardLayout({
             {/* User Profile bar */}
             <div className="flex items-center justify-between gap-2 p-1">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-700 to-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0 border border-slate-300 shadow-xs">
+                <div className="w-8 h-8 rounded-full bg-linear-to-tr from-slate-700 to-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0 border border-slate-300 shadow-xs">
                   {session?.user?.name?.charAt(0).toUpperCase() || "A"}
                 </div>
                 <div className="truncate flex-1 min-w-0">
@@ -366,9 +382,7 @@ export default function DashboardLayout({
                 <span className="font-bold text-sm text-slate-900">
                   {clientInfo?.name}
                 </span>
-                <p className="text-xs text-slate-500">
-                  {session?.user?.email}
-                </p>
+                <p className="text-xs text-slate-500">{session?.user?.email}</p>
               </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
@@ -427,7 +441,10 @@ export default function DashboardLayout({
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-slate-900" />
               <span>
-                <strong>Workspace Inactive (Super Admin View):</strong> {clientInfo?.name || clientSlug} is currently {isExpired ? "expired" : "deactivated"}. Client users and team members are locked out, and WhatsApp messaging is paused.
+                <strong>Workspace Inactive (Super Admin View):</strong>{" "}
+                {clientInfo?.name || clientSlug} is currently{" "}
+                {isExpired ? "expired" : "deactivated"}. Client users and team
+                members are locked out, and WhatsApp messaging is paused.
               </span>
             </div>
             {clientInfo?.id && (

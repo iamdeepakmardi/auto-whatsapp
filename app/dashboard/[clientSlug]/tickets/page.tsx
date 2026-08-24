@@ -42,7 +42,14 @@ interface ClientSupportTicket {
   description: string;
   status: "OPEN" | "IN_PROGRESS" | "WAITING_ON_CLIENT" | "RESOLVED" | "CLOSED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  category: "TECHNICAL" | "WHATSAPP_API" | "BILLING" | "FEATURE_REQUEST" | "BUG" | "ACCOUNT_ACCESS" | "OTHER";
+  category:
+    | "TECHNICAL"
+    | "WHATSAPP_API"
+    | "BILLING"
+    | "FEATURE_REQUEST"
+    | "BUG"
+    | "ACCOUNT_ACCESS"
+    | "OTHER";
   createdAt: string;
   updatedAt: string;
   lastRepliedAt: string | null;
@@ -62,19 +69,70 @@ interface ClientTicketMetrics {
   CLOSED: number;
 }
 
-const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  OPEN: { label: "Under Review", bg: "bg-blue-50 text-blue-700", text: "text-blue-700", border: "border-blue-200" },
-  IN_PROGRESS: { label: "In Progress", bg: "bg-amber-50 text-amber-700", text: "text-amber-700", border: "border-amber-200" },
-  WAITING_ON_CLIENT: { label: "Waiting on You", bg: "bg-purple-50 text-purple-700", text: "text-purple-700", border: "border-purple-200" },
-  RESOLVED: { label: "Resolved", bg: "bg-emerald-50 text-emerald-700", text: "text-emerald-700", border: "border-emerald-200" },
-  CLOSED: { label: "Closed", bg: "bg-slate-100 text-slate-600", text: "text-slate-600", border: "border-slate-200" },
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  OPEN: {
+    label: "Under Review",
+    bg: "bg-blue-50 text-blue-700",
+    text: "text-blue-700",
+    border: "border-blue-200",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    bg: "bg-amber-50 text-amber-700",
+    text: "text-amber-700",
+    border: "border-amber-200",
+  },
+  WAITING_ON_CLIENT: {
+    label: "Waiting on You",
+    bg: "bg-purple-50 text-purple-700",
+    text: "text-purple-700",
+    border: "border-purple-200",
+  },
+  RESOLVED: {
+    label: "Resolved",
+    bg: "bg-emerald-50 text-emerald-700",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+  },
+  CLOSED: {
+    label: "Closed",
+    bg: "bg-slate-100 text-slate-600",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
 };
 
-const PRIORITY_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  URGENT: { label: "Urgent", bg: "bg-red-50 text-red-700", text: "text-red-700", border: "border-red-200" },
-  HIGH: { label: "High", bg: "bg-orange-50 text-orange-700", text: "text-orange-700", border: "border-orange-200" },
-  MEDIUM: { label: "Normal", bg: "bg-blue-50 text-blue-700", text: "text-blue-700", border: "border-blue-200" },
-  LOW: { label: "Low", bg: "bg-slate-100 text-slate-600", text: "text-slate-600", border: "border-slate-200" },
+const PRIORITY_CONFIG: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  URGENT: {
+    label: "Urgent",
+    bg: "bg-red-50 text-red-700",
+    text: "text-red-700",
+    border: "border-red-200",
+  },
+  HIGH: {
+    label: "High",
+    bg: "bg-orange-50 text-orange-700",
+    text: "text-orange-700",
+    border: "border-orange-200",
+  },
+  MEDIUM: {
+    label: "Normal",
+    bg: "bg-blue-50 text-blue-700",
+    text: "text-blue-700",
+    border: "border-blue-200",
+  },
+  LOW: {
+    label: "Low",
+    bg: "bg-slate-100 text-slate-600",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
 };
 
 const CATEGORIES = [
@@ -149,7 +207,7 @@ export default function ClientTicketsPage() {
             WAITING_ON_CLIENT: 0,
             RESOLVED: 0,
             CLOSED: 0,
-          }
+          },
         );
         setTotalPages(data.totalPages || 1);
         setTotal(data.total || 0);
@@ -272,7 +330,9 @@ export default function ClientTicketsPage() {
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ticket) {
         setTickets((prev) =>
-          prev.map((t) => (t.id === optimisticId ? { ...t, ...data.ticket } : t)),
+          prev.map((t) =>
+            t.id === optimisticId ? { ...t, ...data.ticket } : t,
+          ),
         );
       } else {
         // Rollback
@@ -291,12 +351,11 @@ export default function ClientTicketsPage() {
     }
   };
 
-
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-6xl mx-auto w-full font-sans antialiased text-slate-900">
       {/* Top Banner */}
       <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-80 h-full bg-gradient-to-l from-blue-50/60 to-transparent pointer-events-none" />
+        <div className="absolute right-0 top-0 w-80 h-full bg-linear-to-l from-blue-50/60 to-transparent pointer-events-none" />
 
         <div className="relative z-10">
           <div className="flex items-center gap-2 mb-1.5">
@@ -308,8 +367,8 @@ export default function ClientTicketsPage() {
             Help Desk & Support Tickets
           </h1>
           <p className="text-xs text-slate-500 mt-1 max-w-xl">
-            Submit questions, report issues, or request configuration changes. Our support team
-            monitors and responds directly to your tickets.
+            Submit questions, report issues, or request configuration changes.
+            Our support team monitors and responds directly to your tickets.
           </p>
         </div>
 
@@ -348,8 +407,12 @@ export default function ClientTicketsPage() {
             <span className="font-medium">Total Tickets</span>
             <LifeBuoy className="h-4 w-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 tracking-tight">{metrics.TOTAL}</div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Your submitted tickets</p>
+          <div className="text-2xl font-bold text-slate-900 tracking-tight">
+            {metrics.TOTAL}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Your submitted tickets
+          </p>
         </div>
 
         <div
@@ -367,8 +430,12 @@ export default function ClientTicketsPage() {
             <span className="font-medium">Under Review</span>
             <Clock className="h-4 w-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-bold text-blue-600 tracking-tight">{metrics.OPEN}</div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Waiting for initial reply</p>
+          <div className="text-2xl font-bold text-blue-600 tracking-tight">
+            {metrics.OPEN}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Waiting for initial reply
+          </p>
         </div>
 
         <div
@@ -389,7 +456,9 @@ export default function ClientTicketsPage() {
           <div className="text-2xl font-bold text-purple-600 tracking-tight">
             {metrics.WAITING_ON_CLIENT}
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Support replied & awaiting input</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Support replied & awaiting input
+          </p>
         </div>
 
         <div
@@ -410,13 +479,15 @@ export default function ClientTicketsPage() {
           <div className="text-2xl font-bold text-emerald-600 tracking-tight">
             {metrics.RESOLVED}
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Successfully closed</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Successfully closed
+          </p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-wrap gap-3 items-center justify-between">
-        <div className="flex-1 min-w-[240px] relative">
+        <div className="flex-1 min-w-60 relative">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -505,10 +576,13 @@ export default function ClientTicketsPage() {
           <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-4 shadow-xs">
             <LifeBuoy className="h-7 w-7" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900">No Support Tickets Yet</h3>
+          <h3 className="text-sm font-bold text-slate-900">
+            No Support Tickets Yet
+          </h3>
           <p className="text-xs text-slate-500 max-w-sm mt-1 mb-5">
-            Need help with your WhatsApp integration, AI agent instructions, or lead automations?
-            Create a support ticket and our team will assist you.
+            Need help with your WhatsApp integration, AI agent instructions, or
+            lead automations? Create a support ticket and our team will assist
+            you.
           </p>
           <button
             onClick={() => setShowCreateModal(true)}
@@ -521,8 +595,10 @@ export default function ClientTicketsPage() {
       ) : (
         <div className="space-y-3">
           {tickets.map((ticket) => {
-            const statusConfig = STATUS_CONFIG[ticket.status] || STATUS_CONFIG.OPEN;
-            const priorityConfig = PRIORITY_CONFIG[ticket.priority] || PRIORITY_CONFIG.MEDIUM;
+            const statusConfig =
+              STATUS_CONFIG[ticket.status] || STATUS_CONFIG.OPEN;
+            const priorityConfig =
+              PRIORITY_CONFIG[ticket.priority] || PRIORITY_CONFIG.MEDIUM;
 
             return (
               <Link
@@ -534,7 +610,9 @@ export default function ClientTicketsPage() {
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 flex flex-col items-center justify-center font-bold text-xs shrink-0 mt-0.5 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-colors">
                       <span className="text-[9px] text-slate-400">#</span>
-                      <span className="text-xs font-mono font-bold">{ticket.ticketNumber}</span>
+                      <span className="text-xs font-mono font-bold">
+                        {ticket.ticketNumber}
+                      </span>
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -572,7 +650,8 @@ export default function ClientTicketsPage() {
                         <div className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           <span>
-                            Opened {new Date(ticket.createdAt).toLocaleDateString()}
+                            Opened{" "}
+                            {new Date(ticket.createdAt).toLocaleDateString()}
                           </span>
                         </div>
 
@@ -584,7 +663,10 @@ export default function ClientTicketsPage() {
                         {ticket.lastRepliedAt && (
                           <div className="flex items-center gap-1 text-slate-600 font-medium">
                             <span>
-                              Last update: {new Date(ticket.lastRepliedAt).toLocaleDateString()}
+                              Last update:{" "}
+                              {new Date(
+                                ticket.lastRepliedAt,
+                              ).toLocaleDateString()}
                             </span>
                           </div>
                         )}
@@ -605,7 +687,8 @@ export default function ClientTicketsPage() {
           {totalPages > 1 && (
             <div className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-2xl text-xs text-slate-500 mt-4">
               <span>
-                Showing {(page - 1) * 15 + 1} to {Math.min(page * 15, total)} of {total} tickets
+                Showing {(page - 1) * 15 + 1} to {Math.min(page * 15, total)} of{" "}
+                {total} tickets
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -641,7 +724,9 @@ export default function ClientTicketsPage() {
                   <LifeBuoy className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">New Support Ticket</h3>
+                  <h3 className="text-base font-bold text-slate-900">
+                    New Support Ticket
+                  </h3>
                   <p className="text-xs text-slate-500">
                     Reach our technical and product support team directly
                   </p>
@@ -733,7 +818,11 @@ export default function ClientTicketsPage() {
                 <div className="flex items-center gap-3">
                   <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 cursor-pointer transition-colors">
                     <UploadCloud className="h-4 w-4 text-blue-600" />
-                    <span>{uploadingFile ? "Uploading..." : "Upload Screenshot/File"}</span>
+                    <span>
+                      {uploadingFile
+                        ? "Uploading..."
+                        : "Upload Screenshot/File"}
+                    </span>
                     <input
                       type="file"
                       disabled={uploadingFile}

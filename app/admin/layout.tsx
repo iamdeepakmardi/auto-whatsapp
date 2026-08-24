@@ -35,7 +35,9 @@ export default function AdminLayout({
       if (res.ok) {
         const data = await res.json();
         if (data.metrics) {
-          setOpenTicketCount((data.metrics.OPEN || 0) + (data.metrics.IN_PROGRESS || 0));
+          setOpenTicketCount(
+            (data.metrics.OPEN || 0) + (data.metrics.IN_PROGRESS || 0),
+          );
           setUrgentTicketCount(data.metrics.urgentCount || 0);
         }
       }
@@ -72,17 +74,18 @@ export default function AdminLayout({
       exact: false,
       icon: LifeBuoy,
       description: "Multi-tenant ticket management",
-      badge: openTicketCount > 0 ? (
-        <span
-          className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full border ${
-            urgentTicketCount > 0
-              ? "bg-red-50 text-red-600 border-red-200 animate-pulse"
-              : "bg-blue-50 text-blue-600 border-blue-200"
-          }`}
-        >
-          {openTicketCount}
-        </span>
-      ) : null,
+      badge:
+        openTicketCount > 0 ? (
+          <span
+            className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full border ${
+              urgentTicketCount > 0
+                ? "bg-red-50 text-red-600 border-red-200 animate-pulse"
+                : "bg-blue-50 text-blue-600 border-blue-200"
+            }`}
+          >
+            {openTicketCount}
+          </span>
+        ) : null,
     },
   ];
 
@@ -147,7 +150,9 @@ export default function AdminLayout({
                     <div className="flex items-center gap-3 min-w-0">
                       <item.icon
                         className={`h-4 w-4 shrink-0 transition-transform group-hover:scale-110 ${
-                          active ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600"
+                          active
+                            ? "text-blue-600"
+                            : "text-slate-400 group-hover:text-slate-600"
                         }`}
                       />
                       <div className="truncate">
@@ -176,7 +181,9 @@ export default function AdminLayout({
                   <Layers className="h-3.5 w-3.5 text-blue-600" />
                   Live System Health
                 </span>
-                <span className="text-[10px] text-emerald-600 font-mono font-bold">100% OK</span>
+                <span className="text-[10px] text-emerald-600 font-mono font-bold">
+                  100% OK
+                </span>
               </div>
               <p className="text-[10px] text-slate-500 leading-relaxed">
                 PostgreSQL pool & AI Edge workers active.
@@ -220,7 +227,9 @@ export default function AdminLayout({
             <Shield className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-bold text-xs text-slate-900">AutoWhatsApp Admin</h2>
+            <h2 className="font-bold text-xs text-slate-900">
+              AutoWhatsApp Admin
+            </h2>
             <p className="text-[10px] text-slate-500">Super Admin Portal</p>
           </div>
         </div>
@@ -237,14 +246,18 @@ export default function AdminLayout({
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
           </button>
         </div>
       </div>
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 top-[61px] z-50 bg-slate-900/40 backdrop-blur-xs flex flex-col justify-between p-4 bg-white border-b border-slate-200 animate-in fade-in">
+        <div className="md:hidden fixed inset-0 top-15.25 z-50 bg-white backdrop-blur-xs flex flex-col justify-between p-4 border-b border-slate-200 animate-in fade-in">
           <div className="space-y-2">
             {navigation.map((item) => {
               const active = isActive(item.href, item.exact);

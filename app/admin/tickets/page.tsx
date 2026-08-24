@@ -52,7 +52,14 @@ interface SupportTicket {
   description: string;
   status: "OPEN" | "IN_PROGRESS" | "WAITING_ON_CLIENT" | "RESOLVED" | "CLOSED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  category: "TECHNICAL" | "WHATSAPP_API" | "BILLING" | "FEATURE_REQUEST" | "BUG" | "ACCOUNT_ACCESS" | "OTHER";
+  category:
+    | "TECHNICAL"
+    | "WHATSAPP_API"
+    | "BILLING"
+    | "FEATURE_REQUEST"
+    | "BUG"
+    | "ACCOUNT_ACCESS"
+    | "OTHER";
   createdAt: string;
   updatedAt: string;
   lastRepliedAt: string | null;
@@ -75,19 +82,70 @@ interface Metrics {
   urgentCount: number;
 }
 
-const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  OPEN: { label: "Open", bg: "bg-blue-50 text-blue-700", text: "text-blue-700", border: "border-blue-200" },
-  IN_PROGRESS: { label: "In Progress", bg: "bg-amber-50 text-amber-700", text: "text-amber-700", border: "border-amber-200" },
-  WAITING_ON_CLIENT: { label: "Waiting on Client", bg: "bg-purple-50 text-purple-700", text: "text-purple-700", border: "border-purple-200" },
-  RESOLVED: { label: "Resolved", bg: "bg-emerald-50 text-emerald-700", text: "text-emerald-700", border: "border-emerald-200" },
-  CLOSED: { label: "Closed", bg: "bg-slate-100 text-slate-600", text: "text-slate-600", border: "border-slate-200" },
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  OPEN: {
+    label: "Open",
+    bg: "bg-blue-50 text-blue-700",
+    text: "text-blue-700",
+    border: "border-blue-200",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    bg: "bg-amber-50 text-amber-700",
+    text: "text-amber-700",
+    border: "border-amber-200",
+  },
+  WAITING_ON_CLIENT: {
+    label: "Waiting on Client",
+    bg: "bg-purple-50 text-purple-700",
+    text: "text-purple-700",
+    border: "border-purple-200",
+  },
+  RESOLVED: {
+    label: "Resolved",
+    bg: "bg-emerald-50 text-emerald-700",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+  },
+  CLOSED: {
+    label: "Closed",
+    bg: "bg-slate-100 text-slate-600",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
 };
 
-const PRIORITY_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  URGENT: { label: "Urgent", bg: "bg-red-50 text-red-700", text: "text-red-700", border: "border-red-200" },
-  HIGH: { label: "High", bg: "bg-orange-50 text-orange-700", text: "text-orange-700", border: "border-orange-200" },
-  MEDIUM: { label: "Medium", bg: "bg-blue-50 text-blue-700", text: "text-blue-700", border: "border-blue-200" },
-  LOW: { label: "Low", bg: "bg-slate-100 text-slate-600", text: "text-slate-600", border: "border-slate-200" },
+const PRIORITY_CONFIG: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  URGENT: {
+    label: "Urgent",
+    bg: "bg-red-50 text-red-700",
+    text: "text-red-700",
+    border: "border-red-200",
+  },
+  HIGH: {
+    label: "High",
+    bg: "bg-orange-50 text-orange-700",
+    text: "text-orange-700",
+    border: "border-orange-200",
+  },
+  MEDIUM: {
+    label: "Medium",
+    bg: "bg-blue-50 text-blue-700",
+    text: "text-blue-700",
+    border: "border-blue-200",
+  },
+  LOW: {
+    label: "Low",
+    bg: "bg-slate-100 text-slate-600",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
 };
 
 const CATEGORIES = [
@@ -112,7 +170,9 @@ export default function AdminTicketsPage() {
     CLOSED: 0,
     urgentCount: 0,
   });
-  const [clientsList, setClientsList] = useState<{ id: string; name: string }[]>([]);
+  const [clientsList, setClientsList] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -176,7 +236,7 @@ export default function AdminTicketsPage() {
             RESOLVED: 0,
             CLOSED: 0,
             urgentCount: 0,
-          }
+          },
         );
         setTotalPages(data.totalPages || 1);
         setTotal(data.total || 0);
@@ -188,7 +248,14 @@ export default function AdminTicketsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, priorityFilter, categoryFilter, clientFilter]);
+  }, [
+    page,
+    search,
+    statusFilter,
+    priorityFilter,
+    categoryFilter,
+    clientFilter,
+  ]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -202,7 +269,12 @@ export default function AdminTicketsPage() {
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTicket.clientId || !newTicket.subject.trim() || !newTicket.description.trim()) return;
+    if (
+      !newTicket.clientId ||
+      !newTicket.subject.trim() ||
+      !newTicket.description.trim()
+    )
+      return;
 
     const prevTickets = tickets;
     const prevMetrics = metrics;
@@ -284,7 +356,9 @@ export default function AdminTicketsPage() {
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ticket) {
         setTickets((prev) =>
-          prev.map((t) => (t.id === optimisticId ? { ...t, ...data.ticket } : t)),
+          prev.map((t) =>
+            t.id === optimisticId ? { ...t, ...data.ticket } : t,
+          ),
         );
       } else {
         // Rollback
@@ -303,7 +377,10 @@ export default function AdminTicketsPage() {
     }
   };
 
-  const handleQuickStatusChange = async (ticketId: string, newStatus: string) => {
+  const handleQuickStatusChange = async (
+    ticketId: string,
+    newStatus: string,
+  ) => {
     const prevTickets = tickets;
 
     // Optimistically update status in list
@@ -334,12 +411,11 @@ export default function AdminTicketsPage() {
     }
   };
 
-
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full font-sans antialiased text-slate-900">
       {/* Header Banner */}
       <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-80 h-full bg-gradient-to-l from-blue-50/60 to-transparent pointer-events-none" />
+        <div className="absolute right-0 top-0 w-80 h-full bg-linear-to-l from-blue-50/60 to-transparent pointer-events-none" />
 
         <div className="relative z-10">
           <div className="flex items-center gap-2.5 mb-1.5">
@@ -351,8 +427,8 @@ export default function AdminTicketsPage() {
             Multi-Tenant Support Queue
           </h1>
           <p className="text-xs text-slate-500 mt-1 max-w-xl">
-            Manage broker tenant inquiries, resolve technical issues, monitor SLA escalations, and
-            collaborate via internal notes.
+            Manage broker tenant inquiries, resolve technical issues, monitor
+            SLA escalations, and collaborate via internal notes.
           </p>
         </div>
 
@@ -392,8 +468,12 @@ export default function AdminTicketsPage() {
             <span className="font-medium">Total Tickets</span>
             <LifeBuoy className="h-4 w-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 tracking-tight">{metrics.TOTAL}</div>
-          <p className="text-[10px] text-slate-400 mt-0.5">All recorded issues</p>
+          <div className="text-2xl font-bold text-slate-900 tracking-tight">
+            {metrics.TOTAL}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            All recorded issues
+          </p>
         </div>
 
         <div
@@ -412,8 +492,12 @@ export default function AdminTicketsPage() {
             <span className="font-medium">Open</span>
             <Clock className="h-4 w-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-bold text-blue-600 tracking-tight">{metrics.OPEN}</div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Awaiting admin review</p>
+          <div className="text-2xl font-bold text-blue-600 tracking-tight">
+            {metrics.OPEN}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Awaiting admin review
+          </p>
         </div>
 
         <div
@@ -435,7 +519,9 @@ export default function AdminTicketsPage() {
           <div className="text-2xl font-bold text-amber-600 tracking-tight">
             {metrics.IN_PROGRESS}
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Currently investigating</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Currently investigating
+          </p>
         </div>
 
         <div
@@ -479,13 +565,15 @@ export default function AdminTicketsPage() {
           <div className="text-2xl font-bold text-emerald-600 tracking-tight">
             {metrics.RESOLVED}
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5">Completed solutions</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Completed solutions
+          </p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-wrap gap-3 items-center justify-between">
-        <div className="flex-1 min-w-[240px] relative">
+        <div className="flex-1 min-w-60 relative">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -611,14 +699,17 @@ export default function AdminTicketsPage() {
           </div>
           <h3 className="text-sm font-bold text-slate-900">No Tickets Found</h3>
           <p className="text-xs text-slate-500 max-w-sm mt-1">
-            There are no support tickets matching your current search or filter criteria.
+            There are no support tickets matching your current search or filter
+            criteria.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {tickets.map((ticket) => {
-            const statusConfig = STATUS_CONFIG[ticket.status] || STATUS_CONFIG.OPEN;
-            const priorityConfig = PRIORITY_CONFIG[ticket.priority] || PRIORITY_CONFIG.MEDIUM;
+            const statusConfig =
+              STATUS_CONFIG[ticket.status] || STATUS_CONFIG.OPEN;
+            const priorityConfig =
+              PRIORITY_CONFIG[ticket.priority] || PRIORITY_CONFIG.MEDIUM;
 
             return (
               <div
@@ -628,7 +719,9 @@ export default function AdminTicketsPage() {
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 flex flex-col items-center justify-center font-bold text-xs shrink-0 mt-0.5 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-colors">
                     <span className="text-[9px] text-slate-400">#</span>
-                    <span className="text-xs font-mono font-bold">{ticket.ticketNumber}</span>
+                    <span className="text-xs font-mono font-bold">
+                      {ticket.ticketNumber}
+                    </span>
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -687,7 +780,8 @@ export default function AdminTicketsPage() {
                       <div className="flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5 text-slate-400" />
                         <span>
-                          Created {new Date(ticket.createdAt).toLocaleDateString()}
+                          Created{" "}
+                          {new Date(ticket.createdAt).toLocaleDateString()}
                         </span>
                       </div>
 
@@ -705,7 +799,9 @@ export default function AdminTicketsPage() {
                   {/* Status Dropdown */}
                   <select
                     value={ticket.status}
-                    onChange={(e) => handleQuickStatusChange(ticket.id, e.target.value)}
+                    onChange={(e) =>
+                      handleQuickStatusChange(ticket.id, e.target.value)
+                    }
                     className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white"
                   >
                     <option value="OPEN">Open</option>
@@ -731,7 +827,8 @@ export default function AdminTicketsPage() {
           {totalPages > 1 && (
             <div className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-2xl text-xs text-slate-500 mt-4">
               <span>
-                Showing {(page - 1) * 20 + 1} to {Math.min(page * 20, total)} of {total} tickets
+                Showing {(page - 1) * 20 + 1} to {Math.min(page * 20, total)} of{" "}
+                {total} tickets
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -767,7 +864,9 @@ export default function AdminTicketsPage() {
                   <LifeBuoy className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Open Admin Support Ticket</h3>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Open Admin Support Ticket
+                  </h3>
                   <p className="text-xs text-slate-500">
                     Create an inquiry or investigation for a client workspace
                   </p>
@@ -795,7 +894,9 @@ export default function AdminTicketsPage() {
                 <select
                   required
                   value={newTicket.clientId}
-                  onChange={(e) => setNewTicket({ ...newTicket, clientId: e.target.value })}
+                  onChange={(e) =>
+                    setNewTicket({ ...newTicket, clientId: e.target.value })
+                  }
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
                 >
                   <option value="">Select a client workspace...</option>
@@ -814,7 +915,9 @@ export default function AdminTicketsPage() {
                   </label>
                   <select
                     value={newTicket.category}
-                    onChange={(e) => setNewTicket({ ...newTicket, category: e.target.value })}
+                    onChange={(e) =>
+                      setNewTicket({ ...newTicket, category: e.target.value })
+                    }
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
                   >
                     {CATEGORIES.filter((c) => c.id !== "ALL").map((c) => (
@@ -831,7 +934,9 @@ export default function AdminTicketsPage() {
                   </label>
                   <select
                     value={newTicket.priority}
-                    onChange={(e) => setNewTicket({ ...newTicket, priority: e.target.value })}
+                    onChange={(e) =>
+                      setNewTicket({ ...newTicket, priority: e.target.value })
+                    }
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
                   >
                     <option value="LOW">Low</option>
@@ -851,7 +956,9 @@ export default function AdminTicketsPage() {
                   required
                   placeholder="e.g. WhatsApp Webhook Disconnected or Billing Inquiry"
                   value={newTicket.subject}
-                  onChange={(e) => setNewTicket({ ...newTicket, subject: e.target.value })}
+                  onChange={(e) =>
+                    setNewTicket({ ...newTicket, subject: e.target.value })
+                  }
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
@@ -865,7 +972,9 @@ export default function AdminTicketsPage() {
                   rows={4}
                   placeholder="Describe the issue, error codes, affected numbers, or relevant context..."
                   value={newTicket.description}
-                  onChange={(e) => setNewTicket({ ...newTicket, description: e.target.value })}
+                  onChange={(e) =>
+                    setNewTicket({ ...newTicket, description: e.target.value })
+                  }
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
@@ -878,7 +987,12 @@ export default function AdminTicketsPage() {
                   rows={2}
                   placeholder="Optional first reply message sent to the client..."
                   value={newTicket.initialMessage}
-                  onChange={(e) => setNewTicket({ ...newTicket, initialMessage: e.target.value })}
+                  onChange={(e) =>
+                    setNewTicket({
+                      ...newTicket,
+                      initialMessage: e.target.value,
+                    })
+                  }
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>

@@ -17,10 +17,7 @@ export function Skeleton({
     variant === "shimmer" ? "skeleton-shimmer" : "animate-pulse bg-slate-200";
 
   return (
-    <div
-      className={`rounded-md ${animationClass} ${className}`}
-      {...props}
-    />
+    <div className={`rounded-md ${animationClass} ${className}`} {...props} />
   );
 }
 
@@ -81,7 +78,10 @@ export function DashboardOverviewSkeleton() {
           {/* Chart Graphic Placeholder */}
           <div className="h-64 flex items-end justify-between gap-3 pt-6 px-2">
             {[40, 65, 30, 85, 55, 70, 90, 45, 60, 75, 50, 80].map((h, idx) => (
-              <div key={idx} className="flex-1 flex flex-col items-center gap-2">
+              <div
+                key={idx}
+                className="flex-1 flex flex-col items-center gap-2"
+              >
                 <Skeleton
                   className="w-full rounded-t-md"
                   style={{ height: `${h}%` }}
@@ -133,7 +133,10 @@ export function DashboardOverviewSkeleton() {
         </div>
         <div className="divide-y divide-slate-100 pt-2">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="py-3.5 flex items-center justify-between gap-4">
+            <div
+              key={i}
+              className="py-3.5 flex items-center justify-between gap-4"
+            >
               <div className="flex items-center gap-3">
                 <Skeleton className="w-9 h-9 rounded-full" />
                 <div className="space-y-1.5">
@@ -191,7 +194,7 @@ export function ChatMessagesSkeleton() {
       <div className="flex items-start gap-2.5 max-w-[78%]">
         <Skeleton className="w-7 h-7 rounded-full shrink-0 mt-1" />
         <div className="space-y-1.5">
-          <div className="p-4 rounded-2xl rounded-tl-xs bg-white border border-slate-200/90 shadow-2xs space-y-2 min-w-[200px]">
+          <div className="p-4 rounded-2xl rounded-tl-xs bg-white border border-slate-200/90 shadow-2xs space-y-2 min-w-50">
             <Skeleton className="h-3 w-40" />
             <Skeleton className="h-3 w-56" />
             <Skeleton className="h-3 w-32" />
@@ -203,7 +206,7 @@ export function ChatMessagesSkeleton() {
       {/* Outbound AI Response */}
       <div className="flex items-start justify-end gap-2.5 ml-auto max-w-[78%]">
         <div className="space-y-1.5 flex flex-col items-end">
-          <div className="p-4 rounded-2xl rounded-tr-xs bg-blue-50 border border-blue-100 shadow-2xs space-y-2 min-w-[220px]">
+          <div className="p-4 rounded-2xl rounded-tr-xs bg-blue-50 border border-blue-100 shadow-2xs space-y-2 min-w-55">
             <div className="flex items-center gap-1.5 mb-1">
               <Skeleton className="h-3 w-16 rounded-full" />
             </div>
@@ -220,7 +223,7 @@ export function ChatMessagesSkeleton() {
       <div className="flex items-start gap-2.5 max-w-[78%]">
         <Skeleton className="w-7 h-7 rounded-full shrink-0 mt-1" />
         <div className="space-y-1.5">
-          <div className="p-3.5 rounded-2xl rounded-tl-xs bg-white border border-slate-200/90 shadow-2xs space-y-1.5 min-w-[160px]">
+          <div className="p-3.5 rounded-2xl rounded-tl-xs bg-white border border-slate-200/90 shadow-2xs space-y-1.5 min-w-40">
             <Skeleton className="h-3 w-36" />
           </div>
           <Skeleton className="h-2 w-14 ml-1" />
@@ -230,7 +233,7 @@ export function ChatMessagesSkeleton() {
       {/* Outbound Agent / AI Response with brochure card */}
       <div className="flex items-start justify-end gap-2.5 ml-auto max-w-[78%]">
         <div className="space-y-1.5 flex flex-col items-end">
-          <div className="p-4 rounded-2xl rounded-tr-xs bg-blue-50 border border-blue-100 shadow-2xs space-y-3 min-w-[240px]">
+          <div className="p-4 rounded-2xl rounded-tr-xs bg-blue-50 border border-blue-100 shadow-2xs space-y-3 min-w-60">
             <Skeleton className="h-3 w-48" />
             <div className="p-2.5 rounded-xl bg-white/80 border border-blue-100 flex items-center gap-3">
               <Skeleton className="w-10 h-10 rounded-lg shrink-0" />
@@ -530,7 +533,10 @@ export function TicketDetailSkeleton() {
             <Skeleton className="h-4 w-32" />
             <div className="space-y-4 pt-2">
               {[1, 2].map((i) => (
-                <div key={i} className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-3">
+                <div
+                  key={i}
+                  className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-3"
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Skeleton className="w-7 h-7 rounded-full" />
@@ -900,5 +906,3 @@ export function LoginFormSkeleton() {
     </div>
   );
 }
-
-

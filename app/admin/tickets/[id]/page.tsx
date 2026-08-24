@@ -55,7 +55,14 @@ interface SupportTicketDetail {
   description: string;
   status: "OPEN" | "IN_PROGRESS" | "WAITING_ON_CLIENT" | "RESOLVED" | "CLOSED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  category: "TECHNICAL" | "WHATSAPP_API" | "BILLING" | "FEATURE_REQUEST" | "BUG" | "ACCOUNT_ACCESS" | "OTHER";
+  category:
+    | "TECHNICAL"
+    | "WHATSAPP_API"
+    | "BILLING"
+    | "FEATURE_REQUEST"
+    | "BUG"
+    | "ACCOUNT_ACCESS"
+    | "OTHER";
   createdAt: string;
   updatedAt: string;
   lastRepliedAt: string | null;
@@ -67,19 +74,70 @@ interface SupportTicketDetail {
   messages: TicketMessage[];
 }
 
-const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  OPEN: { label: "Open", bg: "bg-blue-50 text-blue-700", text: "text-blue-700", border: "border-blue-200" },
-  IN_PROGRESS: { label: "In Progress", bg: "bg-amber-50 text-amber-700", text: "text-amber-700", border: "border-amber-200" },
-  WAITING_ON_CLIENT: { label: "Waiting on Client", bg: "bg-purple-50 text-purple-700", text: "text-purple-700", border: "border-purple-200" },
-  RESOLVED: { label: "Resolved", bg: "bg-emerald-50 text-emerald-700", text: "text-emerald-700", border: "border-emerald-200" },
-  CLOSED: { label: "Closed", bg: "bg-slate-100 text-slate-600", text: "text-slate-600", border: "border-slate-200" },
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  OPEN: {
+    label: "Open",
+    bg: "bg-blue-50 text-blue-700",
+    text: "text-blue-700",
+    border: "border-blue-200",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    bg: "bg-amber-50 text-amber-700",
+    text: "text-amber-700",
+    border: "border-amber-200",
+  },
+  WAITING_ON_CLIENT: {
+    label: "Waiting on Client",
+    bg: "bg-purple-50 text-purple-700",
+    text: "text-purple-700",
+    border: "border-purple-200",
+  },
+  RESOLVED: {
+    label: "Resolved",
+    bg: "bg-emerald-50 text-emerald-700",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+  },
+  CLOSED: {
+    label: "Closed",
+    bg: "bg-slate-100 text-slate-600",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
 };
 
-const PRIORITY_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  URGENT: { label: "Urgent", bg: "bg-red-50 text-red-700", text: "text-red-700", border: "border-red-200" },
-  HIGH: { label: "High", bg: "bg-orange-50 text-orange-700", text: "text-orange-700", border: "border-orange-200" },
-  MEDIUM: { label: "Medium", bg: "bg-blue-50 text-blue-700", text: "text-blue-700", border: "border-blue-200" },
-  LOW: { label: "Low", bg: "bg-slate-100 text-slate-600", text: "text-slate-600", border: "border-slate-200" },
+const PRIORITY_CONFIG: Record<
+  string,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  URGENT: {
+    label: "Urgent",
+    bg: "bg-red-50 text-red-700",
+    text: "text-red-700",
+    border: "border-red-200",
+  },
+  HIGH: {
+    label: "High",
+    bg: "bg-orange-50 text-orange-700",
+    text: "text-orange-700",
+    border: "border-orange-200",
+  },
+  MEDIUM: {
+    label: "Medium",
+    bg: "bg-blue-50 text-blue-700",
+    text: "text-blue-700",
+    border: "border-blue-200",
+  },
+  LOW: {
+    label: "Low",
+    bg: "bg-slate-100 text-slate-600",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
 };
 
 export default function AdminTicketDetailPage() {
@@ -127,11 +185,13 @@ export default function AdminTicketDetailPage() {
     fetchTicket();
   }, [fetchTicket]);
 
-  const handleUpdateTicket = async (updates: Partial<{
-    status: SupportTicketDetail["status"];
-    priority: SupportTicketDetail["priority"];
-    category: SupportTicketDetail["category"];
-  }>) => {
+  const handleUpdateTicket = async (
+    updates: Partial<{
+      status: SupportTicketDetail["status"];
+      priority: SupportTicketDetail["priority"];
+      category: SupportTicketDetail["category"];
+    }>,
+  ) => {
     if (!ticket) return;
     const prevTicket = ticket;
 
@@ -196,9 +256,13 @@ export default function AdminTicketDetailPage() {
       prev
         ? {
             ...prev,
-            status: !isInternalNote ? (replyStatus as SupportTicketDetail["status"]) : prev.status,
+            status: !isInternalNote
+              ? (replyStatus as SupportTicketDetail["status"])
+              : prev.status,
             updatedAt: new Date().toISOString(),
-            lastRepliedAt: !isInternalNote ? new Date().toISOString() : prev.lastRepliedAt,
+            lastRepliedAt: !isInternalNote
+              ? new Date().toISOString()
+              : prev.lastRepliedAt,
             messages: [...prev.messages, optimisticMessage],
           }
         : null,
@@ -243,9 +307,12 @@ export default function AdminTicketDetailPage() {
     }
   };
 
-
   const handleDeleteTicket = async () => {
-    if (!confirm("Are you sure you want to permanently delete this ticket and all its messages?")) {
+    if (
+      !confirm(
+        "Are you sure you want to permanently delete this ticket and all its messages?",
+      )
+    ) {
       return;
     }
 
@@ -289,7 +356,8 @@ export default function AdminTicketDetailPage() {
   }
 
   const statusConfig = STATUS_CONFIG[ticket.status] || STATUS_CONFIG.OPEN;
-  const priorityConfig = PRIORITY_CONFIG[ticket.priority] || PRIORITY_CONFIG.MEDIUM;
+  const priorityConfig =
+    PRIORITY_CONFIG[ticket.priority] || PRIORITY_CONFIG.MEDIUM;
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full font-sans antialiased text-slate-900">
@@ -312,9 +380,13 @@ export default function AdminTicketDetailPage() {
               </h1>
             </div>
             <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-              <span>Opened {new Date(ticket.createdAt).toLocaleDateString()}</span>
+              <span>
+                Opened {new Date(ticket.createdAt).toLocaleDateString()}
+              </span>
               <span>•</span>
-              <span className="text-slate-800 font-semibold">{ticket.client.name}</span>
+              <span className="text-slate-800 font-semibold">
+                {ticket.client.name}
+              </span>
             </div>
           </div>
         </div>
@@ -378,12 +450,16 @@ export default function AdminTicketDetailPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900">{ticket.createdBy.name}</span>
+                    <span className="text-xs font-bold text-slate-900">
+                      {ticket.createdBy.name}
+                    </span>
                     <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
                       Reporter ({ticket.createdBy.role})
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-500">{ticket.createdBy.email}</p>
+                  <p className="text-[10px] text-slate-500">
+                    {ticket.createdBy.email}
+                  </p>
                 </div>
               </div>
               <span className="text-[10px] text-slate-400 flex items-center gap-1">
@@ -429,8 +505,8 @@ export default function AdminTicketDetailPage() {
                       isInternalNote
                         ? "bg-amber-50/70 border-amber-200/90 shadow-2xs"
                         : isAdmin
-                        ? "bg-blue-50/40 border-blue-200 shadow-2xs"
-                        : "bg-white border-slate-200/90 shadow-2xs"
+                          ? "bg-blue-50/40 border-blue-200 shadow-2xs"
+                          : "bg-white border-slate-200/90 shadow-2xs"
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-100">
@@ -440,8 +516,8 @@ export default function AdminTicketDetailPage() {
                             isInternalNote
                               ? "bg-amber-100 text-amber-800 border border-amber-300"
                               : isAdmin
-                              ? "bg-blue-600 text-white shadow-xs"
-                              : "bg-slate-100 text-slate-700"
+                                ? "bg-blue-600 text-white shadow-xs"
+                                : "bg-slate-100 text-slate-700"
                           }`}
                         >
                           {isInternalNote ? (
@@ -451,7 +527,9 @@ export default function AdminTicketDetailPage() {
                           )}
                         </div>
 
-                        <span className="text-xs font-bold text-slate-900">{msg.sender.name}</span>
+                        <span className="text-xs font-bold text-slate-900">
+                          {msg.sender.name}
+                        </span>
 
                         {isInternalNote ? (
                           <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1 uppercase tracking-wider">
@@ -487,7 +565,8 @@ export default function AdminTicketDetailPage() {
                             rel="noreferrer"
                             className="text-[11px] text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200"
                           >
-                            <Paperclip className="h-3 w-3" /> Attachment {idx + 1}
+                            <Paperclip className="h-3 w-3" /> Attachment{" "}
+                            {idx + 1}
                           </a>
                         ))}
                       </div>
@@ -533,8 +612,8 @@ export default function AdminTicketDetailPage() {
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
                 <Lock className="h-4 w-4 shrink-0 text-amber-600" />
                 <span>
-                  Internal notes are strictly private to Super Admins. The client organization
-                  will never see this message.
+                  Internal notes are strictly private to Super Admins. The
+                  client organization will never see this message.
                 </span>
               </div>
             )}
@@ -568,7 +647,9 @@ export default function AdminTicketDetailPage() {
                       onChange={(e) => setReplyStatus(e.target.value)}
                       className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white"
                     >
-                      <option value="WAITING_ON_CLIENT">Waiting on Client</option>
+                      <option value="WAITING_ON_CLIENT">
+                        Waiting on Client
+                      </option>
                       <option value="IN_PROGRESS">In Progress</option>
                       <option value="RESOLVED">Resolved</option>
                       <option value="CLOSED">Closed</option>
@@ -593,12 +674,18 @@ export default function AdminTicketDetailPage() {
                   {activeTab === "note" ? (
                     <>
                       <Lock className="h-3.5 w-3.5" />
-                      <span>{submittingReply ? "Saving Note..." : "Save Internal Note"}</span>
+                      <span>
+                        {submittingReply
+                          ? "Saving Note..."
+                          : "Save Internal Note"}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Send className="h-3.5 w-3.5" />
-                      <span>{submittingReply ? "Sending..." : "Send Reply"}</span>
+                      <span>
+                        {submittingReply ? "Sending..." : "Send Reply"}
+                      </span>
                     </>
                   )}
                 </button>
@@ -630,11 +717,15 @@ export default function AdminTicketDetailPage() {
             <div className="space-y-2.5 text-xs">
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Organization:</span>
-                <span className="font-semibold text-slate-900">{ticket.client.name}</span>
+                <span className="font-semibold text-slate-900">
+                  {ticket.client.name}
+                </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Slug:</span>
-                <span className="font-mono text-slate-700">{ticket.client.slug}</span>
+                <span className="font-mono text-slate-700">
+                  {ticket.client.slug}
+                </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Plan:</span>
@@ -678,7 +769,7 @@ export default function AdminTicketDetailPage() {
             <div className="space-y-2.5">
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Ticket ID:</span>
-                <span className="font-mono text-slate-700 text-[11px] truncate max-w-[150px]">
+                <span className="font-mono text-slate-700 text-[11px] truncate max-w-37.5">
                   {ticket.id}
                 </span>
               </div>
