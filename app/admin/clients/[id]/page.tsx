@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { AdminClientDetailSkeleton } from "@/components/Skeleton";
 
 interface WhatsAppConfig {
   phoneNumberId: string;
@@ -143,8 +144,8 @@ export default function ClientConfigurePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-slate-300 border-t-blue-500" />
+      <div className="min-h-screen bg-[#f8fafc] text-slate-900 px-6 py-8">
+        <AdminClientDetailSkeleton />
       </div>
     );
   }

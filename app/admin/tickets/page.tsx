@@ -20,6 +20,7 @@ import {
   Tag,
   ArrowUpRight,
 } from "lucide-react";
+import { TicketsListSkeleton } from "@/components/Skeleton";
 
 interface TicketClient {
   id: string;
@@ -506,12 +507,7 @@ export default function AdminTicketsPage() {
 
       {/* Tickets List View */}
       {loading ? (
-        <div className="flex flex-col justify-center items-center py-24 bg-white border border-slate-200/90 rounded-3xl">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600 mb-3" />
-          <p className="text-xs text-slate-500 font-semibold animate-pulse">
-            Loading Support Tickets...
-          </p>
-        </div>
+        <TicketsListSkeleton count={5} />
       ) : error ? (
         <div className="p-6 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">

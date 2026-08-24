@@ -9,6 +9,7 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import { AdminClientsSkeleton } from "@/components/Skeleton";
 
 interface ClientCount {
   users: number;
@@ -142,11 +143,7 @@ export default function AdminDashboard() {
       </div>
 
         {loading ? (
-          <div className="flex justify-center items-center py-24">
-            <div className="relative flex items-center justify-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
-            </div>
-          </div>
+          <AdminClientsSkeleton count={6} />
         ) : error ? (
           <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-2xl text-center text-xs">
             {error}

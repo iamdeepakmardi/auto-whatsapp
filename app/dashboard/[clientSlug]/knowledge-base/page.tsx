@@ -28,6 +28,7 @@ import {
   Maximize,
   ShieldCheck,
 } from "lucide-react";
+import { KnowledgeBaseSkeleton } from "@/components/Skeleton";
 import { supabase } from "@/lib/supabase";
 
 interface KBDoc {
@@ -640,12 +641,7 @@ export default function KnowledgeBasePage() {
 
       {/* Documents Grid */}
       {loading ? (
-        <div className="flex flex-col justify-center items-center py-28 space-y-3 bg-white rounded-2xl border border-slate-200/90">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
-          <span className="text-xs text-slate-500">
-            Loading Property Knowledge Base...
-          </span>
-        </div>
+        <KnowledgeBaseSkeleton count={6} />
       ) : error ? (
         <div className="bg-red-50 border border-red-200 p-4 rounded-2xl text-center text-xs text-red-600">
           {error}

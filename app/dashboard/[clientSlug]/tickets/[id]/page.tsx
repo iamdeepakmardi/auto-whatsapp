@@ -19,6 +19,7 @@ import {
   Bot,
   RefreshCw,
 } from "lucide-react";
+import { TicketDetailSkeleton } from "@/components/Skeleton";
 
 interface TicketUser {
   id: string;
@@ -189,11 +190,8 @@ export default function ClientTicketDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-8 max-w-5xl mx-auto flex flex-col justify-center items-center py-32">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600 mb-3" />
-        <p className="text-xs text-slate-500 font-semibold animate-pulse">
-          Loading Ticket #{id}...
-        </p>
+      <div className="p-6 md:p-8 max-w-6xl mx-auto">
+        <TicketDetailSkeleton />
       </div>
     );
   }

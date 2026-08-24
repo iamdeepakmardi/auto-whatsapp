@@ -22,6 +22,7 @@ import {
   AlertCircle,
   HardDrive,
 } from "lucide-react";
+import { SettingsPageSkeleton } from "@/components/Skeleton";
 
 interface WhatsAppConfig {
   phoneNumberId: string;
@@ -544,14 +545,7 @@ export default function SettingsPage() {
       : "https://your-domain.com/api/webhooks/whatsapp";
 
   if (loading) {
-    return (
-      <div className="flex flex-col justify-center items-center py-28 space-y-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
-        <span className="text-xs text-slate-500">
-          Loading settings...
-        </span>
-      </div>
-    );
+    return <SettingsPageSkeleton />;
   }
 
   const tabs = [

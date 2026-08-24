@@ -13,6 +13,7 @@ import {
   Clock,
   Filter,
 } from "lucide-react";
+import { CampaignHistorySkeleton } from "@/components/Skeleton";
 
 interface Campaign {
   id: string;
@@ -259,9 +260,7 @@ export default function CampaignsPage() {
         <h2 className="text-sm font-bold text-slate-900 mb-5">Campaign History</h2>
 
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
-          </div>
+          <CampaignHistorySkeleton count={3} />
         ) : campaigns.length === 0 ? (
           <div className="text-center py-12 space-y-2">
             <Megaphone className="h-8 w-8 text-slate-300 mx-auto" />

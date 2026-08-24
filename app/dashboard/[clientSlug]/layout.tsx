@@ -15,7 +15,6 @@ import {
   Menu,
   X,
   Sparkles,
-  Bot,
   ChevronRight,
   Calendar,
   Megaphone,
@@ -23,6 +22,7 @@ import {
   AlertTriangle,
   LifeBuoy,
 } from "lucide-react";
+import { WorkspaceLayoutSkeleton } from "@/components/Skeleton";
 
 export default function DashboardLayout({
   children,
@@ -63,17 +63,7 @@ export default function DashboardLayout({
   }, [clientSlug]);
 
   if (status === "loading") {
-    return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-3">
-        <div className="relative flex items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
-          <Bot className="h-4 w-4 text-blue-500 absolute" />
-        </div>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest animate-pulse">
-          Loading Workspace...
-        </p>
-      </div>
-    );
+    return <WorkspaceLayoutSkeleton />;
   }
 
   const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";

@@ -14,8 +14,8 @@ import {
   Shield,
   Layers,
   ChevronRight,
-  Bot,
 } from "lucide-react";
+import { AdminLayoutSkeleton } from "@/components/Skeleton";
 
 export default function AdminLayout({
   children,
@@ -54,17 +54,7 @@ export default function AdminLayout({
   }, [session]);
 
   if (status === "loading") {
-    return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col items-center justify-center gap-3">
-        <div className="relative flex items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600" />
-          <Bot className="h-4 w-4 text-blue-600 absolute" />
-        </div>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest animate-pulse">
-          Loading Super Admin Console...
-        </p>
-      </div>
-    );
+    return <AdminLayoutSkeleton />;
   }
 
   const navigation = [

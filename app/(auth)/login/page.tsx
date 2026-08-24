@@ -5,6 +5,7 @@ import React, { useState, Suspense, useEffect, useSyncExternalStore } from "reac
 import { signIn, useSession, getSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { Shield, Sparkles } from "lucide-react";
+import { LoginFormSkeleton } from "@/components/Skeleton";
 
 function LoginForm({ isAdminDomain }: { isAdminDomain: boolean }) {
   const searchParams = useSearchParams();
@@ -197,13 +198,7 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md z-10">
-        <Suspense
-          fallback={
-            <div className="bg-zinc-900 border border-zinc-800 py-20 px-4 shadow-xl sm:rounded-xl sm:px-10 flex justify-center items-center">
-              <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-zinc-500" />
-            </div>
-          }
-        >
+        <Suspense fallback={<LoginFormSkeleton />}>
           <LoginForm isAdminDomain={isAdminDomain} />
         </Suspense>
       </div>

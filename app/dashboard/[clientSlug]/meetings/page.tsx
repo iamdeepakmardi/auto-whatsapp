@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Phone,
 } from "lucide-react";
+import { MeetingsListSkeleton } from "@/components/Skeleton";
 
 interface Meeting {
   id: string;
@@ -191,9 +192,7 @@ export default function MeetingsPage() {
 
       {/* Meetings Table */}
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
-        </div>
+        <MeetingsListSkeleton count={4} />
       ) : meetings.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-14 text-center space-y-3">
           <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto">

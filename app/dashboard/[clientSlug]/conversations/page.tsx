@@ -22,6 +22,10 @@ import {
   ShieldAlert,
   Download,
 } from "lucide-react";
+import {
+  ConversationListSkeleton,
+  ChatMessagesSkeleton,
+} from "@/components/Skeleton";
 
 interface Message {
   id: string;
@@ -524,12 +528,7 @@ export default function ConversationsPage() {
         {/* Conversation List Scroll Area */}
         <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
           {loadingList ? (
-            <div className="flex flex-col justify-center items-center py-24 space-y-3">
-              <Loader2 className="animate-spin h-6 w-6 text-blue-600" />
-              <span className="text-xs text-slate-500">
-                Loading inbox...
-              </span>
-            </div>
+            <ConversationListSkeleton count={7} />
           ) : conversations.length === 0 ? (
             <div className="text-center py-20 px-6 space-y-2">
               <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
@@ -803,12 +802,7 @@ export default function ConversationsPage() {
             {/* Message Feed Canvas */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/50">
               {loadingMessages ? (
-                <div className="flex flex-col justify-center items-center py-20 space-y-3">
-                  <Loader2 className="animate-spin h-6 w-6 text-blue-600" />
-                  <p className="text-xs text-slate-500">
-                    Loading conversation history...
-                  </p>
-                </div>
+                <ChatMessagesSkeleton />
               ) : messages.length === 0 ? (
                 <div className="text-center py-24 space-y-2">
                   <Bot className="h-8 w-8 text-slate-400 mx-auto" />

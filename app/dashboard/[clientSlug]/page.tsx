@@ -35,6 +35,7 @@ import {
   Zap,
   BookOpen,
 } from "lucide-react";
+import { DashboardOverviewSkeleton } from "@/components/Skeleton";
 
 interface Metrics {
   totalLeads: number;
@@ -141,17 +142,7 @@ export default function DashboardOverview() {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col justify-center items-center py-28 space-y-3">
-        <div className="relative flex items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
-          <Bot className="h-4 w-4 text-blue-500 absolute" />
-        </div>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-          Loading metrics...
-        </p>
-      </div>
-    );
+    return <DashboardOverviewSkeleton />;
   }
 
   const kpis = [
