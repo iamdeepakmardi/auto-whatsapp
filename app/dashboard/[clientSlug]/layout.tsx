@@ -23,6 +23,7 @@ import {
   LifeBuoy,
 } from "lucide-react";
 import { WorkspaceLayoutSkeleton } from "@/components/Skeleton";
+import { cachedFetch } from "@/lib/client-cache";
 
 export default function DashboardLayout({
   children,
@@ -44,13 +45,21 @@ export default function DashboardLayout({
     expiresAt?: string | null;
   } | null>(null);
 
-  // Fetch client brand configuration on mount
+  // Fetch client brand configuration on mount (cached across tab navigation)
   useEffect(() => {
     const fetchClientBrand = async () => {
       try {
-        const res = await fetch(`/api/clients/${clientSlug}/brand`);
-        if (res.ok) {
-          const data = await res.json();
+        const data = await cachedFetch<{
+          client: {
+            id?: string;
+            name: string;
+            primaryColor: string;
+            agentName?: string;
+            isActive?: boolean;
+            expiresAt?: string | null;
+          };
+        }>(`/api/clients/${clientSlug}/brand`, { ttlMs: 120_000 });
+        if (data?.client) {
           setClientInfo(data.client);
         } else {
           setClientInfo({ name: "Broker Workspace", primaryColor: "#3b82f6", isActive: true });

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySuperAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 // GET: Fetch client details
 export async function GET(
@@ -13,26 +14,40 @@ export async function GET(
   if (errorResponse) return errorResponse;
 
   try {
-    const client = await prisma.client.findUnique({
-      where: { id },
-      include: {
-        whatsAppConfig: true,
-        googleSheetSyncs: true,
-        _count: {
-          select: {
-            users: true,
-            leads: true,
-            knowledgeBaseDocs: true,
+    const client = await edgeCache.getOrSet(
+      `admin:client:${id}`,
+      () =>
+        prisma.client.findUnique({
+          where: { id },
+          include: {
+            whatsAppConfig: true,
+            googleSheetSyncs: true,
+            _count: {
+              select: {
+                users: true,
+                leads: true,
+                knowledgeBaseDocs: true,
+              },
+            },
           },
-        },
-      },
-    });
+        }),
+      { ttl: 30, tags: ["admin", `client:${id}`] },
+    );
 
     if (!client) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ client });
+    return cachedJsonResponse(
+      { client },
+      {
+        maxAge: 10,
+        sMaxAge: 30,
+        staleWhileRevalidate: 60,
+        isPublic: false,
+        tags: [`admin:client:${id}`],
+      },
+    );
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -138,6 +153,18 @@ export async function PUT(
       },
     });
 
+    // Invalidate caches
+    edgeCache.delete("admin:clients");
+    edgeCache.delete(`admin:client:${id}`);
+    edgeCache.delete(`client:status:${id}`);
+    edgeCache.delete(`client:whatsapp:${id}`);
+    if (updated.slug) {
+      edgeCache.invalidatePattern(`client:${updated.slug}:*`);
+      edgeCache.delete(`brand:${updated.slug}`);
+      edgeCache.delete(`settings:${updated.slug}`);
+      edgeCache.delete(`analytics:${updated.slug}`);
+    }
+
     return NextResponse.json({ success: true, client: updated });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
@@ -154,11 +181,27 @@ export async function DELETE(
   const { errorResponse: delError } = await verifySuperAdminSession(request);
   if (delError) return delError;
 
-
   try {
+    const existing = await prisma.client.findUnique({
+      where: { id },
+      select: { slug: true },
+    });
+
     await prisma.client.delete({
       where: { id },
     });
+
+    // Invalidate caches
+    edgeCache.delete("admin:clients");
+    edgeCache.delete(`admin:client:${id}`);
+    edgeCache.delete(`client:status:${id}`);
+    edgeCache.delete(`client:whatsapp:${id}`);
+    if (existing?.slug) {
+      edgeCache.invalidatePattern(`client:${existing.slug}:*`);
+      edgeCache.delete(`brand:${existing.slug}`);
+      edgeCache.delete(`settings:${existing.slug}`);
+      edgeCache.delete(`analytics:${existing.slug}`);
+    }
 
     return NextResponse.json({
       success: true,

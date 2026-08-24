@@ -4,7 +4,7 @@ import { verifySuperAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import * as bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
-
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 // GET: List all clients with user/lead counts
 export async function GET(request: NextRequest) {
@@ -12,20 +12,34 @@ export async function GET(request: NextRequest) {
   if (errorResponse) return errorResponse;
 
   try {
-    const clients = await prisma.client.findMany({
-      include: {
-        _count: {
-          select: {
-            users: true,
-            leads: true,
-            knowledgeBaseDocs: true,
+    const clients = await edgeCache.getOrSet(
+      "admin:clients",
+      () =>
+        prisma.client.findMany({
+          include: {
+            _count: {
+              select: {
+                users: true,
+                leads: true,
+                knowledgeBaseDocs: true,
+              },
+            },
           },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+          orderBy: { createdAt: "desc" },
+        }),
+      { ttl: 30, tags: ["admin", "clients"] },
+    );
 
-    return NextResponse.json({ clients });
+    return cachedJsonResponse(
+      { clients },
+      {
+        maxAge: 10,
+        sMaxAge: 30,
+        staleWhileRevalidate: 60,
+        isPublic: false,
+        tags: ["admin:clients"],
+      },
+    );
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -135,6 +149,8 @@ export async function POST(request: NextRequest) {
 
       return { client, user };
     });
+
+    edgeCache.delete("admin:clients");
 
     return NextResponse.json(
       {

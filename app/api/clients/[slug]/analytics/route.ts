@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ConversationStatus, LeadStatus } from "@prisma/client";
 import { verifySession } from "@/lib/auth";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 export async function GET(
   request: NextRequest,
@@ -13,22 +14,32 @@ export async function GET(
     const { errorResponse } = await verifySession(request, slug);
     if (errorResponse) return errorResponse;
 
-    const client = await prisma.client.findUnique({
-      where: { slug },
-    });
+    const forceRefresh = request.nextUrl.searchParams.get("refresh") === "true";
+    const cacheKey = `analytics:${slug}`;
 
-    if (!client) {
-      return NextResponse.json({ error: "Client not found" }, { status: 404 });
+    if (forceRefresh) {
+      edgeCache.delete(cacheKey);
     }
 
-    const clientId = client.id;
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    const data = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const client = await prisma.client.findUnique({
+          where: { slug },
+        });
 
-    // 7-day window for trend data
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-    sevenDaysAgo.setHours(0, 0, 0, 0);
+        if (!client) {
+          return null;
+        }
+
+        const clientId = client.id;
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+
+        // 7-day window for trend data
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        sevenDaysAgo.setHours(0, 0, 0, 0);
 
     // Run all queries in parallel
     const [
@@ -205,28 +216,43 @@ export async function GET(
     const responseRate =
       inCount > 0 ? Number((allTimeAiOut / inCount).toFixed(2)) : 0.0;
 
-    return NextResponse.json({
-      metrics: {
-        totalLeads,
-        newLeadsToday,
-        activeChats: openConversations + humanConversations,
-        takeoverCount: humanConversations,
-        responseRate,
-        aiMessagesLast7d: aiOutCount,
-        agentMessagesLast7d: agentOutCount,
-        avgFirstResponseSeconds: avgResponseSecs
-          ? Math.round(avgResponseSecs)
-          : null,
+        return {
+          metrics: {
+            totalLeads,
+            newLeadsToday,
+            activeChats: openConversations + humanConversations,
+            takeoverCount: humanConversations,
+            responseRate,
+            aiMessagesLast7d: aiOutCount,
+            agentMessagesLast7d: agentOutCount,
+            avgFirstResponseSeconds: avgResponseSecs
+              ? Math.round(avgResponseSecs)
+              : null,
+          },
+          statusDistribution: {
+            OPEN: openConversations,
+            HUMAN: humanConversations,
+            CLOSED: closedConversations,
+          },
+          leadFunnel,
+          leadsTrend: leadsTrendData,
+          messageTrend: messageTrendData,
+          recentConversations,
+        };
       },
-      statusDistribution: {
-        OPEN: openConversations,
-        HUMAN: humanConversations,
-        CLOSED: closedConversations,
-      },
-      leadFunnel,
-      leadsTrend: leadsTrendData,
-      messageTrend: messageTrendData,
-      recentConversations,
+      { ttl: 60, tags: [`client:${slug}`, "analytics"] },
+    );
+
+    if (!data) {
+      return NextResponse.json({ error: "Client not found" }, { status: 404 });
+    }
+
+    return cachedJsonResponse(data, {
+      maxAge: 15, // Browser cache for 15s
+      sMaxAge: 45, // Edge cache for 45s
+      staleWhileRevalidate: 90, // SWR grace period 90s
+      isPublic: false,
+      tags: [`analytics:${slug}`],
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";

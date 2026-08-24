@@ -5,6 +5,7 @@ import { checkAgentQuota } from "@/lib/quotas";
 import * as bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
 import { verifySession } from "@/lib/auth";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 export async function POST(
   request: NextRequest,
@@ -65,6 +66,10 @@ export async function POST(
       },
     });
 
+    // Invalidate agents and settings cache
+    edgeCache.delete(`agents:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
+
     return NextResponse.json(
       {
         success: true,
@@ -93,30 +98,50 @@ export async function GET(
     const { errorResponse } = await verifySession(request, slug);
     if (errorResponse) return errorResponse;
 
-    const client = await prisma.client.findUnique({
-      where: { slug },
-    });
+    const cacheKey = `agents:${slug}`;
+    const agents = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const client = await prisma.client.findUnique({
+          where: { slug },
+        });
 
-    if (!client) {
+        if (!client) {
+          return null;
+        }
+
+        return prisma.user.findMany({
+          where: {
+            clientId: client.id,
+            role: { in: [UserRole.AGENT, UserRole.CLIENT_ADMIN] },
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            isActive: true,
+          },
+          orderBy: { name: "asc" },
+        });
+      },
+      { ttl: 60, tags: [`client:${slug}`, "agents"] },
+    );
+
+    if (agents === null) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    const agents = await prisma.user.findMany({
-      where: {
-        clientId: client.id,
-        role: { in: [UserRole.AGENT, UserRole.CLIENT_ADMIN] },
+    return cachedJsonResponse(
+      { agents },
+      {
+        maxAge: 15,
+        sMaxAge: 60,
+        staleWhileRevalidate: 120,
+        isPublic: false,
+        tags: [`agents:${slug}`],
       },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-      },
-      orderBy: { name: "asc" },
-    });
-
-    return NextResponse.json({ agents });
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 500 });

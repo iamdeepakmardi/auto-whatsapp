@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySuperAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { TicketStatus, TicketPriority, TicketCategory, TicketSenderType, Prisma } from "@prisma/client";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 export async function GET(request: NextRequest) {
   const { errorResponse } = await verifySuperAdminSession(request);
@@ -18,133 +19,130 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit")) || 25));
 
-    const where: Prisma.SupportTicketWhereInput = {};
+    const cacheKey = `admin:tickets:${request.nextUrl.search}`;
+    const result = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const where: Prisma.SupportTicketWhereInput = {};
 
-    if (clientId !== "ALL") {
-      where.clientId = clientId;
-    }
+        if (clientId !== "ALL") {
+          where.clientId = clientId;
+        }
 
-    if (status !== "ALL") {
-      where.status = status as TicketStatus;
-    }
+        if (status !== "ALL") {
+          where.status = status as TicketStatus;
+        }
 
-    if (priority !== "ALL") {
-      where.priority = priority as TicketPriority;
-    }
+        if (priority !== "ALL") {
+          where.priority = priority as TicketPriority;
+        }
 
-    if (category !== "ALL") {
-      where.category = category as TicketCategory;
-    }
+        if (category !== "ALL") {
+          where.category = category as TicketCategory;
+        }
 
-    if (search.trim()) {
-      const q = search.trim();
-      const numMatch = Number(q.replace("#", ""));
-      const isNum = !isNaN(numMatch) && numMatch > 0;
+        if (search.trim()) {
+          const q = search.trim();
+          const numMatch = Number(q.replace("#", ""));
+          const isNum = !isNaN(numMatch) && numMatch > 0;
 
-      where.OR = [
-        ...(isNum ? [{ ticketNumber: numMatch }] : []),
-        { subject: { contains: q, mode: "insensitive" } },
-        { description: { contains: q, mode: "insensitive" } },
-        { client: { name: { contains: q, mode: "insensitive" } } },
-        { client: { slug: { contains: q, mode: "insensitive" } } },
-        { createdBy: { name: { contains: q, mode: "insensitive" } } },
-        { createdBy: { email: { contains: q, mode: "insensitive" } } },
-      ];
-    }
+          where.OR = [
+            ...(isNum ? [{ ticketNumber: numMatch }] : []),
+            { subject: { contains: q, mode: "insensitive" } },
+            { description: { contains: q, mode: "insensitive" } },
+            { client: { name: { contains: q, mode: "insensitive" } } },
+            { client: { slug: { contains: q, mode: "insensitive" } } },
+            { createdBy: { name: { contains: q, mode: "insensitive" } } },
+            { createdBy: { email: { contains: q, mode: "insensitive" } } },
+          ];
+        }
 
-    const [tickets, total, metrics] = await Promise.all([
-      prisma.supportTicket.findMany({
-        where,
-        include: {
-          client: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              primaryColor: true,
-              plan: true,
+        const [tickets, total, metrics] = await Promise.all([
+          prisma.supportTicket.findMany({
+            where,
+            include: {
+              client: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  primaryColor: true,
+                },
+              },
+              createdBy: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  role: true,
+                },
+              },
+              assignedTo: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
+              },
+              _count: {
+                select: {
+                  messages: true,
+                },
+              },
             },
-          },
-          createdBy: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              role: true,
+            orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+            skip: (page - 1) * limit,
+            take: limit,
+          }),
+          prisma.supportTicket.count({ where }),
+          prisma.supportTicket.groupBy({
+            by: ["status"],
+            _count: {
+              status: true,
             },
-          },
-          assignedTo: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-          _count: {
-            select: {
-              messages: true,
-            },
-          },
-          messages: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: {
-              id: true,
-              message: true,
-              createdAt: true,
-              senderType: true,
-              isInternalNote: true,
-            },
-          },
-        },
-        orderBy: [
-          { status: "asc" },
-          { priority: "desc" },
-          { updatedAt: "desc" },
-        ],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-      prisma.supportTicket.count({ where }),
-      prisma.supportTicket.groupBy({
-        by: ["status"],
-        _count: { _all: true },
-      }),
-    ]);
+          }),
+        ]);
 
-    const statusCounts: Record<string, number> = {
-      TOTAL: 0,
-      OPEN: 0,
-      IN_PROGRESS: 0,
-      WAITING_ON_CLIENT: 0,
-      RESOLVED: 0,
-      CLOSED: 0,
-    };
+        const statusCounts: Record<string, number> = {
+          OPEN: 0,
+          IN_PROGRESS: 0,
+          WAITING_ON_CLIENT: 0,
+          RESOLVED: 0,
+          CLOSED: 0,
+        };
 
-    let totalAll = 0;
-    metrics.forEach((m) => {
-      statusCounts[m.status] = m._count._all;
-      totalAll += m._count._all;
-    });
-    statusCounts.TOTAL = totalAll;
+        metrics.forEach((m) => {
+          statusCounts[m.status] = m._count.status;
+        });
 
-    const urgentCount = await prisma.supportTicket.count({
-      where: {
-        priority: "URGENT",
-        status: { in: ["OPEN", "IN_PROGRESS", "WAITING_ON_CLIENT"] },
+        const urgentCount = await prisma.supportTicket.count({
+          where: {
+            priority: "URGENT",
+            status: { in: ["OPEN", "IN_PROGRESS", "WAITING_ON_CLIENT"] },
+          },
+        });
+
+        return {
+          tickets,
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          metrics: {
+            ...statusCounts,
+            urgentCount,
+          },
+        };
       },
-    });
+      { ttl: 15, tags: ["admin", "tickets"] },
+    );
 
-    return NextResponse.json({
-      tickets,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-      metrics: {
-        ...statusCounts,
-        urgentCount,
-      },
+    return cachedJsonResponse(result, {
+      maxAge: 5,
+      sMaxAge: 15,
+      staleWhileRevalidate: 30,
+      isPublic: false,
+      tags: ["admin:tickets"],
     });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
@@ -202,6 +200,8 @@ export async function POST(request: NextRequest) {
         createdBy: true,
       },
     });
+
+    edgeCache.invalidatePattern("admin:tickets:*");
 
     return NextResponse.json({ ticket }, { status: 201 });
   } catch (error) {

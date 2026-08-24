@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { checkKBDocQuota, checkStorageQuota } from "@/lib/quotas";
 import { getEmbedding } from "@/lib/ai/embeddings";
 import { verifySession } from "@/lib/auth";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 // GET: List all knowledge base documents for a client
 export async function GET(
@@ -15,43 +16,63 @@ export async function GET(
     const { errorResponse } = await verifySession(request, slug);
     if (errorResponse) return errorResponse;
 
-    const client = await prisma.client.findUnique({
-      where: { slug },
-    });
+    const cacheKey = `kb:${slug}`;
+    const docs = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const client = await prisma.client.findUnique({
+          where: { slug },
+        });
 
-    if (!client) {
+        if (!client) {
+          return null;
+        }
+
+        return prisma.knowledgeBaseDoc.findMany({
+          where: { clientId: client.id },
+          select: {
+            id: true,
+            propertyCode: true,
+            title: true,
+            content: true,
+            propertyType: true,
+            location: true,
+            city: true,
+            bhk: true,
+            carpetAreaSqFt: true,
+            reraId: true,
+            priceMin: true,
+            priceMax: true,
+            priceDisplay: true,
+            status: true,
+            metadata: true,
+            fileUrl: true,
+            imageUrls: true,
+            videoUrls: true,
+            fileSizeKB: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+        });
+      },
+      { ttl: 120, tags: [`client:${slug}`, "kb"] },
+    );
+
+    if (docs === null) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    const docs = await prisma.knowledgeBaseDoc.findMany({
-      where: { clientId: client.id },
-      select: {
-        id: true,
-        propertyCode: true,
-        title: true,
-        content: true,
-        propertyType: true,
-        location: true,
-        city: true,
-        bhk: true,
-        carpetAreaSqFt: true,
-        reraId: true,
-        priceMin: true,
-        priceMax: true,
-        priceDisplay: true,
-        status: true,
-        metadata: true,
-        fileUrl: true,
-        imageUrls: true,
-        videoUrls: true,
-        fileSizeKB: true,
-        createdAt: true,
-        updatedAt: true,
+    return cachedJsonResponse(
+      { docs },
+      {
+        maxAge: 30,
+        sMaxAge: 120,
+        staleWhileRevalidate: 240,
+        isPublic: false,
+        tags: [`kb:${slug}`],
       },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return NextResponse.json({ docs });
+    );
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -194,6 +215,10 @@ export async function POST(
         doc.id,
       );
     }
+
+    // Invalidate knowledge base and settings caches
+    edgeCache.delete(`kb:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
 
     return NextResponse.json({ success: true, doc }, { status: 201 });
   } catch (error) {

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { getEmbedding } from "@/lib/ai/embeddings";
 import { checkStorageQuota } from "@/lib/quotas";
 import { verifySession } from "@/lib/auth";
-
+import { edgeCache } from "@/lib/cache";
 import { supabase } from "@/lib/supabase";
 
 // Helper to extract relative object path from a Supabase storage URL
@@ -238,6 +238,10 @@ export async function PUT(
       );
     }
 
+    // Invalidate knowledge base and settings caches
+    edgeCache.delete(`kb:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
+
     return NextResponse.json({ success: true, doc: updated });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
@@ -276,6 +280,10 @@ export async function DELETE(
     await prisma.knowledgeBaseDoc.delete({
       where: { id },
     });
+
+    // Invalidate knowledge base and settings caches
+    edgeCache.delete(`kb:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
 
     return NextResponse.json({
       success: true,

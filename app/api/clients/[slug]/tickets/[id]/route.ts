@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { TicketStatus } from "@prisma/client";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 export async function GET(
   request: NextRequest,
@@ -13,44 +14,26 @@ export async function GET(
     const { errorResponse } = await verifySession(request, slug);
     if (errorResponse) return errorResponse;
 
-    const client = await prisma.client.findUnique({
-      where: { slug },
-      select: { id: true, name: true, primaryColor: true },
-    });
+    const cacheKey = `ticket:${slug}:${id}`;
+    const result = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const client = await prisma.client.findUnique({
+          where: { slug },
+          select: { id: true, name: true, primaryColor: true },
+        });
 
-    if (!client) {
-      return NextResponse.json({ error: "Client workspace not found" }, { status: 404 });
-    }
+        if (!client) {
+          return null;
+        }
 
-    const ticket = await prisma.supportTicket.findFirst({
-      where: {
-        id,
-        clientId: client.id,
-      },
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            avatarUrl: true,
-          },
-        },
-        assignedTo: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-        messages: {
+        const ticket = await prisma.supportTicket.findFirst({
           where: {
-            isInternalNote: false, // Security: Strictly hide internal staff notes from clients
+            id,
+            clientId: client.id,
           },
-          orderBy: { createdAt: "asc" },
           include: {
-            sender: {
+            createdBy: {
               select: {
                 id: true,
                 name: true,
@@ -59,18 +42,60 @@ export async function GET(
                 avatarUrl: true,
               },
             },
+            assignedTo: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+              },
+            },
+            messages: {
+              where: {
+                isInternalNote: false, // Security: Strictly hide internal staff notes from clients
+              },
+              orderBy: { createdAt: "asc" },
+              include: {
+                sender: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    role: true,
+                    avatarUrl: true,
+                  },
+                },
+              },
+            },
           },
-        },
-      },
-    });
+        });
 
-    if (!ticket) {
+        if (!ticket) {
+          return { notFound: true };
+        }
+
+        return { ticket, client };
+      },
+      { ttl: 15, tags: [`ticket:${id}`, `client:${slug}`] },
+    );
+
+    if (!result) {
+      return NextResponse.json({ error: "Client workspace not found" }, { status: 404 });
+    }
+
+    if ("notFound" in result) {
       return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ ticket });
+    return cachedJsonResponse(result, {
+      maxAge: 5,
+      sMaxAge: 15,
+      staleWhileRevalidate: 30,
+      isPublic: false,
+      tags: [`ticket:${id}`],
+    });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
+    console.error("Failed to fetch client ticket:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
@@ -129,6 +154,11 @@ export async function PATCH(
       where: { id },
       data: updateData,
     });
+
+    // Invalidate caches
+    edgeCache.delete(`ticket:${slug}:${id}`);
+    edgeCache.invalidatePattern(`tickets:${slug}:*`);
+    edgeCache.invalidatePattern("admin:tickets:*");
 
     return NextResponse.json({ ticket: updated });
   } catch (error) {

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { UserRole } from "@prisma/client";
 import { verifySession } from "@/lib/auth";
+import { edgeCache } from "@/lib/cache";
 
 export async function DELETE(
   request: NextRequest,
@@ -39,6 +40,11 @@ export async function DELETE(
     await prisma.user.delete({
       where: { id },
     });
+
+    // Invalidate caches
+    edgeCache.delete(`agents:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
+    edgeCache.delete(`auth:user:${id}`);
 
     return NextResponse.json({
       success: true,
@@ -97,6 +103,11 @@ export async function PATCH(
       where: { id },
       data: dataToUpdate,
     });
+
+    // Invalidate caches
+    edgeCache.delete(`agents:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
+    edgeCache.delete(`auth:user:${id}`);
 
     return NextResponse.json({
       success: true,

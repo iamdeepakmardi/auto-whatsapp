@@ -1,6 +1,7 @@
 // lib/ai/embeddings.ts
 import * as dotenv from "dotenv";
 import * as path from "path";
+import { edgeCache } from "../cache";
 
 // Load env just in case it is called in independent script context
 dotenv.config({ path: path.join(process.cwd(), ".env") });
@@ -10,6 +11,7 @@ const HF_MODEL = process.env.HUGGINGFACE_MODEL || "BAAI/bge-small-en-v1.5";
 
 /**
  * Generates a 384-dimensional vector embedding for a given text using HuggingFace Inference API.
+ * Uses in-memory caching to avoid redundant API calls for duplicate queries.
  */
 export async function getEmbedding(text: string): Promise<number[]> {
   if (!HF_API_KEY) {
@@ -19,44 +21,51 @@ export async function getEmbedding(text: string): Promise<number[]> {
 
   // Preprocess text: remove line breaks, clean spacing
   const cleanedText = text.replace(/\n/g, " ").trim();
+  const cacheKey = `embedding:${HF_MODEL}:${cleanedText}`;
 
-  const url = `https://router.huggingface.co/hf-inference/models/${HF_MODEL}`;
+  return edgeCache.getOrSet(
+    cacheKey,
+    async () => {
+      const url = `https://router.huggingface.co/hf-inference/models/${HF_MODEL}`;
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${HF_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ inputs: cleanedText }),
-    });
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${HF_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ inputs: cleanedText }),
+        });
 
-    const data = await response.json();
+        const data = await response.json();
 
-    if (!response.ok) {
-      console.error(
-        `[HuggingFace API Error] Status ${response.status}:`,
-        JSON.stringify(data),
-      );
-      throw new Error(
-        data.error || "Failed to compute embedding via HuggingFace",
-      );
-    }
+        if (!response.ok) {
+          console.error(
+            `[HuggingFace API Error] Status ${response.status}:`,
+            JSON.stringify(data),
+          );
+          throw new Error(
+            data.error || "Failed to compute embedding via HuggingFace",
+          );
+        }
 
-    // HuggingFace returns an array of numbers (the embedding vector)
-    if (Array.isArray(data)) {
-      return data as number[];
-    }
+        // HuggingFace returns an array of numbers (the embedding vector)
+        if (Array.isArray(data)) {
+          return data as number[];
+        }
 
-    throw new Error(
-      "Invalid response structure from HuggingFace embeddings API",
-    );
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    console.error(`❌ getEmbedding failed: ${err.message}`);
-    throw error;
-  }
+        throw new Error(
+          "Invalid response structure from HuggingFace embeddings API",
+        );
+      } catch (error) {
+        const err = error instanceof Error ? error : new Error(String(error));
+        console.error(`❌ getEmbedding failed: ${err.message}`);
+        throw error;
+      }
+    },
+    { ttl: 86400, tags: ["embeddings"] }, // 24-hour cache
+  );
 }
 
 /**

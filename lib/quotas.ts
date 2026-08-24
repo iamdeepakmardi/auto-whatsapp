@@ -1,14 +1,20 @@
 // lib/quotas.ts
 import { prisma } from "./db";
+import { edgeCache } from "./cache";
 
 /**
  * Checks if a client is active and has not expired.
- * Throws an error if invalid.
+ * Throws an error if invalid. (Cached for 60s)
  */
 export async function validateClientStatus(clientId: string) {
-  const client = await prisma.client.findUnique({
-    where: { id: clientId },
-  });
+  const client = await edgeCache.getOrSet(
+    `client:status:${clientId}`,
+    () =>
+      prisma.client.findUnique({
+        where: { id: clientId },
+      }),
+    { ttl: 60, tags: [`client:${clientId}`] },
+  );
 
   if (!client) {
     throw new Error("Client account not found");

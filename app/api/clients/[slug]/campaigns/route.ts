@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifySession } from "@/lib/auth";
 import { MessageDirection, MessageSender } from "@prisma/client";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 
 /**
  * GET /api/clients/[slug]/campaigns
@@ -17,18 +18,38 @@ export async function GET(
     const { errorResponse } = await verifySession(request, slug);
     if (errorResponse) return errorResponse;
 
-    const client = await prisma.client.findUnique({ where: { slug } });
-    if (!client) {
+    const cacheKey = `campaigns:${slug}`;
+    const campaigns = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const client = await prisma.client.findUnique({ where: { slug } });
+        if (!client) {
+          return null;
+        }
+
+        return prisma.campaign.findMany({
+          where: { clientId: client.id },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        });
+      },
+      { ttl: 30, tags: [`client:${slug}`, "campaigns"] },
+    );
+
+    if (campaigns === null) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    const campaigns = await prisma.campaign.findMany({
-      where: { clientId: client.id },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
-
-    return NextResponse.json({ campaigns });
+    return cachedJsonResponse(
+      { campaigns },
+      {
+        maxAge: 10,
+        sMaxAge: 30,
+        staleWhileRevalidate: 60,
+        isPublic: false,
+        tags: [`campaigns:${slug}`],
+      },
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 500 });
@@ -181,6 +202,10 @@ export async function POST(
     console.log(
       `[Campaign] "${name}" dispatched. Sent: ${sentCount}, Failed: ${failedCount}`,
     );
+
+    // Invalidate campaigns and analytics caches
+    edgeCache.delete(`campaigns:${slug}`);
+    edgeCache.delete(`analytics:${slug}`);
 
     return NextResponse.json({
       success: true,

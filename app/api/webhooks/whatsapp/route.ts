@@ -10,6 +10,7 @@ import {
 } from "@prisma/client";
 import { decrypt } from "@/lib/crypto";
 import { rateLimit } from "@/lib/rate-limit";
+import { edgeCache } from "@/lib/cache";
 import {
   downloadMetaMedia,
   transcribeAudio,
@@ -42,8 +43,12 @@ export async function GET(request: NextRequest) {
   const challenge = searchParams.get("hub.challenge");
 
   if (mode === "subscribe" && token) {
-    // Locate client matching the verification token (webhookSecret) by checking all configs
-    const configs = await prisma.whatsAppConfig.findMany();
+    // Locate client matching the verification token (webhookSecret) by checking all configs (cached 5m)
+    const configs = await edgeCache.getOrSet(
+      "whatsapp:all-configs",
+      () => prisma.whatsAppConfig.findMany(),
+      { ttl: 300, tags: ["whatsapp:configs"] },
+    );
     const config = configs.find((c) => {
       try {
         return decrypt(c.webhookSecret) === token;
@@ -96,10 +101,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    const config = await prisma.whatsAppConfig.findFirst({
-      where: { phoneNumberId },
-      include: { client: true },
-    });
+    const config = await edgeCache.getOrSet(
+      `whatsapp:config:${phoneNumberId}`,
+      () =>
+        prisma.whatsAppConfig.findFirst({
+          where: { phoneNumberId },
+          include: { client: true },
+        }),
+      { ttl: 300, tags: [`whatsapp:${phoneNumberId}`] },
+    );
 
     if (!config || !config.client.isActive) {
       console.warn(

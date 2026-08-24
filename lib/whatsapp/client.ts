@@ -1,6 +1,7 @@
 // lib/whatsapp/client.ts
 import { prisma } from "../db";
 import { decrypt } from "../crypto";
+import { edgeCache } from "../cache";
 
 interface MetaSendMessageResponse {
   messaging_product: string;
@@ -41,14 +42,19 @@ export async function sendWhatsAppMessage(
   preloadedClient?: PreloadedClientData | null,
 ): Promise<string | null> {
   try {
-    // 1. Fetch Client status and WhatsApp configurations (skip DB query if preloaded)
+    // 1. Fetch Client status and WhatsApp configurations (cached for 5m if not preloaded)
     const client =
       preloadedClient !== undefined && preloadedClient !== null
         ? preloadedClient
-        : await prisma.client.findUnique({
-            where: { id: clientId },
-            include: { whatsAppConfig: true },
-          });
+        : await edgeCache.getOrSet(
+            `client:whatsapp:${clientId}`,
+            () =>
+              prisma.client.findUnique({
+                where: { id: clientId },
+                include: { whatsAppConfig: true },
+              }),
+            { ttl: 300, tags: [`client:${clientId}`, "whatsapp"] },
+          );
 
     if (!client) {
       console.warn(`[WhatsApp Send] Client ${clientId} not found.`);

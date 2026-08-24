@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { verifySession } from "@/lib/auth";
 import { encrypt, decrypt } from "@/lib/crypto";
 import { Prisma } from "@prisma/client";
+import { edgeCache, cachedJsonResponse } from "@/lib/cache";
 import crypto from "crypto";
 
 // GET: Fetch settings for client workspace
@@ -16,49 +17,68 @@ export async function GET(
     const { errorResponse } = await verifySession(request, slug);
     if (errorResponse) return errorResponse;
 
-    const client = await prisma.client.findUnique({
-      where: { slug },
-      include: {
-        whatsAppConfig: true,
-        googleSheetSyncs: true,
-        users: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            isActive: true,
+    const cacheKey = `settings:${slug}`;
+    const result = await edgeCache.getOrSet(
+      cacheKey,
+      async () => {
+        const client = await prisma.client.findUnique({
+          where: { slug },
+          include: {
+            whatsAppConfig: true,
+            googleSheetSyncs: true,
+            users: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                isActive: true,
+              },
+              orderBy: { createdAt: "asc" },
+            },
           },
-          orderBy: { createdAt: "asc" },
-        },
-      },
-    });
+        });
 
-    if (!client) {
+        if (!client) {
+          return null;
+        }
+
+        // Calculate actual storage usage across all knowledge base docs
+        const docs = await prisma.knowledgeBaseDoc.findMany({
+          where: { clientId: client.id },
+          select: { fileSizeKB: true },
+        });
+        const totalSizeKB = docs.reduce((acc, d) => acc + (d.fileSizeKB || 0), 0);
+        const storageUsedMB = Number((totalSizeKB / 1024).toFixed(2));
+
+        // Decrypt the webhook secret and mask the access token before sending it to the client
+        if (client.whatsAppConfig) {
+          client.whatsAppConfig.webhookSecret = decrypt(
+            client.whatsAppConfig.webhookSecret,
+          );
+          client.whatsAppConfig.accessToken = ""; // Masked for security
+        }
+
+        return {
+          client: {
+            ...client,
+            storageUsedMB,
+          },
+        };
+      },
+      { ttl: 60, tags: [`client:${slug}`, "settings"] },
+    );
+
+    if (!result) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    // Calculate actual storage usage across all knowledge base docs
-    const docs = await prisma.knowledgeBaseDoc.findMany({
-      where: { clientId: client.id },
-      select: { fileSizeKB: true },
-    });
-    const totalSizeKB = docs.reduce((acc, d) => acc + (d.fileSizeKB || 0), 0);
-    const storageUsedMB = Number((totalSizeKB / 1024).toFixed(2));
-
-    // Decrypt the webhook secret and mask the access token before sending it to the client
-    if (client.whatsAppConfig) {
-      client.whatsAppConfig.webhookSecret = decrypt(
-        client.whatsAppConfig.webhookSecret,
-      );
-      client.whatsAppConfig.accessToken = ""; // Masked for security
-    }
-
-    return NextResponse.json({
-      client: {
-        ...client,
-        storageUsedMB,
-      },
+    return cachedJsonResponse(result, {
+      maxAge: 15,
+      sMaxAge: 60,
+      staleWhileRevalidate: 120,
+      isPublic: false,
+      tags: [`settings:${slug}`],
     });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
@@ -186,6 +206,17 @@ export async function PUT(
 
       return c;
     });
+
+    // Invalidate client, brand, settings, status and whatsapp caches
+    edgeCache.invalidatePattern(`client:${slug}:*`);
+    edgeCache.delete(`brand:${slug}`);
+    edgeCache.delete(`settings:${slug}`);
+    edgeCache.delete(`client:status:${client.id}`);
+    edgeCache.delete(`client:whatsapp:${client.id}`);
+    edgeCache.delete("whatsapp:all-configs");
+    if (whatsAppConfig?.phoneNumberId) {
+      edgeCache.delete(`whatsapp:config:${whatsAppConfig.phoneNumberId}`);
+    }
 
     return NextResponse.json({ success: true, client: updatedClient });
   } catch (error) {

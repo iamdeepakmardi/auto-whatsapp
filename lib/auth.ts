@@ -4,6 +4,7 @@ import { getToken } from "next-auth/jwt";
 import { prisma } from "./db";
 import * as bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
+import { edgeCache } from "./cache";
 
 export const authOptions: AuthOptions = {
   providers: [
@@ -140,24 +141,30 @@ export async function verifySession(
     };
   }
 
-  // For regular client users, verify user and client active status in DB
-  const user = await prisma.user.findUnique({
-    where: { id: token.id as string },
-    select: {
-      id: true,
-      isActive: true,
-      role: true,
-      clientId: true,
-      client: {
+  // For regular client users, verify user and client active status in DB (cached 45s)
+  const userId = token.id as string;
+  const user = await edgeCache.getOrSet(
+    `auth:user:${userId}`,
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
         select: {
           id: true,
-          slug: true,
           isActive: true,
-          expiresAt: true,
+          role: true,
+          clientId: true,
+          client: {
+            select: {
+              id: true,
+              slug: true,
+              isActive: true,
+              expiresAt: true,
+            },
+          },
         },
-      },
-    },
-  });
+      }),
+    { ttl: 45, tags: ["auth", `user:${userId}`] },
+  );
 
   if (!user || !user.isActive) {
     return {

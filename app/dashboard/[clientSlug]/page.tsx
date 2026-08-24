@@ -36,6 +36,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { DashboardOverviewSkeleton } from "@/components/Skeleton";
+import { cachedFetch, invalidateClientCache } from "@/lib/client-cache";
 
 interface Metrics {
   totalLeads: number;
@@ -69,6 +70,16 @@ interface RecentConversation {
   status: string;
 }
 
+interface AnalyticsApiResponse {
+  metrics: Metrics;
+  recentConversations: RecentConversation[];
+  statusDistribution: Record<string, number>;
+  leadsTrend: TrendDay[];
+  messageTrend: TrendDay[];
+  leadFunnel: LeadFunnelItem[];
+  error?: string;
+}
+
 export default function DashboardOverview() {
   const params = useParams();
   const clientSlug = params.clientSlug as string;
@@ -86,11 +97,18 @@ export default function DashboardOverview() {
     type: "success" | "error";
   } | null>(null);
 
-  const fetchStats = useCallback(async () => {
+  const fetchStats = useCallback(async (forceRefresh = false) => {
     try {
-      const res = await fetch(`/api/clients/${clientSlug}/analytics`);
-      const data = await res.json();
-      if (res.ok) {
+      const url = forceRefresh
+        ? `/api/clients/${clientSlug}/analytics?refresh=true`
+        : `/api/clients/${clientSlug}/analytics`;
+
+      const data = await cachedFetch<AnalyticsApiResponse>(url, {
+        ttlMs: 45_000,
+        forceRefresh,
+      });
+
+      if (data && !data.error) {
         setMetrics(data.metrics);
         setRecent(data.recentConversations || []);
         setStatusDist(data.statusDistribution || {});
@@ -123,7 +141,8 @@ export default function DashboardOverview() {
           text: `Synced successfully! (${data.summary?.imported || 0} leads imported)`,
           type: "success",
         });
-        fetchStats();
+        invalidateClientCache(`/api/clients/${clientSlug}/analytics`);
+        fetchStats(true);
       } else {
         setSyncMsg({
           text: data.error || "Failed to sync Google Sheets.",
