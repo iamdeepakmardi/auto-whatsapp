@@ -38,7 +38,7 @@ export const authOptions: AuthOptions = {
           }
         }
 
-        const isPasswordValid = await bcrypt.compare(
+        const isPasswordValid = bcrypt.compareSync(
           credentials.password,
           user.passwordHash,
         );

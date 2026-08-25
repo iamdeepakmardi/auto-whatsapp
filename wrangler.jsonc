@@ -6,6 +6,7 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "minify": true,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
@@ -28,7 +29,7 @@
     {
       "binding": "HYPERDRIVE",
       "id": "461b834f0b77456e8d2991fe53eb75a0",
-      "localConnectionString": "postgresql://postgres.jeqdvbgnqfkjmrtyjkkv:NlCLpGBUpPpQQQ8b@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres?pgbouncer=true"
+      "localConnectionString": "postgresql://postgres.iyxokadjsdytqrvnhlrs:CKIDlGI9ivsVUpS3@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
     }
   ],
   // Cloudflare R2 Bucket Binding (Uncomment once R2 is enabled in Cloudflare Dashboard)
