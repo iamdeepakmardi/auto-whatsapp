@@ -8,6 +8,7 @@ Multi-tenant SaaS for real estate brokers — 100% free stack.
 
 | Document                                      | Description                                             |
 | --------------------------------------------- | ------------------------------------------------------- |
+| [🎓 **Master Training Suite**](./training/README.md) | **Complete Agency, Client Admin & Agent Training Manuals** |
 | [Cloudflare Deployment](../CLOUDFLARE_DEPLOYMENT.md) | **Step-by-step guide to deploying on Cloudflare Workers** |
 | [Architecture](./architecture.md)             | Free stack design, data flow, folder structure          |
 | [Database Schema](./database-schema.md)       | Prisma schema with admin quotas + free stack changes    |
