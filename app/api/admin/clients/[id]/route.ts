@@ -22,6 +22,17 @@ export async function GET(
           include: {
             whatsAppConfig: true,
             googleSheetSyncs: true,
+            users: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                isActive: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: "asc" },
+            },
             _count: {
               select: {
                 users: true,

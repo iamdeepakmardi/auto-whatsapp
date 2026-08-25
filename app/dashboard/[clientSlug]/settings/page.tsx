@@ -21,6 +21,11 @@ import {
   CheckCircle2,
   AlertCircle,
   HardDrive,
+  Key,
+  Lock,
+  Sparkles,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { SettingsPageSkeleton } from "@/components/Skeleton";
 
@@ -104,7 +109,7 @@ export default function SettingsPage() {
   const clientSlug = params.clientSlug as string;
 
   const [activeTab, setActiveTab] = useState<
-    "integrations" | "ai" | "team" | "brand"
+    "integrations" | "ai" | "team" | "brand" | "security"
   >("integrations");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -159,8 +164,45 @@ export default function SettingsPage() {
   const [editAgentName, setEditAgentName] = useState("");
   const [editAgentRole, setEditAgentRole] = useState("SALES_AGENT");
   const [editAgentPhone, setEditAgentPhone] = useState("");
+  const [editAgentPassword, setEditAgentPassword] = useState("");
   const [editingAgentSaving, setEditingAgentSaving] = useState(false);
   const [editAgentError, setEditAgentError] = useState<string | null>(null);
+
+  // Reset Agent Password Modal
+  const [resetAgentModal, setResetAgentModal] = useState<Agent | null>(null);
+  const [resetAgentPassword, setResetAgentPassword] = useState("");
+  const [showResetAgentPassword, setShowResetAgentPassword] = useState(false);
+  const [resetAgentSaving, setResetAgentSaving] = useState(false);
+  const [resetAgentError, setResetAgentError] = useState<string | null>(null);
+  const [resetAgentSuccess, setResetAgentSuccess] = useState<string | null>(null);
+  const [copiedAgentPassword, setCopiedAgentPassword] = useState(false);
+
+  // Self-Service Change Password State
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newSelfPassword, setNewSelfPassword] = useState("");
+  const [confirmSelfPassword, setConfirmSelfPassword] = useState("");
+  const [showSelfCurrentPassword, setShowSelfCurrentPassword] = useState(false);
+  const [showSelfNewPassword, setShowSelfNewPassword] = useState(false);
+  const [selfPasswordSaving, setSelfPasswordSaving] = useState(false);
+  const [selfPasswordError, setSelfPasswordError] = useState<string | null>(null);
+  const [selfPasswordSuccess, setSelfPasswordSuccess] = useState<string | null>(null);
+
+  const generateAgentPassword = () => {
+    const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*";
+    let pwd = "";
+    for (let i = 0; i < 12; i++) {
+      pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setResetAgentPassword(pwd);
+    setShowResetAgentPassword(true);
+  };
+
+  const handleCopyAgentPassword = () => {
+    if (!resetAgentPassword) return;
+    navigator.clipboard.writeText(resetAgentPassword);
+    setCopiedAgentPassword(true);
+    setTimeout(() => setCopiedAgentPassword(false), 2000);
+  };
 
   // Calendar state
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus | null>(
@@ -509,6 +551,7 @@ export default function SettingsPage() {
     setEditAgentName(agent.name);
     setEditAgentRole(agent.role);
     setEditAgentPhone(agent.phone || "");
+    setEditAgentPassword("");
     setEditAgentError(null);
     setShowEditAgentModal(true);
   };
@@ -519,11 +562,20 @@ export default function SettingsPage() {
 
     const prevAgents = agents;
     const targetAgentId = editingAgent.id;
-    const updatedFields = {
+    const updatedFields: {
+      name: string;
+      role: string;
+      phone: string | null;
+      password?: string;
+    } = {
       name: editAgentName.trim(),
       role: editAgentRole,
       phone: editAgentPhone.trim() || null,
     };
+
+    if (editAgentPassword.trim()) {
+      updatedFields.password = editAgentPassword.trim();
+    }
 
     // Optimistically update
     setAgents((prev) =>
@@ -554,6 +606,82 @@ export default function SettingsPage() {
       alert("Network error updating agent. Reverting.");
     } finally {
       setEditingAgentSaving(false);
+    }
+  };
+
+  const handleResetAgentPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetAgentModal || !resetAgentPassword) return;
+    setResetAgentSaving(true);
+    setResetAgentError(null);
+    setResetAgentSuccess(null);
+
+    try {
+      const res = await fetch(
+        `/api/clients/${clientSlug}/agents/${resetAgentModal.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: resetAgentPassword }),
+        },
+      );
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        setResetAgentSuccess(
+          `Password for ${resetAgentModal.name} (${resetAgentModal.email}) updated successfully!`,
+        );
+        setTimeout(() => {
+          setResetAgentModal(null);
+          setResetAgentPassword("");
+          setResetAgentSuccess(null);
+        }, 2000);
+      } else {
+        setResetAgentError(data?.error || "Failed to reset agent password");
+      }
+    } catch {
+      setResetAgentError("Network error while resetting password");
+    } finally {
+      setResetAgentSaving(false);
+    }
+  };
+
+  const handleChangeSelfPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || !newSelfPassword) return;
+    if (newSelfPassword !== confirmSelfPassword) {
+      setSelfPasswordError("New password and confirm password do not match");
+      return;
+    }
+    if (newSelfPassword.length < 6) {
+      setSelfPasswordError("New password must be at least 6 characters long");
+      return;
+    }
+    setSelfPasswordSaving(true);
+    setSelfPasswordError(null);
+    setSelfPasswordSuccess(null);
+
+    try {
+      const res = await fetch("/api/user/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword: newSelfPassword,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        setSelfPasswordSuccess("Your password has been changed successfully.");
+        setCurrentPassword("");
+        setNewSelfPassword("");
+        setConfirmSelfPassword("");
+      } else {
+        setSelfPasswordError(data?.error || "Failed to change password");
+      }
+    } catch {
+      setSelfPasswordError("Network error while changing password");
+    } finally {
+      setSelfPasswordSaving(false);
     }
   };
 
@@ -615,6 +743,12 @@ export default function SettingsPage() {
       label: `Team (${agents.length})`,
       icon: Users,
       desc: "Sales reps & takeover access",
+    },
+    {
+      id: "security",
+      label: "Security & Password",
+      icon: Lock,
+      desc: "Personal credentials & auth",
     },
   ];
 
@@ -1444,7 +1578,21 @@ export default function SettingsPage() {
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
+                          onClick={() => {
+                            setResetAgentModal(agent);
+                            setResetAgentPassword("");
+                            setResetAgentError(null);
+                            setResetAgentSuccess(null);
+                          }}
+                          title="Reset Password"
+                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Key className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleOpenEditAgent(agent)}
+                          title="Edit Agent"
                           className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
@@ -1452,6 +1600,7 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteAgent(agent.id)}
+                          title="Delete Agent"
                           className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1463,6 +1612,124 @@ export default function SettingsPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: SECURITY & ACCOUNT PASSWORD                                       */}
+      {/* ========================================================================= */}
+      {activeTab === "security" && (
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs space-y-6 max-w-2xl">
+          <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Account Security & Credentials
+              </h2>
+              <p className="text-xs text-slate-500">
+                Update your login password for this workspace account.
+              </p>
+            </div>
+          </div>
+
+          {selfPasswordError && (
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
+              <span>{selfPasswordError}</span>
+            </div>
+          )}
+
+          {selfPasswordSuccess && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{selfPasswordSuccess}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleChangeSelfPassword} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Current Password *
+              </label>
+              <div className="relative">
+                <input
+                  type={showSelfCurrentPassword ? "text" : "password"}
+                  required
+                  placeholder="Enter your current password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 pr-10 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSelfCurrentPassword(!showSelfCurrentPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                >
+                  {showSelfCurrentPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                New Password *
+              </label>
+              <div className="relative">
+                <input
+                  type={showSelfNewPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  placeholder="Enter new password (min 6 chars)"
+                  value={newSelfPassword}
+                  onChange={(e) => setNewSelfPassword(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 pr-10 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSelfNewPassword(!showSelfNewPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                >
+                  {showSelfNewPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Confirm New Password *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Re-enter new password"
+                value={confirmSelfPassword}
+                onChange={(e) => setConfirmSelfPassword(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={selfPasswordSaving || !currentPassword || !newSelfPassword}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 flex items-center gap-2 cursor-pointer"
+              >
+                <Lock className="h-4 w-4" />
+                <span>{selfPasswordSaving ? "Updating Password..." : "Change Password"}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -1644,6 +1911,19 @@ export default function SettingsPage() {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Set New Password (optional)
+                </label>
+                <input
+                  type="password"
+                  placeholder="Leave blank to keep current password"
+                  value={editAgentPassword}
+                  onChange={(e) => setEditAgentPassword(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
+                />
+              </div>
+
               <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
@@ -1658,6 +1938,138 @@ export default function SettingsPage() {
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20"
                 >
                   {editingAgentSaving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------- MODAL: RESET AGENT PASSWORD ------------------- */}
+      {resetAgentModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                  <Key className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                    Reset Agent Password
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Set a new password directly without email reset links
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetAgentModal(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Target Agent Card */}
+            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-slate-900">
+                  {resetAgentModal.name}
+                </div>
+                <div className="text-[11px] text-slate-500 font-mono">
+                  {resetAgentModal.email}
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 bg-white border border-slate-200 rounded-md text-slate-700">
+                {resetAgentModal.role}
+              </span>
+            </div>
+
+            {resetAgentError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {resetAgentError}
+              </div>
+            )}
+
+            {resetAgentSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>{resetAgentSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleResetAgentPassword} className="space-y-4">
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    New Password *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={generateAgentPassword}
+                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    Generate Strong
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showResetAgentPassword ? "text" : "password"}
+                    required
+                    minLength={6}
+                    placeholder="Enter new password (min 6 chars)"
+                    value={resetAgentPassword}
+                    onChange={(e) => setResetAgentPassword(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 pr-20 text-xs text-slate-900 font-mono focus:bg-white focus:outline-none focus:border-blue-500"
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {resetAgentPassword && (
+                      <button
+                        type="button"
+                        onClick={handleCopyAgentPassword}
+                        title="Copy Password"
+                        className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+                      >
+                        {copiedAgentPassword ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowResetAgentPassword(!showResetAgentPassword)}
+                      className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+                    >
+                      {showResetAgentPassword ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setResetAgentModal(null)}
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetAgentSaving || !resetAgentPassword}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors shadow-sm shadow-blue-500/20 cursor-pointer flex items-center gap-1.5"
+                >
+                  <Key className="h-3.5 w-3.5" />
+                  <span>{resetAgentSaving ? "Updating..." : "Update Password"}</span>
                 </button>
               </div>
             </form>
