@@ -321,10 +321,10 @@ export default function LandingPage() {
       {/* ------------------------------------------------------------- */}
       <section className="relative pt-12 pb-20 md:pt-20 md:pb-28 border-b border-slate-200 bg-white overflow-hidden">
         {/* Subtle Light Grid Background */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-80 pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] bg-size-4rem_4rem mask-[radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-80 pointer-events-none" />
 
         {/* Ambient Top Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-sky-100/70 via-blue-50/40 to-transparent rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-200 h-87.5 bg-linear-to-b from-sky-100/70 via-blue-50/40 to-transparent rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
@@ -348,7 +348,7 @@ export default function LandingPage() {
               {/* High-Impact Headline */}
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
                 Never Lose a Property Lead to{" "}
-                <span className="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                <span className="bg-linear-to-r from-sky-600 via-blue-600 to-indigo-600 bg-clip-text text-transparent">
                   Slow Response Times.
                 </span>
               </h1>
@@ -431,7 +431,7 @@ export default function LandingPage() {
                   Meta Cloud API • Live 24/7
                 </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-[480px] shadow-sm">
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-120 shadow-sm">
                   {/* Phone Header */}
                   <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -696,7 +696,7 @@ export default function LandingPage() {
             {/* Right Interactive Phone UI in Clean Light WhatsApp Style */}
             <div className="lg:col-span-7 flex justify-center lg:justify-end">
               <div className="w-full max-w-lg bg-slate-100 border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-xl">
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-[500px] shadow-sm">
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-125 shadow-sm">
                   {/* Header */}
                   <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -1502,7 +1502,7 @@ export default function LandingPage() {
       {/* ------------------------------------------------------------- */}
       {/* SECTION 10: HIGH-IMPACT LIGHT CLOSING CONVERSION CTA */}
       {/* ------------------------------------------------------------- */}
-      <section className="py-24 bg-gradient-to-b from-sky-50 via-white to-slate-50 relative overflow-hidden border-b border-slate-200">
+      <section className="py-24 bg-linear-to-b from-sky-50 via-white to-slate-50 relative overflow-hidden border-b border-slate-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-6">
           <div className="inline-flex h-14 w-14 rounded-2xl bg-white border border-slate-200 p-2.5 items-center justify-center mx-auto shadow-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}

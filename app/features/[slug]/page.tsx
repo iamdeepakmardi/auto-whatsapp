@@ -857,7 +857,7 @@ export default function FeaturePage({
       {/* SECTION 1: Feature Hero */}
       <section className="relative pt-16 pb-16 md:pt-24 md:pb-20 overflow-hidden border-b border-slate-200 bg-white">
         {/* Subtle Ambient Light Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-gradient-to-b from-sky-100/60 via-blue-50/30 to-transparent rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-150 h-75 bg-linear-to-b from-sky-100/60 via-blue-50/30 to-transparent rounded-full blur-3xl pointer-events-none" />
 
         <div className="mx-auto max-w-5xl px-4 sm:px-6 relative z-10 text-center space-y-5">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-semibold text-slate-700 shadow-2xs">
@@ -1514,7 +1514,7 @@ print(response.json())`}
       </section>
 
       {/* SECTION 8: Feature CTA Panel */}
-      <section className="py-24 bg-gradient-to-b from-sky-50 via-white to-slate-50 relative overflow-hidden">
+      <section className="py-24 bg-linear-to-b from-sky-50 via-white to-slate-50 relative overflow-hidden">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 relative z-10">
           <div className="bg-white border border-slate-200 rounded-3xl p-8 md:p-12 text-center space-y-6 shadow-lg">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
