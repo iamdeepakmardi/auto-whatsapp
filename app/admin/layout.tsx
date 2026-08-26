@@ -110,7 +110,7 @@ export default function AdminLayout({
               <div className="truncate flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="font-bold text-xs tracking-tight text-slate-900 truncate">
-                    AutoWhatsApp
+                    Heirview
                   </h2>
                   <span className="text-[9px] px-1.5 py-0.2 rounded font-black tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                     SUPER
@@ -227,9 +227,7 @@ export default function AdminLayout({
             <Shield className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-bold text-xs text-slate-900">
-              AutoWhatsApp Admin
-            </h2>
+            <h2 className="font-bold text-xs text-slate-900">Heirview Admin</h2>
             <p className="text-[10px] text-slate-500">Super Admin Portal</p>
           </div>
         </div>

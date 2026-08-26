@@ -120,7 +120,7 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: autowhatsapp
+      POSTGRES_DB: Heirview
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
 ```

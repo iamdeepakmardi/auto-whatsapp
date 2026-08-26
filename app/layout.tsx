@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "Auto WhatsApp SaaS",
+  title: "HeirView SaaS",
   description: "Multi-tenant WhatsApp lead follow-up SaaS",
 };
 
@@ -46,7 +46,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className="min-h-full flex flex-col bg-zinc-950 text-zinc-50 transition-colors duration-200"
+        className="min-h-full flex flex-col bg-slate-50 text-slate-900 transition-colors duration-200"
         suppressHydrationWarning
       >
         <Providers>{children}</Providers>

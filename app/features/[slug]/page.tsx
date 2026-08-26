@@ -43,8 +43,6 @@ interface FeatureData {
   title: string;
   subtitle: string;
   accentColor: string;
-  gradientFrom: string;
-  gradientTo: string;
   kpis: KPIItem[];
   detailedFeatures: FeatureDetailItem[];
   steps: StepItem[];
@@ -64,52 +62,51 @@ const featuresData: Record<string, FeatureData> = {
     badge: "AI & Automation",
     title: "AI Conversational Agent",
     subtitle:
-      "Deliver automated lead responses on WhatsApp that feel human, localized, and contextually aware.",
-    accentColor: "violet",
-    gradientFrom: "from-violet-500",
-    gradientTo: "to-purple-500",
+      "Deliver autonomous lead responses on WhatsApp that feel human, localized, and contextually aware.",
+    accentColor: "sky",
     kpis: [
       {
         value: "< 2.8s",
         label: "Average Response Time",
-        detail: "Instantly replies to user queries.",
+        detail: "Instantly replies to buyer inquiries.",
       },
       {
         value: "84%",
         label: "First-Contact Resolution",
-        detail: "Resolves queries without human takeover.",
+        detail:
+          "Resolves pricing & floor plan questions without human broker intervention.",
       },
       {
         value: "24/7/365",
         label: "Autopilot Availability",
-        detail: "Constant availability for incoming leads.",
+        detail: "Constant engagement for incoming Meta Ad & portal leads.",
       },
     ],
     detailedFeatures: [
       {
         title: "Intent Recognition",
         description:
-          "Classifies whether a lead is asking about prices, scheduling visits, or negotiation.",
+          "Classifies whether a lead is asking about prices, scheduling site visits, or negotiation.",
       },
       {
         title: "Multilingual Support",
         description:
-          "Dynamically translates and replies in 12+ localized dialects based on lead input.",
+          "Dynamically translates and replies in localized dialects and Indian regional languages.",
       },
       {
         title: "Tone Customization",
         description:
-          "Adjust from professional broker to friendly property consultant in one toggle.",
+          "Adjust persona from professional property broker to friendly sales consultant.",
       },
       {
         title: "Dynamic Fallback",
         description:
-          "Detects frustration or complex questions and silently flags the conversation for a human broker.",
+          "Detects negotiation requests or high-ticket leads and silently flags conversations for live brokers.",
       },
       {
         title: "Smart Scheduling",
         description:
-          "Integrates with Calendly/Google Calendar to book property tours directly inside WhatsApp.",
+          "Integrates with Google Calendar to book confirmed property tours directly inside WhatsApp.",
       },
       {
         title: "Media Attachments",
@@ -119,36 +116,36 @@ const featuresData: Record<string, FeatureData> = {
     ],
     steps: [
       {
-        title: "Lead Asks Question",
+        title: "Lead Ingestion",
         description:
-          "Buyer sends a WhatsApp query regarding booking price or availability.",
+          "Buyer sends a WhatsApp inquiry regarding booking price, floor plan, or availability.",
       },
       {
         title: "RAG & Context Lookup",
         description:
-          "AI queries your synced spreadsheet/website to fetch the exact property details.",
+          "AI queries your synced spreadsheet and verified brochures to fetch exact unit details.",
       },
       {
         title: "Response Delivered",
         description:
-          "A highly tailored, accurate response is drafted and sent within 3 seconds.",
+          "A highly tailored, accurate response is drafted and sent within 3 seconds via Meta Cloud API.",
       },
     ],
     faqs: [
       {
         q: "How does the AI know my property details?",
-        a: "The AI is trained on your specific RAG Knowledge Base. You sync spreadsheets, PDFs, or website URLs, and the AI refers directly to that source data before composing replies.",
+        a: "The AI is grounded in your RAG Knowledge Base. You sync spreadsheets, PDFs, or brochures, and the AI refers directly to that source data before composing replies.",
       },
       {
         q: "Can it handle negotiations or custom discounts?",
-        a: "You can define exact boundaries. If the lead asks for pricing outside standard metrics, the AI escalates to human override.",
+        a: "You can define exact boundaries. If the lead asks for pricing outside standard metrics, the AI escalates to human broker takeover.",
       },
       {
         q: "Is this compliant with WhatsApp Business guidelines?",
         a: "Yes, we run on official Meta Cloud API protocols ensuring full compliance and zero number bans.",
       },
       {
-        q: "How does it detect localized slang?",
+        q: "How does it handle regional dialects?",
         a: "Our LLM incorporates regional linguistic models to understand slang and regional terminology fluently.",
       },
     ],
@@ -156,7 +153,7 @@ const featuresData: Record<string, FeatureData> = {
       client: "Prestige Realty Group",
       metric: "+140% Lead Engagements",
       description:
-        "Prestige was struggling to reply to off-hours Facebook lead imports. We synced their leads to WhatsApp AI.",
+        "Prestige struggled to reply to off-hours Facebook lead imports. We synced their leads to Heirview AI.",
       outcome:
         "Increased off-hour bookings by 140% and reduced manual broker workload by 35 hours per week.",
     },
@@ -166,37 +163,36 @@ const featuresData: Record<string, FeatureData> = {
     badge: "Knowledge & RAG",
     title: "RAG Knowledge Base",
     subtitle:
-      "Import sheets, upload PDFs, and point to web pages. We convert them into structured vector spaces for AI parsing.",
+      "Import inventory sheets, upload architectural PDFs, and link brochures into structured vector spaces.",
     accentColor: "indigo",
-    gradientFrom: "from-indigo-500",
-    gradientTo: "to-blue-500",
     kpis: [
       {
         value: "100%",
         label: "Zero-Hallucination Guard",
-        detail: "Strict RAG queries only output verified facts.",
+        detail: "Strict RAG queries only output verified inventory facts.",
       },
       {
         value: "< 5 Min",
         label: "Knowledge Sync Frequency",
-        detail: "Vector database updates regularly.",
+        detail: "Vector database updates regularly upon sheet changes.",
       },
       {
         value: "50+ MB",
         label: "Supported File Size Limit",
-        detail: "Handles massive directories, leaflets, and listings.",
+        detail:
+          "Handles massive project brochures, blueprints, and inventory sheets.",
       },
     ],
     detailedFeatures: [
       {
         title: "Dynamic Chunking",
         description:
-          "Intelligently parses table grids, lists, and headers from PDFs and sheets.",
+          "Intelligently parses table grids, lists, and headers from PDFs and spreadsheets.",
       },
       {
         title: "Vector Embeddings",
         description:
-          "Leverages HuggingFace models to capture the contextual relationships of your inventory.",
+          "Leverages HuggingFace models (384 dimensions) to capture contextual property relationships.",
       },
       {
         title: "Source Citation",
@@ -221,14 +217,14 @@ const featuresData: Record<string, FeatureData> = {
     ],
     steps: [
       {
-        title: "Upload Files / Link URLs",
+        title: "Upload Files / Link Sheets",
         description:
-          "Drag and drop brochures, PDFs, or spreadsheet listings into the database.",
+          "Drag and drop brochures, PDFs, or master inventory spreadsheets into the dashboard.",
       },
       {
         title: "Vector Chunking & Storage",
         description:
-          "Documents are split, tokenized, and stored in our secure Vector database.",
+          "Documents are tokenized and stored in PostgreSQL pgvector tables.",
       },
       {
         title: "Semantic Query Matching",
@@ -243,7 +239,7 @@ const featuresData: Record<string, FeatureData> = {
       },
       {
         q: "What happens if a sheet has outdated pricing?",
-        a: "The database updates on a periodic sync. If you update the price in your Google Sheet, the next sync deletes the old vectors and updates the price.",
+        a: "The database updates on a periodic sync. If you update the price in your Google Sheet, the next sync refreshes the vectors.",
       },
       {
         q: "Is my proprietary property data public?",
@@ -268,10 +264,8 @@ const featuresData: Record<string, FeatureData> = {
     badge: "Inbox & Override",
     title: "Smart Lead Routing",
     subtitle:
-      "Distribute leads to regional brokers and step in instantly with one-click human takeover overlays.",
+      "Distribute leads to regional brokers and step in instantly with 1-click human takeover overlays.",
     accentColor: "emerald",
-    gradientFrom: "from-emerald-500",
-    gradientTo: "to-teal-500",
     kpis: [
       {
         value: "0ms",
@@ -281,12 +275,12 @@ const featuresData: Record<string, FeatureData> = {
       {
         value: "15+",
         label: "Routing Variables",
-        detail: "Route by location, price, language, and source.",
+        detail: "Route by location, price, language, and ad campaign source.",
       },
       {
         value: "100%",
         label: "Realtime Synchronization",
-        detail: "Supabase-powered shared team inbox.",
+        detail: "Shared multi-agent team inbox with live updates.",
       },
     ],
     detailedFeatures: [
@@ -341,7 +335,7 @@ const featuresData: Record<string, FeatureData> = {
     faqs: [
       {
         q: "How does the AI hand over to a human?",
-        a: "When the AI detects a question it cannot answer, or if the lead types keywords like 'agent' or 'call me', it triggers an override. The AI is paused, and the agent is alerted.",
+        a: "When the AI detects negotiation or if the lead types keywords like 'agent' or 'call me', it triggers an override. The AI is paused, and the agent is alerted.",
       },
       {
         q: "Can an agent manually pause the AI anytime?",
@@ -349,7 +343,7 @@ const featuresData: Record<string, FeatureData> = {
       },
       {
         q: "How are agents notified of a takeover?",
-        a: "Agents get immediate desktop alerts, push notifications, or custom webhooks to Slack/Email.",
+        a: "Agents get immediate desktop alerts, push notifications, or custom webhooks.",
       },
       {
         q: "Can I set routing based on property budget?",
@@ -370,10 +364,8 @@ const featuresData: Record<string, FeatureData> = {
     badge: "Automation & Sheets",
     title: "Google Sheets Sync",
     subtitle:
-      "The easiest CRM you'll ever use. Append rows to trigger WhatsApp sequences, and write replies back to your sheet.",
+      "The easiest real estate CRM. Append rows to trigger WhatsApp sequences, and write replies back to your sheet.",
     accentColor: "amber",
-    gradientFrom: "from-amber-500",
-    gradientTo: "to-orange-500",
     kpis: [
       {
         value: "Realtime",
@@ -383,7 +375,7 @@ const featuresData: Record<string, FeatureData> = {
       {
         value: "2-Way",
         label: "Writeback Synchronization",
-        detail: "Writes chat history and client status back to the sheet.",
+        detail: "Writes chat history and lead status back to the sheet.",
       },
       {
         value: "0",
@@ -395,7 +387,7 @@ const featuresData: Record<string, FeatureData> = {
       {
         title: "Instant Ingestion",
         description:
-          "Listens to sheet changes via Google Cloud webhooks and queues messages instantly.",
+          "Listens to sheet changes and queues WhatsApp outreach messages automatically.",
       },
       {
         title: "Dynamic Mapping",
@@ -410,12 +402,12 @@ const featuresData: Record<string, FeatureData> = {
       {
         title: "Status Sync Column",
         description:
-          "Automatically writes 'Delivered', 'Sent', or 'No WhatsApp Found' to target sheet columns.",
+          "Automatically writes 'Delivered', 'Replied', or 'Tour Booked' to target sheet columns.",
       },
       {
         title: "Row Filtering",
         description:
-          "Only message leads where column 'Approved' is marked true.",
+          "Only message leads where custom criteria or verification flags are met.",
       },
       {
         title: "Error Logs",
@@ -447,11 +439,11 @@ const featuresData: Record<string, FeatureData> = {
       },
       {
         q: "What if there are duplicate phone numbers in the sheet?",
-        a: "We run a de-duplication script that flags repeats and prevents spamming the same client twice.",
+        a: "We run a de-duplication script that flags repeats and prevents messaging the same client twice.",
       },
       {
         q: "Does this require a Zapier subscription?",
-        a: "No. This is a direct integration built into AutoWhatsApp, saving you hundreds of dollars in Zapier task quotas.",
+        a: "No. This is a direct integration built into Heirview, saving you hundreds of dollars in Zapier task fees.",
       },
       {
         q: "Can I sync multiple tabs within the same sheet?",
@@ -464,7 +456,7 @@ const featuresData: Record<string, FeatureData> = {
       description:
         "Agents manually copied contact info from sheets into WhatsApp Web. Typo rates were high.",
       outcome:
-        "Eliminated copy-paste tasks, enabling immediate lead greetings that improved lead response rates by 60%.",
+        "Eliminated copy-paste tasks, enabling immediate lead greetings that improved response rates by 60%.",
     },
   },
   "crm-sync": {
@@ -472,10 +464,8 @@ const featuresData: Record<string, FeatureData> = {
     badge: "Enterprise & CRM",
     title: "Multi-Channel CRM Sync",
     subtitle:
-      "Keep Salesforce, HubSpot, and Zoho updated with WhatsApp logs and lead progress.",
+      "Keep Salesforce, HubSpot, and Zoho updated with WhatsApp logs and pipeline progress.",
     accentColor: "blue",
-    gradientFrom: "from-blue-500",
-    gradientTo: "to-cyan-500",
     kpis: [
       {
         value: "100%",
@@ -497,7 +487,7 @@ const featuresData: Record<string, FeatureData> = {
       {
         title: "Deal Stage Progression",
         description:
-          "Moves pipeline cards (e.g. from Prospect to Demo Scheduled) based on WhatsApp triggers.",
+          "Moves pipeline cards (e.g. from Prospect to Site Tour Scheduled) based on WhatsApp triggers.",
       },
       {
         title: "Contact Enrichment",
@@ -576,8 +566,6 @@ const featuresData: Record<string, FeatureData> = {
     subtitle:
       "Integrate custom systems, listen to message events, and programmatically trigger WhatsApp templates.",
     accentColor: "cyan",
-    gradientFrom: "from-cyan-500",
-    gradientTo: "to-teal-550",
     kpis: [
       {
         value: "< 150ms",
@@ -630,8 +618,7 @@ const featuresData: Record<string, FeatureData> = {
     steps: [
       {
         title: "Generate API Key",
-        description:
-          "Create a scoped secret token in your AutoWhatsApp dashboard.",
+        description: "Create a scoped secret token in your Heirview dashboard.",
       },
       {
         title: "Configure Webhook URL",
@@ -647,11 +634,11 @@ const featuresData: Record<string, FeatureData> = {
     faqs: [
       {
         q: "Do you support webhook signature verification?",
-        a: "Yes, all webhook payloads include a custom header signature hash to verify requests originate from our servers.",
+        a: "Yes, all webhook payloads include a custom HMAC SHA-256 header signature hash to verify requests originate from our servers.",
       },
       {
         q: "Is there a limit on webhook endpoints?",
-        a: "You can add up to 5 webhook endpoints per environment (Sandbox, Production, Staging).",
+        a: "You can add multiple webhook endpoints per environment (Sandbox, Production, Staging).",
       },
       {
         q: "What happens if my webhook endpoint is down?",
@@ -708,7 +695,7 @@ export default function FeaturePage({
     },
     {
       time: "12:04:05",
-      event: "Deal Stage updated to 'Visit Scheduled'",
+      event: "Deal Stage updated to 'Site Visit Scheduled'",
       status: "Success",
     },
   ]);
@@ -718,16 +705,16 @@ export default function FeaturePage({
   // If slug is invalid, render custom 404 block
   if (!data) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-50 flex flex-col items-center justify-center font-sans">
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center font-sans p-6">
         <h1 className="text-3xl font-bold">Feature Not Found</h1>
-        <p className="text-zinc-400 mt-2 text-sm">
+        <p className="text-slate-600 mt-2 text-sm">
           The requested feature page does not exist.
         </p>
         <Link
           href="/"
-          className="mt-6 px-4 py-2 bg-zinc-100 text-zinc-950 text-xs font-semibold rounded-lg"
+          className="mt-6 px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-xl transition-colors"
         >
-          Back to Safety
+          Return Home
         </Link>
       </div>
     );
@@ -751,17 +738,17 @@ export default function FeaturePage({
         userText.toLowerCase().includes("cost")
       ) {
         aiText =
-          "Based on our synced sheet: Acme Heights 3 BHK starts at $180,000, and our Penthouse suites are $420,000. 10% booking fee applies.";
+          "Based on our synced inventory: Grandview Palms 3 BHK units start at $380,000, and corner penthouses are $520,000. 10% booking token applies.";
       } else if (
         userText.toLowerCase().includes("visit") ||
         userText.toLowerCase().includes("schedule")
       ) {
         aiText =
-          "I can schedule a visit! Are you free tomorrow at 2 PM or Friday at 11 AM?";
+          "I can schedule a visit! We have openings tomorrow at 2:30 PM and 4:30 PM. Would either work for you?";
       }
       setChatMessages((prev) => [...prev, { sender: "ai", text: aiText }]);
       setIsTyping(false);
-    }, 1200);
+    }, 900);
   };
 
   // Vector / RAG Search Logic
@@ -778,31 +765,31 @@ export default function FeaturePage({
       if (q.includes("price") || q.includes("cost") || q.includes("bhk")) {
         setVectorMatches([
           {
-            text: "File: listings.xlsx - Row 44: Acme Heights 3 BHK units pricing starts at $180,000.",
+            text: "File: inventory_master.xlsx - Row 42: Grandview Palms 3 BHK units pricing starts at $380,000.",
             score: 0.942,
           },
           {
-            text: "File: brochure.pdf - Page 3: Booking fee parameters require a 10% upfront token deposit.",
+            text: "File: brochure_tower_b.pdf - Page 3: Booking fee parameters require a 10% upfront token deposit.",
             score: 0.811,
           },
           {
-            text: "File: website_scraping.txt - Lines 12-14: Available layouts include 2 BHK and 3 BHK.",
+            text: "File: configurations.docx - Lines 12-14: Available layouts include 2 BHK and 3 BHK.",
             score: 0.729,
           },
         ]);
       } else {
         setVectorMatches([
           {
-            text: "File: configurations.pdf - Page 2: Visits must be scheduled 24 hours in advance with brokers.",
+            text: "File: configurations.pdf - Page 2: Visits must be scheduled with verified brokers.",
             score: 0.871,
           },
           {
-            text: "File: agent_guideline.docx - Line 88: Default regional customer contact details listed.",
+            text: "File: agent_guideline.docx - Line 88: Default customer contact guidelines listed.",
             score: 0.612,
           },
         ]);
       }
-    }, 800);
+    }, 600);
   };
 
   // Spreadsheet Row Simulator
@@ -834,12 +821,12 @@ export default function FeaturePage({
           idx === prev.length - 1 ? { ...row, status: "WhatsApp Sent ✓" } : row,
         ),
       );
-    }, 1500);
+    }, 1200);
   };
 
   // API Call Simulator
   const simulateApiCall = () => {
-    setApiResponse("Fetching response from AutoWhatsApp Cloud API...");
+    setApiResponse("Fetching response from Heirview Cloud API...");
     setTimeout(() => {
       const responseObj = {
         status: "success",
@@ -850,55 +837,51 @@ export default function FeaturePage({
           template: "lead_welcome_v2",
           variables: {
             name: "Sarah Connor",
-            property: "Acme Heights 3 BHK",
+            property: "Grandview Palms 3 BHK",
           },
         },
         delivery_logs: {
           gateway: "meta_cloud_api",
-          latency_ms: 114,
+          latency_ms: 98,
         },
       };
       setApiResponse(JSON.stringify(responseObj, null, 2));
-    }, 1000);
+    }, 700);
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50 font-sans selection:bg-zinc-800 selection:text-white flex flex-col relative overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-sky-100 selection:text-sky-900 flex flex-col relative overflow-x-hidden">
       {/* Global Navbar */}
       <Navbar />
 
       {/* SECTION 1: Feature Hero */}
-      <section className="relative pt-20 pb-16 md:pt-28 md:pb-24 overflow-hidden border-b border-zinc-900 bg-zinc-950">
-        {/* Background glow overlay */}
-        <div
-          className={`absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-gradient-to-tr ${data.gradientFrom} ${data.gradientTo} rounded-full blur-[120px] opacity-10 pointer-events-none`}
-        />
+      <section className="relative pt-16 pb-16 md:pt-24 md:pb-20 overflow-hidden border-b border-slate-200 bg-white">
+        {/* Subtle Ambient Light Glow */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-gradient-to-b from-sky-100/60 via-blue-50/30 to-transparent rounded-full blur-3xl pointer-events-none" />
 
-        <div className="mx-auto max-w-5xl px-6 relative z-10 text-center space-y-6">
-          <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-xs font-semibold uppercase tracking-wider text-zinc-300`}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-zinc-400" />
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 relative z-10 text-center space-y-5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-semibold text-slate-700 shadow-2xs">
+            <Sparkles className="h-3.5 w-3.5 text-sky-600" />
             {data.badge}
           </div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-white leading-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
             {data.title}
           </h1>
-          <p className="text-sm md:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
             {data.subtitle}
           </p>
 
           <div className="flex flex-row justify-center gap-3 pt-2">
             <a
               href="mailto:deepakmardi22@gmail.com"
-              className="px-5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+              className="px-6 py-3 bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-1.5"
             >
               Contact Sales
               <ArrowRight className="h-3.5 w-3.5" />
             </a>
             <a
               href="#interactive-demo"
-              className="px-5 py-2.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 hover:text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center"
+              className="px-6 py-3 bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-xs sm:text-sm font-semibold rounded-xl transition-all shadow-xs flex items-center justify-center"
             >
               View Simulator
             </a>
@@ -907,23 +890,23 @@ export default function FeaturePage({
       </section>
 
       {/* SECTION 2: Technical KPI Cards */}
-      <section className="py-12 border-b border-zinc-900 bg-zinc-950/20">
-        <div className="mx-auto max-w-5xl px-6">
+      <section className="py-12 border-b border-slate-200 bg-slate-50">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {data.kpis.map((kpi, idx) => (
               <div
                 key={idx}
-                className="bg-zinc-900/20 border border-zinc-900 hover:border-zinc-800 p-6 rounded-xl transition-all duration-300 flex flex-col justify-between"
+                className="bg-white border border-slate-200 hover:border-slate-300 p-6 rounded-2xl transition-all shadow-xs hover:shadow-md flex flex-col justify-between"
               >
                 <div>
-                  <span className={`text-2xl font-bold text-white font-mono`}>
+                  <span className="text-2xl font-bold text-slate-900 font-mono">
                     {kpi.value}
                   </span>
-                  <h4 className="text-xs font-semibold text-zinc-300 mt-1.5">
+                  <h4 className="text-sm font-bold text-slate-900 mt-1.5">
                     {kpi.label}
                   </h4>
                 </div>
-                <p className="text-[10px] text-zinc-550 mt-2 leading-relaxed">
+                <p className="text-xs text-slate-500 mt-2 leading-relaxed">
                   {kpi.detail}
                 </p>
               </div>
@@ -935,39 +918,39 @@ export default function FeaturePage({
       {/* SECTION 3: Custom Interactive Sandbox */}
       <section
         id="interactive-demo"
-        className="py-20 border-b border-zinc-900 bg-zinc-950/40"
+        className="py-20 border-b border-slate-200 bg-white"
       >
-        <div className="mx-auto max-w-5xl px-6">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             {/* Visual description */}
             <div className="lg:col-span-5 space-y-5 text-left">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-700 bg-sky-100 border border-sky-200 px-3 py-1 rounded-full">
                 Live Simulator
               </span>
-              <h2 className="text-2xl font-semibold text-white tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                 Interact with the Engine in Real-Time
               </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
+              <p className="text-sm text-slate-600 leading-relaxed">
                 Test how this integration works under the hood. Input test
                 values or trigger mock actions to preview execution latency and
                 message flows.
               </p>
-              <div className="space-y-3 pt-2 text-[11px] text-zinc-450">
+              <div className="space-y-2.5 pt-2 text-xs text-slate-600">
                 <div className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-zinc-300 shrink-0" />
+                  <Check className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>Fully isolated sandbox instance.</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-zinc-300 shrink-0" />
+                  <Check className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>Interactive state dashboard updates instantly.</span>
                 </div>
               </div>
             </div>
 
-            {/* Live Interactive Sandbox Wrapper */}
-            <div className="lg:col-span-7 bg-zinc-900/40 border border-zinc-900 rounded-2xl p-6 shadow-2xl relative">
-              <div className="absolute top-4 right-4 flex items-center gap-1.5 px-2.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded-md text-[8px] font-semibold text-zinc-450 uppercase tracking-wider">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            {/* Live Interactive Sandbox Wrapper in Light Theme */}
+            <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-3xl p-6 shadow-lg relative">
+              <div className="absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-full text-[10px] font-bold text-slate-600 shadow-2xs">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 Live Demo Sandbox
               </div>
 
@@ -976,15 +959,16 @@ export default function FeaturePage({
               {/* 1. AI AGENT SIMULATOR */}
               {data.slug === "ai-agent" && (
                 <div className="space-y-4">
-                  <div className="h-56 bg-zinc-950 rounded-xl border border-zinc-850 p-4 flex flex-col justify-between overflow-hidden">
-                    <div className="space-y-3 overflow-y-auto flex-1 pr-1 text-[10px]">
-                      <div className="text-center text-[8px] text-zinc-650 bg-zinc-900 border border-zinc-850/60 py-0.5 rounded max-w-xs mx-auto">
-                        🤖 AI Session initialized with Listings database
+                  <div className="h-60 bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between overflow-hidden shadow-xs">
+                    <div className="space-y-3 overflow-y-auto flex-1 pr-1 text-xs">
+                      <div className="text-center text-[10px] text-slate-500 bg-slate-50 border border-slate-200 py-1 rounded-lg max-w-xs mx-auto">
+                        🤖 AI Session initialized with Property Inventory
                       </div>
                       {chatMessages.length === 0 && (
-                        <p className="text-zinc-550 text-center py-8">
-                          No messages. Ask about &apos;Acme Heights price&apos;
-                          or &apos;schedule a visit&apos;.
+                        <p className="text-slate-400 text-center py-8">
+                          No messages. Type a question below (e.g.
+                          &apos;Grandview Palms price&apos; or &apos;schedule a
+                          visit&apos;).
                         </p>
                       )}
                       {chatMessages.map((msg, i) => (
@@ -993,7 +977,11 @@ export default function FeaturePage({
                           className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
                         >
                           <div
-                            className={`rounded-lg px-2.5 py-1.5 max-w-[85%] leading-relaxed ${msg.sender === "user" ? "bg-zinc-800 text-white" : "bg-zinc-900 border border-zinc-800 text-zinc-300"}`}
+                            className={`rounded-2xl px-3.5 py-2 max-w-[85%] leading-relaxed ${
+                              msg.sender === "user"
+                                ? "bg-slate-900 text-white rounded-tr-sm"
+                                : "bg-[#d9fdd3] border border-[#c3f0bb] text-slate-900 rounded-tl-sm"
+                            }`}
                           >
                             {msg.text}
                           </div>
@@ -1001,8 +989,8 @@ export default function FeaturePage({
                       ))}
                       {isTyping && (
                         <div className="flex justify-start">
-                          <div className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-zinc-500 italic">
-                            AI is typing...
+                          <div className="bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-500 italic">
+                            AI is querying inventory...
                           </div>
                         </div>
                       )}
@@ -1016,12 +1004,12 @@ export default function FeaturePage({
                       type="text"
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
-                      placeholder="Type 'What is the price of Acme Heights 3 BHK?'"
-                      className="flex-1 bg-zinc-950 border border-zinc-850 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-zinc-700"
+                      placeholder="Type 'What is the price of 3 BHK?'"
+                      className="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500 shadow-2xs"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg flex items-center justify-center"
+                      className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-xl flex items-center justify-center shadow-xs"
                     >
                       Send
                     </button>
@@ -1038,37 +1026,37 @@ export default function FeaturePage({
                       value={vectorQuery}
                       onChange={(e) => setVectorQuery(e.target.value)}
                       placeholder="Search vector database (e.g. 'pricing details')"
-                      className="flex-1 bg-zinc-950 border border-zinc-850 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-zinc-700"
+                      className="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500 shadow-2xs"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg flex items-center"
+                      className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-xl flex items-center shadow-xs"
                     >
                       Query
                     </button>
                   </form>
 
-                  <div className="bg-zinc-950 border border-zinc-850 rounded-xl p-4 min-h-48 text-[10px] space-y-3 font-mono">
-                    <p className="text-zinc-500 border-b border-zinc-900 pb-1.5 flex justify-between uppercase text-[8px] font-bold">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 min-h-48 text-xs space-y-3 font-mono shadow-xs">
+                    <p className="text-slate-500 border-b border-slate-200 pb-2 flex justify-between uppercase text-[10px] font-bold">
                       <span>Vector Matches</span>
                       <span>Cosine Distance</span>
                     </p>
                     {vectorMatches.length === 0 ? (
-                      <p className="text-zinc-650 italic text-center py-10">
+                      <p className="text-slate-400 italic text-center py-10">
                         Submit a query above to calculate cosine distances
                         inside vector dimensions.
                       </p>
                     ) : (
-                      <div className="space-y-3">
+                      <div className="space-y-2.5">
                         {vectorMatches.map((match, i) => (
                           <div
                             key={i}
-                            className="flex justify-between items-start gap-4 hover:bg-zinc-900/60 p-1.5 rounded transition-colors"
+                            className="flex justify-between items-start gap-4 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-left"
                           >
-                            <span className="text-zinc-300 leading-relaxed text-left flex-1">
+                            <span className="text-slate-800 leading-relaxed flex-1 font-sans text-xs">
                               {match.text}
                             </span>
-                            <span className="text-violet-400 font-semibold shrink-0">
+                            <span className="text-sky-700 font-bold shrink-0">
                               {match.score.toFixed(3)}
                             </span>
                           </div>
@@ -1082,13 +1070,17 @@ export default function FeaturePage({
               {/* 3. SMART LEAD ROUTING SIMULATOR */}
               {data.slug === "lead-routing" && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-950 border border-zinc-850 rounded-xl p-4 text-[10px] space-y-4">
-                    <div className="flex justify-between items-center pb-2 border-b border-zinc-900">
-                      <span className="font-bold text-zinc-400 uppercase text-[8px] tracking-wide">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 text-xs space-y-4 shadow-xs">
+                    <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                      <span className="font-bold text-slate-500 uppercase text-[10px]">
                         Routing Orchestrator
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded text-[8px] font-bold uppercase ${routingState === "ai" ? "bg-violet-950 text-violet-300 border border-violet-900/60" : "bg-emerald-950 text-emerald-300 border border-emerald-900/60"}`}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          routingState === "ai"
+                            ? "bg-sky-100 text-sky-800 border border-sky-200"
+                            : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                        }`}
                       >
                         {routingState === "ai"
                           ? "🤖 Active AI Autoresponder"
@@ -1097,54 +1089,40 @@ export default function FeaturePage({
                     </div>
 
                     <div className="space-y-3">
-                      <div className="flex items-start gap-3 bg-zinc-900/60 p-2.5 rounded-lg border border-zinc-850/60">
-                        <div className="h-6 w-6 rounded-full bg-zinc-800 flex items-center justify-center font-bold text-xs shrink-0 text-zinc-300">
+                      <div className="flex items-start gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <div className="h-7 w-7 rounded-full bg-slate-200 flex items-center justify-center font-bold text-xs shrink-0 text-slate-700">
                           L
                         </div>
                         <div>
-                          <p className="font-semibold text-zinc-200 text-[9px]">
+                          <p className="font-bold text-slate-900 text-xs">
                             Incoming Lead: Rajesh Gupta (+91 98765-XXXXX)
                           </p>
-                          <p className="text-zinc-400 text-[9px] mt-0.5">
-                            Looking at: Prestige Greens • Budget: $250k •
+                          <p className="text-slate-500 text-xs mt-0.5">
+                            Looking at: Grandview Palms • Budget: $380k •
                             Location: Bangalore
                           </p>
                         </div>
                       </div>
 
                       {routingState === "ai" ? (
-                        <div className="bg-violet-950/20 border border-violet-900/30 rounded-lg p-3 text-zinc-300 space-y-1">
-                          <p className="font-bold text-violet-400 uppercase text-[8px]">
+                        <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-slate-800 space-y-1">
+                          <p className="font-bold text-sky-700 uppercase text-[10px]">
                             AI Pipeline Log
                           </p>
-                          <p className="italic">
-                            &quot;Hi Rajesh! Yes, Prestige Greens has 3 BHK
-                            available starting from $220,000...&quot;
+                          <p className="italic text-xs">
+                            &quot;Hi Rajesh! Yes, Grandview Palms has 3 BHK
+                            available starting from $380,000...&quot;
                           </p>
                         </div>
                       ) : (
-                        <div className="bg-emerald-950/20 border border-emerald-900/30 rounded-lg p-3 text-zinc-300 space-y-2">
-                          <p className="font-bold text-emerald-400 uppercase text-[8px]">
-                            Manual Console Log
+                        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-slate-800 space-y-2">
+                          <p className="font-bold text-emerald-700 uppercase text-[10px]">
+                            Manual Broker Console Log
                           </p>
-                          <p className="italic text-zinc-400">
+                          <p className="italic text-xs text-slate-600">
                             &quot;Broker Arjun has joined the chat. AI response
                             deactivated.&quot;
                           </p>
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              disabled
-                              placeholder="Agent typing disabled in demo..."
-                              className="flex-1 bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[9px] text-zinc-500"
-                            />
-                            <button
-                              disabled
-                              className="px-2.5 py-1 bg-zinc-800 text-zinc-500 rounded text-[9px] font-semibold"
-                            >
-                              Reply
-                            </button>
-                          </div>
                         </div>
                       )}
                     </div>
@@ -1153,13 +1131,21 @@ export default function FeaturePage({
                   <div className="flex justify-center gap-3">
                     <button
                       onClick={() => setRoutingState("ai")}
-                      className={`px-4 py-2 text-xs font-semibold rounded-lg border transition-all ${routingState === "ai" ? "bg-zinc-900 border-zinc-700 text-white" : "border-zinc-850 text-zinc-500 hover:text-zinc-350"}`}
+                      className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                        routingState === "ai"
+                          ? "bg-white border-slate-300 text-slate-900 shadow-xs"
+                          : "border-slate-200 text-slate-500 hover:text-slate-700"
+                      }`}
                     >
                       Reset to AI Auto
                     </button>
                     <button
                       onClick={() => setRoutingState("takeover")}
-                      className={`px-4 py-2 text-xs font-semibold rounded-lg border transition-all ${routingState === "takeover" ? "bg-emerald-950 border-emerald-800 text-emerald-300" : "bg-emerald-900/20 border-emerald-900/60 text-emerald-400 hover:bg-emerald-900/30"}`}
+                      className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                        routingState === "takeover"
+                          ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
+                          : "bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                      }`}
                     >
                       Trigger Human Takeover
                     </button>
@@ -1170,43 +1156,48 @@ export default function FeaturePage({
               {/* 4. GOOGLE SHEETS SYNC SIMULATOR */}
               {data.slug === "sheets-sync" && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-950 border border-zinc-850 rounded-xl overflow-hidden text-[10px]">
-                    <div className="bg-zinc-900/80 px-4 py-2 border-b border-zinc-850 flex justify-between items-center">
-                      <span className="font-bold text-zinc-400 text-[8px] uppercase tracking-wide">
+                  <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden text-xs shadow-xs">
+                    <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex justify-between items-center">
+                      <span className="font-bold text-slate-600 text-[10px] uppercase">
                         leads_google_sheet.csv
                       </span>
                       <button
                         onClick={simulateRowAddition}
-                        className="px-2 py-1 bg-zinc-850 border border-zinc-700 hover:bg-zinc-800 text-[8px] font-semibold rounded flex items-center gap-1 text-zinc-300"
+                        className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 text-slate-700 shadow-2xs"
                       >
-                        <Table className="h-2.5 w-2.5" />
+                        <Table className="h-3 w-3 text-sky-600" />
                         Simulate Append Row
                       </button>
                     </div>
                     <div className="p-2 overflow-x-auto">
-                      <table className="w-full text-left font-mono">
+                      <table className="w-full text-left font-mono text-xs">
                         <thead>
-                          <tr className="border-b border-zinc-900 text-zinc-500 text-[8px]">
-                            <th className="pb-1.5 pl-2">Name</th>
-                            <th className="pb-1.5">Phone</th>
-                            <th className="pb-1.5 pr-2">Sync Status</th>
+                          <tr className="border-b border-slate-200 text-slate-500 text-[10px]">
+                            <th className="pb-2 pl-2">Name</th>
+                            <th className="pb-2">Phone</th>
+                            <th className="pb-2 pr-2">Sync Status</th>
                           </tr>
                         </thead>
                         <tbody>
                           {sheetsRows.map((row, idx) => (
                             <tr
                               key={idx}
-                              className="border-b border-zinc-900/40 hover:bg-zinc-900/30"
+                              className="border-b border-slate-100 hover:bg-slate-50"
                             >
-                              <td className="py-2 pl-2 text-zinc-300 font-semibold">
+                              <td className="py-2 pl-2 text-slate-900 font-semibold font-sans">
                                 {row.name}
                               </td>
-                              <td className="py-2 text-zinc-400">
+                              <td className="py-2 text-slate-600">
                                 {row.phone}
                               </td>
                               <td className="py-2 pr-2">
                                 <span
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold ${row.status.includes("✓") || row.status === "Synced" ? "bg-emerald-950/60 text-emerald-400 border border-emerald-900/40" : "bg-amber-950/60 text-amber-400 border border-amber-900/40 animate-pulse"}`}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                    row.status.includes("✓") ||
+                                    row.status === "Synced"
+                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      : "bg-amber-50 text-amber-700 border border-amber-200 animate-pulse"
+                                  }`}
                                 >
                                   {row.status}
                                 </span>
@@ -1223,9 +1214,9 @@ export default function FeaturePage({
               {/* 5. CRM SYNC SIMULATOR */}
               {data.slug === "crm-sync" && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-950 border border-zinc-850 rounded-xl p-4 text-[10px] space-y-4">
-                    <div className="flex justify-between items-center pb-2 border-b border-zinc-900">
-                      <span className="font-bold text-zinc-400 text-[8px] uppercase tracking-wide">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 text-xs space-y-4 shadow-xs">
+                    <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                      <span className="font-bold text-slate-600 text-[10px] uppercase">
                         Sync Live Event Streams
                       </span>
                       <button
@@ -1238,7 +1229,7 @@ export default function FeaturePage({
                           };
                           setCrmLogs((prev) => [newEvent, ...prev]);
                         }}
-                        className="px-2 py-1 bg-zinc-850 border border-zinc-700 hover:bg-zinc-800 text-[8px] font-semibold text-zinc-300 rounded"
+                        className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700 rounded-lg shadow-2xs"
                       >
                         Simulate Lead Event
                       </button>
@@ -1248,16 +1239,18 @@ export default function FeaturePage({
                       {crmLogs.map((log, idx) => (
                         <div
                           key={idx}
-                          className="flex justify-between items-center gap-4 bg-zinc-900/40 p-2 border border-zinc-900 rounded"
+                          className="flex justify-between items-center gap-4 bg-slate-50 p-2.5 border border-slate-200 rounded-xl"
                         >
                           <div className="flex gap-2 items-center">
-                            <Clock className="h-3 w-3 text-zinc-550 shrink-0" />
-                            <span className="font-mono text-zinc-500 text-[9px]">
+                            <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span className="font-mono text-slate-500 text-[10px]">
                               {log.time}
                             </span>
-                            <span className="text-zinc-350">{log.event}</span>
+                            <span className="text-slate-800 text-xs font-medium">
+                              {log.event}
+                            </span>
                           </div>
-                          <span className="text-emerald-400 font-bold font-mono text-[8px] bg-emerald-950 px-1 py-0.5 border border-emerald-900/60 rounded">
+                          <span className="text-emerald-700 font-bold font-mono text-[10px] bg-emerald-50 px-2 py-0.5 border border-emerald-200 rounded-md">
                             {log.status}
                           </span>
                         </div>
@@ -1274,19 +1267,31 @@ export default function FeaturePage({
                     <div className="flex gap-1.5">
                       <button
                         onClick={() => setApiLang("curl")}
-                        className={`px-2.5 py-1 text-[9px] font-mono rounded ${apiLang === "curl" ? "bg-zinc-800 text-white" : "text-zinc-500 hover:text-zinc-350"}`}
+                        className={`px-3 py-1 text-xs font-mono rounded-lg ${
+                          apiLang === "curl"
+                            ? "bg-slate-900 text-white"
+                            : "bg-white border border-slate-200 text-slate-600"
+                        }`}
                       >
                         cURL
                       </button>
                       <button
                         onClick={() => setApiLang("js")}
-                        className={`px-2.5 py-1 text-[9px] font-mono rounded ${apiLang === "js" ? "bg-zinc-800 text-white" : "text-zinc-500 hover:text-zinc-350"}`}
+                        className={`px-3 py-1 text-xs font-mono rounded-lg ${
+                          apiLang === "js"
+                            ? "bg-slate-900 text-white"
+                            : "bg-white border border-slate-200 text-slate-600"
+                        }`}
                       >
                         Node.js
                       </button>
                       <button
                         onClick={() => setApiLang("python")}
-                        className={`px-2.5 py-1 text-[9px] font-mono rounded ${apiLang === "python" ? "bg-zinc-800 text-white" : "text-zinc-500 hover:text-zinc-350"}`}
+                        className={`px-3 py-1 text-xs font-mono rounded-lg ${
+                          apiLang === "python"
+                            ? "bg-slate-900 text-white"
+                            : "bg-white border border-slate-200 text-slate-600"
+                        }`}
                       >
                         Python
                       </button>
@@ -1294,17 +1299,17 @@ export default function FeaturePage({
 
                     <button
                       onClick={simulateApiCall}
-                      className="px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-[9px] font-semibold rounded flex items-center gap-1"
+                      className="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-xs"
                     >
-                      <Play className="h-2.5 w-2.5" />
+                      <Play className="h-3 w-3" />
                       Send Request
                     </button>
                   </div>
 
-                  <div className="bg-zinc-950 border border-zinc-850 rounded-xl p-4 font-mono text-[10px] space-y-4">
-                    <div className="text-zinc-400 whitespace-pre overflow-x-auto text-left leading-relaxed">
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 font-mono text-xs space-y-4 shadow-sm">
+                    <div className="text-slate-300 whitespace-pre overflow-x-auto text-left leading-relaxed">
                       {apiLang === "curl" &&
-                        `curl -X POST "https://api.autowhatsapp.com/v1/messages" \\
+                        `curl -X POST "https://api.Heirview.com/v1/messages" \\
   -H "Authorization: Bearer aw_live_key_..." \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -1313,7 +1318,7 @@ export default function FeaturePage({
     "params": { "name": "Sarah Connor" }
   }'`}
                       {apiLang === "js" &&
-                        `fetch("https://api.autowhatsapp.com/v1/messages", {
+                        `fetch("https://api.Heirview.com/v1/messages", {
   method: "POST",
   headers: {
     "Authorization": "Bearer aw_live_key_...",
@@ -1330,7 +1335,7 @@ export default function FeaturePage({
                       {apiLang === "python" &&
                         `import requests
 
-url = "https://api.autowhatsapp.com/v1/messages"
+url = "https://api.Heirview.com/v1/messages"
 headers = {
     "Authorization": "Bearer aw_live_key_...",
     "Content-Type": "application/json"
@@ -1345,12 +1350,12 @@ response = requests.post(url, json=payload, headers=headers)
 print(response.json())`}
                     </div>
 
-                    <div className="border-t border-zinc-900 pt-3">
-                      <p className="text-[8px] font-bold uppercase tracking-wider text-zinc-550 mb-1.5 flex items-center gap-1">
-                        <Terminal className="h-3 w-3" />
+                    <div className="border-t border-slate-800 pt-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                        <Terminal className="h-3 w-3 text-sky-400" />
                         API Response Payload Console
                       </p>
-                      <pre className="text-emerald-400 whitespace-pre overflow-x-auto text-[9px] leading-relaxed text-left min-h-24 bg-zinc-900/50 p-2.5 rounded border border-zinc-900">
+                      <pre className="text-emerald-400 whitespace-pre overflow-x-auto text-xs leading-relaxed text-left min-h-20 bg-slate-950 p-3 rounded-xl border border-slate-800">
                         {apiResponse ||
                           "Click 'Send Request' to trigger a mock API post request."}
                       </pre>
@@ -1364,16 +1369,16 @@ print(response.json())`}
       </section>
 
       {/* SECTION 4: Deep-Dive Capabilities Grid */}
-      <section className="py-20 border-b border-zinc-900 bg-zinc-950">
-        <div className="mx-auto max-w-5xl px-6">
+      <section className="py-20 border-b border-slate-200 bg-slate-50">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="text-left space-y-3 max-w-2xl mb-12">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-sky-700 bg-sky-100 border border-sky-200 px-3 py-1 rounded-full">
               Core Architecture
             </span>
-            <h2 className="text-2xl font-semibold text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Engineered for High-Converting Lead Operations
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               Every detail is optimized to ensure maximum reply accuracy, high
               deliverability rates, and seamless broker oversight.
             </p>
@@ -1383,15 +1388,15 @@ print(response.json())`}
             {data.detailedFeatures.map((feat, idx) => (
               <div
                 key={idx}
-                className="bg-zinc-900/20 border border-zinc-900 hover:border-zinc-850 p-5 rounded-xl transition-all duration-300 space-y-2.5"
+                className="bg-white border border-slate-200 hover:border-slate-300 p-6 rounded-2xl transition-all shadow-xs hover:shadow-md space-y-2.5"
               >
-                <div className="h-7 w-7 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300 font-bold text-xs">
+                <div className="h-8 w-8 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-700 font-bold text-xs">
                   {idx + 1}
                 </div>
-                <h3 className="text-xs font-semibold text-white uppercase tracking-wider">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
                   {feat.title}
                 </h3>
-                <p className="text-xs text-zinc-450 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   {feat.description}
                 </p>
               </div>
@@ -1401,18 +1406,18 @@ print(response.json())`}
       </section>
 
       {/* SECTION 5: Core Engine Workflow / Setup Guide */}
-      <section className="py-20 border-b border-zinc-900 bg-zinc-950/20">
-        <div className="mx-auto max-w-5xl px-6">
+      <section className="py-20 border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="text-center space-y-3 max-w-2xl mx-auto mb-16">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-sky-700 bg-sky-100 border border-sky-200 px-3 py-1 rounded-full">
               Setup Pipeline
             </span>
-            <h2 className="text-2xl font-semibold text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Get Up and Running in 3 Steps
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               Deploy this {data.title.toLowerCase()} flow without complex script
-              writing or API negotiations.
+              writing or engineering overhead.
             </p>
           </div>
 
@@ -1420,17 +1425,17 @@ print(response.json())`}
             {data.steps.map((step, idx) => (
               <div
                 key={idx}
-                className="relative space-y-4 text-center md:text-left"
+                className="relative space-y-3 text-center md:text-left bg-slate-50 border border-slate-200 p-6 rounded-2xl shadow-xs"
               >
                 <div className="flex flex-col md:flex-row items-center gap-3">
-                  <div className="h-8 w-8 rounded-full bg-zinc-100 text-zinc-950 font-mono font-bold text-xs flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-sky-600 text-white font-mono font-bold text-xs flex items-center justify-center">
                     0{idx + 1}
                   </div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
                     {step.title}
                   </h3>
                 </div>
-                <p className="text-xs text-zinc-450 leading-relaxed pl-0 md:pl-11">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   {step.description}
                 </p>
               </div>
@@ -1440,30 +1445,30 @@ print(response.json())`}
       </section>
 
       {/* SECTION 6: Detailed Use Case / Case Study */}
-      <section className="py-20 border-b border-zinc-900 bg-zinc-950/40">
-        <div className="mx-auto max-w-5xl px-6">
-          <div className="bg-zinc-900/35 border border-zinc-900 hover:border-zinc-850 p-8 md:p-12 rounded-2xl transition-all duration-300">
+      <section className="py-20 border-b border-slate-200 bg-slate-50">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <div className="bg-white border border-slate-200 rounded-3xl p-8 md:p-12 shadow-md">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Stat block */}
               <div className="lg:col-span-4 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-violet-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full border border-sky-100">
                   Featured Case Study
                 </span>
-                <p className="text-3xl font-bold text-white font-mono leading-none tracking-tight">
+                <p className="text-3xl font-bold text-slate-900 font-mono leading-none tracking-tight pt-2">
                   {data.caseStudy.metric}
                 </p>
-                <p className="text-xs font-semibold text-zinc-450 uppercase tracking-wider mt-1.5">
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-1.5">
                   Client: {data.caseStudy.client}
                 </p>
               </div>
 
               {/* Detail block */}
-              <div className="lg:col-span-8 space-y-4 border-l border-zinc-900 pl-0 lg:pl-8">
-                <p className="text-xs sm:text-sm text-zinc-350 leading-relaxed italic">
+              <div className="lg:col-span-8 space-y-4 border-l border-slate-200 pl-0 lg:pl-8">
+                <p className="text-sm text-slate-700 leading-relaxed italic">
                   &quot;{data.caseStudy.description}&quot;
                 </p>
-                <p className="text-xs text-zinc-450 leading-relaxed font-medium">
-                  <strong className="text-zinc-200 uppercase text-[9px] tracking-wide block mb-1">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  <strong className="text-slate-900 uppercase text-[10px] tracking-wide block mb-1 font-bold">
                     Business Outcome:
                   </strong>
                   {data.caseStudy.outcome}
@@ -1475,31 +1480,31 @@ print(response.json())`}
       </section>
 
       {/* SECTION 7: FAQ Accordion */}
-      <section className="py-20 border-b border-zinc-900 bg-zinc-950">
-        <div className="mx-auto max-w-3xl px-6">
+      <section className="py-20 border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="text-center space-y-3 max-w-2xl mx-auto mb-16">
-            <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400">
-              <HelpCircle className="h-4 w-4" />
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-sky-600">
+              <HelpCircle className="h-5 w-5" />
             </div>
-            <h2 className="text-2xl font-semibold text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Frequently Asked Questions
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               Find technical details regarding the {data.title.toLowerCase()}{" "}
               setup.
             </p>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {data.faqs.map((faq, idx) => (
               <div
                 key={idx}
-                className="bg-zinc-900/10 border border-zinc-900 hover:border-zinc-850 p-5 rounded-xl transition-colors duration-200"
+                className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs"
               >
-                <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider leading-relaxed">
+                <h4 className="text-sm font-bold text-slate-900 leading-relaxed">
                   {faq.q}
                 </h4>
-                <p className="text-xs text-zinc-400 mt-2.5 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed">
                   {faq.a}
                 </p>
               </div>
@@ -1509,36 +1514,24 @@ print(response.json())`}
       </section>
 
       {/* SECTION 8: Feature CTA Panel */}
-      <section className="py-24 bg-zinc-950 relative overflow-hidden">
-        {/* Glow overlay */}
-        <div
-          className={`absolute bottom-0 right-1/4 w-[400px] h-[250px] bg-gradient-to-br ${data.gradientFrom} ${data.gradientTo} rounded-full blur-[100px] opacity-10 pointer-events-none`}
-        />
-
-        <div className="mx-auto max-w-4xl px-6 relative z-10">
-          <div className="bg-zinc-900/40 border border-zinc-900 rounded-3xl p-8 md:p-12 text-center space-y-6 hover:border-zinc-800 transition-colors">
-            <h2 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
+      <section className="py-24 bg-gradient-to-b from-sky-50 via-white to-slate-50 relative overflow-hidden">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 relative z-10">
+          <div className="bg-white border border-slate-200 rounded-3xl p-8 md:p-12 text-center space-y-6 shadow-lg">
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
               Start Automating with {data.title} Today
             </h2>
-            <p className="text-xs text-zinc-400 max-w-xl mx-auto leading-relaxed">
+            <p className="text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
               Experience the power of real estate RAG databases synced
-              dynamically to WhatsApp channels. Contact sales to start on the
-              developer tier for free.
+              dynamically to WhatsApp channels. Contact sales for direct setup.
             </p>
             <div className="flex flex-row justify-center gap-3 pt-2">
               <a
                 href="mailto:deepakmardi22@gmail.com"
-                className="px-5 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-6 py-3.5 bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-1.5"
               >
                 Contact Sales
                 <ArrowRight className="h-3.5 w-3.5" />
               </a>
-              <Link
-                href="/login?signup=true"
-                className="px-5 py-2.5 bg-zinc-900 border border-zinc-850 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold rounded-lg transition-colors text-center flex items-center justify-center"
-              >
-                Create Free Workspace
-              </Link>
             </div>
           </div>
         </div>

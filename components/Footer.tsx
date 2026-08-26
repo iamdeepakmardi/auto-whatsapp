@@ -5,19 +5,19 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-zinc-900 bg-zinc-950 text-zinc-400 text-xs py-16">
+    <footer className="border-t border-slate-200 bg-slate-900 text-slate-400 text-xs py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-8 md:gap-4 pb-12 border-b border-zinc-900">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-8 md:gap-6 pb-12 border-b border-slate-800">
           {/* Column 1: Capabilities */}
           <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-200 mb-4">
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-white mb-4">
               Capabilities
             </h4>
             <ul className="space-y-2.5">
               <li>
                 <Link
                   href="/features/ai-agent"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   AI Conversational Agent
                 </Link>
@@ -25,7 +25,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/features/knowledge-base"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   RAG Knowledge Base
                 </Link>
@@ -33,17 +33,17 @@ export default function Footer() {
               <li>
                 <Link
                   href="/features/lead-routing"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Smart Lead Routing
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/#features"
-                  className="hover:text-zinc-200 transition-colors"
+                  href="/#simulator"
+                  className="hover:text-white transition-colors"
                 >
-                  Live Overrides
+                  Live Broker Takeover
                 </Link>
               </li>
             </ul>
@@ -51,14 +51,14 @@ export default function Footer() {
 
           {/* Column 2: Integrations */}
           <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-200 mb-4">
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-white mb-4">
               Integrations
             </h4>
             <ul className="space-y-2.5">
               <li>
                 <Link
                   href="/features/sheets-sync"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Google Sheets Sync
                 </Link>
@@ -66,7 +66,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/features/crm-sync"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Multi-Channel CRM Sync
                 </Link>
@@ -74,32 +74,32 @@ export default function Footer() {
               <li>
                 <Link
                   href="/features/developer-api"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Developer API & Webhooks
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/#integrations"
-                  className="hover:text-zinc-200 transition-colors"
+                  href="/#features"
+                  className="hover:text-white transition-colors"
                 >
-                  Custom Connectors
+                  Google Calendar OAuth
                 </Link>
               </li>
             </ul>
           </div>
 
           {/* Column 3: Resources */}
-          <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-200 mb-4">
+          {/* <div>
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-white mb-4">
               Resources
             </h4>
             <ul className="space-y-2.5">
               <li>
                 <Link
                   href="/docs"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Documentation
                 </Link>
@@ -107,50 +107,40 @@ export default function Footer() {
               <li>
                 <Link
                   href="/docs/api"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   API Reference
                 </Link>
               </li>
               <li>
-                <a
-                  href="https://status.autowhatsapp.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-zinc-200 transition-colors"
+                <Link
+                  href="/#faq"
+                  className="hover:text-white transition-colors"
                 >
-                  System Status
-                </a>
+                  Knowledge Base FAQs
+                </Link>
               </li>
               <li>
                 <Link
                   href="/security"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
-                  Security Portal
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/changelog"
-                  className="hover:text-zinc-200 transition-colors"
-                >
-                  Changelog
+                  Security & Compliance
                 </Link>
               </li>
             </ul>
-          </div>
+          </div> */}
 
           {/* Column 4: Company */}
-          <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-200 mb-4">
+          {/* <div>
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-white mb-4">
               Company
             </h4>
             <ul className="space-y-2.5">
               <li>
                 <Link
                   href="/about"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   About Us
                 </Link>
@@ -158,7 +148,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/careers"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Careers
                 </Link>
@@ -166,7 +156,7 @@ export default function Footer() {
               <li>
                 <a
                   href="mailto:deepakmardi22@gmail.com"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Contact Sales
                 </a>
@@ -174,99 +164,63 @@ export default function Footer() {
               <li>
                 <Link
                   href="/privacy"
-                  className="hover:text-zinc-200 transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   Privacy Policy
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/terms"
-                  className="hover:text-zinc-200 transition-colors"
-                >
-                  Terms of Service
-                </Link>
-              </li>
             </ul>
-          </div>
+          </div> */}
 
           {/* Column 5: Connect */}
           <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-200 mb-4">
-              Connect
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-white mb-4">
+              Meta Protocol
             </h4>
-            <ul className="space-y-2.5">
-              <li>
-                <a
-                  href="https://github.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-zinc-200 transition-colors"
-                >
-                  GitHub
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://twitter.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-zinc-200 transition-colors"
-                >
-                  Twitter / X
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://linkedin.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-zinc-200 transition-colors"
-                >
-                  LinkedIn
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://discord.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-zinc-200 transition-colors"
-                >
-                  Discord Community
-                </a>
-              </li>
-            </ul>
+            <div className="space-y-3">
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Official Meta WhatsApp Cloud API Provider. 100% SLA uptime &
+                enterprise data security.
+              </p>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-[10px] text-emerald-400 border border-slate-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Cloud API Systems Operational
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Footer Bottom */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] text-zinc-500 font-medium">
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-center font-bold text-[10px] text-zinc-200">
-              AW
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-medium">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 rounded-xl bg-slate-800 border border-slate-700 p-1 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-transparent.png"
+                alt="Heirview Logo"
+                className="h-full w-full object-contain"
+              />
             </div>
-            <span>© {currentYear} AutoWhatsApp Inc. All rights reserved.</span>
+            <span className="font-semibold text-white">Heirview</span>
+            <span className="text-slate-600">|</span>
+            <span>© {currentYear} Heirview Inc. All rights reserved.</span>
           </div>
 
           <div className="flex gap-4">
             <Link
               href="/privacy"
-              className="hover:text-zinc-400 transition-colors"
+              className="hover:text-white transition-colors"
             >
-              Privacy
+              Privacy Policy
             </Link>
             <span>•</span>
-            <Link
-              href="/terms"
-              className="hover:text-zinc-400 transition-colors"
-            >
-              Terms
+            <Link href="/terms" className="hover:text-white transition-colors">
+              Terms of Service
             </Link>
             <span>•</span>
             <Link
               href="/security"
-              className="hover:text-zinc-400 transition-colors"
+              className="hover:text-white transition-colors"
             >
               Security
             </Link>

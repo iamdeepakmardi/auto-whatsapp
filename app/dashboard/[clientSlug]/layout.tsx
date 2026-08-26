@@ -302,7 +302,7 @@ export default function DashboardLayout({
               <div className="flex items-center gap-2">
                 <Sparkles className="h-3.5 w-3.5 text-blue-600 animate-pulse" />
                 <span className="text-[11px] font-semibold text-slate-700">
-                  Auto WhatsApp AI
+                  Heirview
                 </span>
               </div>
               {isDeactivated || isExpired ? (

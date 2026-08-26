@@ -1,4 +1,4 @@
-# AutoWhatsApp — Checklist & Roadmap
+# Heirview — Checklist & Roadmap
 
 > Real Estate WhatsApp AI Automation platform (`auto-whatsapp`).
 > Tracks core fixes and Cloudflare Edge Infrastructure evolution.

@@ -1,6 +1,6 @@
-# AutoWhatsApp — Production Roadmap & Feature Implementation Plan
+# Heirview — Production Roadmap & Feature Implementation Plan
 
-This document outlines the complete architectural roadmap and implementation details for AutoWhatsApp, transforming it into an enterprise-grade AI WhatsApp Sales & CRM platform.
+This document outlines the complete architectural roadmap and implementation details for Heirview, transforming it into an enterprise-grade AI WhatsApp Sales & CRM platform.
 
 ---
 
