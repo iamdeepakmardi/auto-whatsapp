@@ -4,6 +4,7 @@ import { checkLeadQuota } from "@/lib/quotas";
 import { LeadStatus, ConversationStatus } from "@prisma/client";
 import Papa from "papaparse";
 import { verifySession } from "@/lib/auth";
+import { normalizePhoneNumber } from "@/lib/phone";
 
 export async function POST(
   request: NextRequest,
@@ -140,9 +141,9 @@ export async function POST(
           [];
 
         for (const row of mappedLeads) {
-          // Normalize phone
-          const normalizedPhone = "+" + row.phone.replace(/\D/g, "");
-          if (normalizedPhone.length < 7) {
+          // Normalize phone using client country code
+          const normalizedPhone = normalizePhoneNumber(row.phone);
+          if (normalizedPhone.length < 8) {
             skipped++;
             continue;
           }
@@ -233,6 +234,6 @@ export async function POST(
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: message }, { status: 550 });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

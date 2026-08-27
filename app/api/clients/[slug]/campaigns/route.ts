@@ -151,42 +151,46 @@ export async function POST(
     let sentCount = 0;
     let failedCount = 0;
 
-    for (const lead of leads) {
-      try {
-        // Find or create a conversation for this lead
-        let conversation = lead.conversation;
-        if (!conversation) {
-          conversation = await prisma.conversation.create({
-            data: {
-              clientId: client.id,
-              leadId: lead.id,
-            },
-          });
-        }
+    // Process leads in concurrent chunks of 20 to avoid execution timeouts on large lists
+    const chunkSize = 20;
+    for (let i = 0; i < leads.length; i += chunkSize) {
+      const chunk = leads.slice(i, i + chunkSize);
+      await Promise.all(
+        chunk.map(async (lead) => {
+          try {
+            let conversation = lead.conversation;
+            if (!conversation) {
+              conversation = await prisma.conversation.create({
+                data: {
+                  clientId: client.id,
+                  leadId: lead.id,
+                },
+              });
+            }
 
-        // Save the outbound message to DB
-        const msg = await prisma.message.create({
-          data: {
-            conversationId: conversation.id,
-            direction: MessageDirection.OUT,
-            sender: MessageSender.SYSTEM,
-            body: message.trim(),
-          },
-        });
+            const msg = await prisma.message.create({
+              data: {
+                conversationId: conversation.id,
+                direction: MessageDirection.OUT,
+                sender: MessageSender.SYSTEM,
+                body: message.trim(),
+              },
+            });
 
-        // Queue delivery via WhatsApp Cloud API
-        await queueOutboundMessage(
-          client.id,
-          lead.phone,
-          message.trim(),
-          msg.id,
-        );
+            await queueOutboundMessage(
+              client.id,
+              lead.phone,
+              message.trim(),
+              msg.id,
+            );
 
-        sentCount++;
-      } catch (leadErr) {
-        console.error(`[Campaign] Failed to queue message for lead ${lead.id}:`, leadErr);
-        failedCount++;
-      }
+            sentCount++;
+          } catch (leadErr) {
+            console.error(`[Campaign] Failed to queue message for lead ${lead.id}:`, leadErr);
+            failedCount++;
+          }
+        }),
+      );
     }
 
     // Update campaign with final send counts

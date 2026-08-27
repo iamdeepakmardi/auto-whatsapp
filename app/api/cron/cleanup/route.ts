@@ -4,9 +4,15 @@ import { prisma } from "@/lib/db";
 
 export async function POST(request: NextRequest) {
   try {
-    const cronSecret = request.headers.get("x-cron-secret");
+    const xCronSecret = request.headers.get("x-cron-secret");
+    const authHeader = request.headers.get("authorization");
+    const cronSecret = process.env.CRON_SECRET;
 
-    if (!cronSecret || cronSecret !== process.env.CRON_SECRET) {
+    const isAuthorized =
+      (cronSecret && xCronSecret === cronSecret) ||
+      (cronSecret && authHeader === `Bearer ${cronSecret}`);
+
+    if (!isAuthorized) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

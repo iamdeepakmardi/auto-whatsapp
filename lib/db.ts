@@ -90,19 +90,14 @@ function createPrismaClient(): PrismaClient {
   });
 }
 
-// Singleton only in Node.js — Workers must not cache across invocations.
-let _nodeInstance: PrismaClient | null = null;
+// Cached Prisma client instance across property accesses
+let _clientInstance: PrismaClient | null = null;
 
 export function getPrisma(): PrismaClient {
-  if (isCloudflareRuntime()) {
-    // CF Workers: always fresh — no shared state between isolated invocations
-    return createPrismaClient();
+  if (!_clientInstance) {
+    _clientInstance = createPrismaClient();
   }
-  // Node.js dev: reuse singleton for connection efficiency
-  if (!_nodeInstance) {
-    _nodeInstance = createPrismaClient();
-  }
-  return _nodeInstance;
+  return _clientInstance;
 }
 
 export const prisma = new Proxy({} as PrismaClient, {

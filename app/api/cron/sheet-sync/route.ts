@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { checkLeadQuota } from "@/lib/quotas";
 import { LeadStatus, ConversationStatus } from "@prisma/client";
 import Papa from "papaparse";
+import { normalizePhoneNumber } from "@/lib/phone";
 
 /**
  * GET/POST: Automated background cron worker to sync Google Sheets across all active clients.
@@ -161,8 +162,8 @@ async function handleSync(request: NextRequest) {
             }> = [];
 
             for (const row of mappedLeads) {
-              const normalizedPhone = "+" + row.phone.replace(/\D/g, "");
-              if (normalizedPhone.length < 7) {
+              const normalizedPhone = normalizePhoneNumber(row.phone);
+              if (normalizedPhone.length < 8) {
                 skipped++;
                 continue;
               }

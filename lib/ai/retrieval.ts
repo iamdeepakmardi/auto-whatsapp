@@ -132,30 +132,17 @@ export async function retrieveRelevantContext(
     // 1. Check if query or lead notes specifically points to a property
     let currentPinnedPropertyId = activePropertyId || null;
 
-    // Fetch all client property titles & IDs for quick lookup (cached / low overhead)
-    const allProperties = await prisma.knowledgeBaseDoc.findMany({
+    // Fetch all client property titles & codes for quick lookup (minimal columns for low memory overhead)
+    const allPropertiesSummary = await prisma.knowledgeBaseDoc.findMany({
       where: { clientId },
       select: {
         id: true,
         propertyCode: true,
         title: true,
-        content: true,
-        propertyType: true,
-        location: true,
-        city: true,
-        bhk: true,
-        carpetAreaSqFt: true,
-        reraId: true,
-        priceDisplay: true,
-        priceMin: true,
-        priceMax: true,
-        status: true,
-        imageUrls: true,
-        videoUrls: true,
       },
     });
 
-    if (allProperties.length === 0) {
+    if (allPropertiesSummary.length === 0) {
       return {
         context: "No properties currently listed in the catalog.",
         matchedDocIds: [],
@@ -169,7 +156,7 @@ export async function retrieveRelevantContext(
     const lowerNotes = (leadNotes || "").toLowerCase();
 
     // Priority 1: Exact Property Code Match in Query or Lead Notes
-    for (const prop of allProperties) {
+    for (const prop of allPropertiesSummary) {
       if (prop.propertyCode) {
         const pCode = prop.propertyCode.toLowerCase();
         if (lowerQuery.includes(pCode) || lowerNotes.includes(pCode)) {
@@ -181,7 +168,7 @@ export async function retrieveRelevantContext(
     }
 
     // Priority 2: Keyword & Core Title Match (Overrides previous pinned property if user asks about a specific new one)
-    for (const prop of allProperties) {
+    for (const prop of allPropertiesSummary) {
       const cleanTitle = prop.title.replace(/^the\s+/i, "").trim().toLowerCase();
       const mainPart = cleanTitle.split(/[-–—(\/,|]/)[0].trim();
       const words = mainPart.split(/\s+/).filter((w) => w.length > 2);
@@ -220,7 +207,9 @@ export async function retrieveRelevantContext(
 
     // 3. Case A: Active Property Pinned & Lead is asking follow-up on that property
     if (currentPinnedPropertyId && !isExplicitUnpinning) {
-      const pinnedDoc = allProperties.find((p) => p.id === currentPinnedPropertyId);
+      const pinnedDoc = await prisma.knowledgeBaseDoc.findUnique({
+        where: { id: currentPinnedPropertyId },
+      });
 
       if (pinnedDoc) {
         console.log(`🎯 [Hybrid RAG] Deep-Dive Mode on Pinned Property: "${pinnedDoc.title}"`);
@@ -261,13 +250,45 @@ export async function retrieveRelevantContext(
       }
     }
 
-    // 4. Case B: Hybrid SQL + Vector Search (Discovery Mode across 100s of listings)
+    // 4. Case B: Hybrid SQL + Vector Search (Discovery Mode across listings)
     // Compute query embedding
     const queryVector = await getEmbedding(queryText);
     const vectorString = `[${queryVector.join(",")}]`;
 
-    // Query top matches with pgvector similarity
-    const rawResults = await prisma.$queryRawUnsafe<RetrievalResult[]>(
+    // Dynamically construct SQL WHERE conditions from extracted real-estate filters
+    const conditions: string[] = ['"clientId" = $2', 'embedding IS NOT NULL'];
+    const sqlParams: unknown[] = [vectorString, clientId];
+    let paramIdx = 3;
+
+    if (filters.propertyType) {
+      conditions.push(`"propertyType" = $${paramIdx}`);
+      sqlParams.push(filters.propertyType);
+      paramIdx++;
+    }
+
+    if (filters.bhk) {
+      conditions.push(`$${paramIdx} = ANY(bhk)`);
+      sqlParams.push(filters.bhk);
+      paramIdx++;
+    }
+
+    if (filters.maxPrice) {
+      conditions.push(`("priceMin" IS NULL OR "priceMin" <= $${paramIdx})`);
+      sqlParams.push(filters.maxPrice);
+      paramIdx++;
+    }
+
+    if (filters.minPrice) {
+      conditions.push(`("priceMax" IS NULL OR "priceMax" >= $${paramIdx})`);
+      sqlParams.push(filters.minPrice);
+      paramIdx++;
+    }
+
+    const limitParamIdx = paramIdx;
+    sqlParams.push(limit);
+
+    // Query top matches with pgvector similarity and applied filters
+    let rawResults = await prisma.$queryRawUnsafe<RetrievalResult[]>(
       `
       SELECT 
         id, 
@@ -286,14 +307,44 @@ export async function retrieveRelevantContext(
         "videoUrls",
         1 - (embedding <=> $1::vector) AS similarity 
       FROM knowledge_base_docs 
-      WHERE "clientId" = $2 AND embedding IS NOT NULL
+      WHERE ${conditions.join(" AND ")}
       ORDER BY embedding <=> $1::vector 
-      LIMIT $3;
+      LIMIT $${limitParamIdx};
       `,
-      vectorString,
-      clientId,
-      limit,
+      ...sqlParams,
     );
+
+    // Fall back to relaxed vector search across all properties if strict filters returned 0 matches
+    if (rawResults.length === 0 && conditions.length > 2) {
+      console.log(`ℹ️ [Hybrid RAG] Filtered search returned 0 matches. Falling back to relaxed vector query.`);
+      rawResults = await prisma.$queryRawUnsafe<RetrievalResult[]>(
+        `
+        SELECT 
+          id, 
+          title, 
+          content, 
+          "propertyType",
+          location,
+          city,
+          bhk,
+          "priceMin",
+          "priceMax",
+          "priceDisplay",
+          status,
+          metadata,
+          "imageUrls",
+          "videoUrls",
+          1 - (embedding <=> $1::vector) AS similarity 
+        FROM knowledge_base_docs 
+        WHERE "clientId" = $2 AND embedding IS NOT NULL
+        ORDER BY embedding <=> $1::vector 
+        LIMIT $3;
+        `,
+        vectorString,
+        clientId,
+        limit,
+      );
+    }
 
     console.log(`🔍 [Hybrid RAG] Retrieved ${rawResults.length} matching properties.`);
 

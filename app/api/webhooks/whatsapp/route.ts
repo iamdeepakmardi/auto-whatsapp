@@ -16,6 +16,19 @@ import {
   transcribeAudio,
   saveInboundMediaToStorage,
 } from "@/lib/whatsapp/media";
+import crypto from "crypto";
+
+/**
+ * Constant-time string equality comparison to prevent timing attacks on HMAC signatures.
+ */
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 /**
  * Compute HMAC-SHA256 using the Web Crypto API (Cloudflare-edge safe).
@@ -125,14 +138,16 @@ export async function POST(request: NextRequest) {
     const expectedHex = await computeHmacSha256(decryptedWebhookSecret, rawBody);
     const expectedSignature = `sha256=${expectedHex}`;
 
-    if (signature !== expectedSignature) {
+    const isClientSecretValid = timingSafeEqualStr(signature, expectedSignature);
+
+    if (!isClientSecretValid) {
       // Fallback: Verify against the global Meta App Secret (if configured)
       const metaAppSecret = process.env.META_APP_SECRET;
       let metaSecretValid = false;
 
       if (metaAppSecret) {
         const metaHex = await computeHmacSha256(metaAppSecret, rawBody);
-        metaSecretValid = signature === `sha256=${metaHex}`;
+        metaSecretValid = timingSafeEqualStr(signature, `sha256=${metaHex}`);
       }
 
       if (metaSecretValid) {
@@ -526,6 +541,11 @@ export async function POST(request: NextRequest) {
         null,
         starterButtons,
       );
+
+      // Return immediately so new lead receives the welcoming onboarding experience
+      // without concurrent AI reply race conditions.
+      console.log(`ℹ️ Initial greeting sent to new lead ${result.lead.phone}. Awaiting user reply.`);
+      return NextResponse.json({ ok: true });
     }
 
     // Intercept slot booking click

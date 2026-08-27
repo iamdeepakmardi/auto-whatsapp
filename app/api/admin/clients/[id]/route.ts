@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySuperAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { edgeCache, cachedJsonResponse } from "@/lib/cache";
+import { encrypt, decrypt } from "@/lib/crypto";
+import crypto from "crypto";
 
 // GET: Fetch client details
 export async function GET(
@@ -47,6 +49,13 @@ export async function GET(
 
     if (!client) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
+    }
+
+    if (client.whatsAppConfig) {
+      client.whatsAppConfig.webhookSecret = decrypt(
+        client.whatsAppConfig.webhookSecret,
+      );
+      client.whatsAppConfig.accessToken = ""; // Mask for security
     }
 
     return cachedJsonResponse(
@@ -141,28 +150,46 @@ export async function PUT(
         calendarEnabled,
         aiModel,
         aiSystemPrompt,
-        whatsAppConfig: whatsAppConfig
-          ? {
-              upsert: {
-                create: {
-                  phoneNumberId: whatsAppConfig.phoneNumberId || "",
-                  wabaId: whatsAppConfig.wabaId || "",
-                  accessToken: whatsAppConfig.accessToken || "",
-                  webhookSecret: whatsAppConfig.webhookSecret || "",
-                  displayPhone: whatsAppConfig.displayPhone || "",
-                },
-                update: {
-                  phoneNumberId: whatsAppConfig.phoneNumberId || "",
-                  wabaId: whatsAppConfig.wabaId || "",
-                  accessToken: whatsAppConfig.accessToken || "",
-                  webhookSecret: whatsAppConfig.webhookSecret || "",
-                  displayPhone: whatsAppConfig.displayPhone || "",
-                },
-              },
-            }
-          : undefined,
       },
     });
+
+    if (whatsAppConfig) {
+      const existingWa = await prisma.whatsAppConfig.findUnique({
+        where: { clientId: id },
+      });
+
+      const encryptedToken = whatsAppConfig.accessToken
+        ? encrypt(whatsAppConfig.accessToken)
+        : existingWa?.accessToken || "";
+
+      let encryptedSecret = existingWa?.webhookSecret;
+      if (whatsAppConfig.webhookSecret) {
+        encryptedSecret = encrypt(whatsAppConfig.webhookSecret);
+      } else if (!encryptedSecret) {
+        encryptedSecret = encrypt(crypto.randomBytes(32).toString("hex"));
+      }
+
+      await prisma.whatsAppConfig.upsert({
+        where: { clientId: id },
+        create: {
+          clientId: id,
+          phoneNumberId: whatsAppConfig.phoneNumberId || "",
+          wabaId: whatsAppConfig.wabaId || "",
+          accessToken: encryptedToken,
+          webhookSecret: encryptedSecret,
+          displayPhone: whatsAppConfig.displayPhone || "",
+          greetingTemplate: whatsAppConfig.greetingTemplate || undefined,
+        },
+        update: {
+          phoneNumberId: whatsAppConfig.phoneNumberId || "",
+          wabaId: whatsAppConfig.wabaId || "",
+          ...(whatsAppConfig.accessToken ? { accessToken: encryptedToken } : {}),
+          webhookSecret: encryptedSecret,
+          displayPhone: whatsAppConfig.displayPhone || "",
+          ...(whatsAppConfig.greetingTemplate ? { greetingTemplate: whatsAppConfig.greetingTemplate } : {}),
+        },
+      });
+    }
 
     // Invalidate caches
     edgeCache.delete("admin:clients");

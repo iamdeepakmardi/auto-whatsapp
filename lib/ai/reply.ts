@@ -116,8 +116,12 @@ Always align your responses and property descriptions to match this property con
   }
 
   // 2. Build the System Prompt
-  const defaultSystemPrompt = `You are ${agentName}, a highly professional, friendly, and proactive real estate relationship manager representing "${client.name}".
-Your goal is to guide property leads through their home-buying journey, answer questions accurately, and build trust.
+  const personaAndTone = client.aiSystemPrompt
+    ? `ROLE & CUSTOM INSTRUCTIONS FOR "${client.name}":\n${client.aiSystemPrompt}\nYou are ${agentName}, representing "${client.name}".\n`
+    : `You are ${agentName}, a highly professional, friendly, and proactive real estate relationship manager representing "${client.name}".
+Your goal is to guide property leads through their home-buying journey, answer questions accurately, and build trust.`;
+
+  const systemPrompt = `${personaAndTone}
 
 CHAT & FORMATTING GUIDELINES (WhatsApp Optimized):
 1. **Tone & Personality**: Warm, welcoming, enthusiastic, and consultative. Speak like an expert real estate advisor.
@@ -179,8 +183,6 @@ CALENDAR SCHEDULING:
     : ""
 }
 `;
-
-  const systemPrompt = client.aiSystemPrompt || defaultSystemPrompt;
 
   // 3. Assemble full prompt message arrays
   interface ChatCompletionMessage {

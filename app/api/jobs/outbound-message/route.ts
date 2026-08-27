@@ -2,11 +2,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendWhatsAppMessage } from "@/lib/whatsapp/client";
 import { prisma } from "@/lib/db";
-import { OutboundMessagePayload } from "@/lib/queues/qstash";
+import { OutboundMessagePayload, verifyJobAuth } from "@/lib/queues/qstash";
 
 export async function POST(request: NextRequest) {
   try {
-    const payload = (await request.json()) as OutboundMessagePayload;
+    const rawBody = await request.text();
+    const isAuthorized = await verifyJobAuth(request, rawBody);
+
+    if (!isAuthorized) {
+      console.warn("⚠️ Unauthorized attempt to trigger /api/jobs/outbound-message");
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const payload = JSON.parse(rawBody) as OutboundMessagePayload;
     const {
       clientId,
       phone,

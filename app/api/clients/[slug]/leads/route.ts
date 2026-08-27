@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { checkLeadQuota } from "@/lib/quotas";
 import { LeadStatus, ConversationStatus, Prisma } from "@prisma/client";
 import { verifySession } from "@/lib/auth";
+import { normalizePhoneNumber } from "@/lib/phone";
 
 // GET: Fetch paginated leads for client
 export async function GET(
@@ -107,8 +108,14 @@ export async function POST(
       );
     }
 
-    // Normalize phone to E.164 (remove non-digits but keep starting + if any)
-    const normalizedPhone = "+" + phone.replace(/\D/g, "");
+    // Normalize phone to E.164
+    const normalizedPhone = normalizePhoneNumber(phone);
+    if (normalizedPhone.length < 8) {
+      return NextResponse.json(
+        { error: "Invalid phone number format" },
+        { status: 400 },
+      );
+    }
 
     // Check if phone already exists for this client
     const existing = await prisma.lead.findUnique({

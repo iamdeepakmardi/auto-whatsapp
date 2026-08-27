@@ -1,7 +1,7 @@
 // app/api/jobs/ai-reply/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { queueOutboundMessage, AIReplyPayload } from "@/lib/queues/qstash";
+import { queueOutboundMessage, AIReplyPayload, verifyJobAuth } from "@/lib/queues/qstash";
 import { sendWhatsAppMessage } from "@/lib/whatsapp/client";
 import { retrieveRelevantContext } from "@/lib/ai/retrieval";
 import { generateAIReply } from "@/lib/ai/reply";
@@ -526,7 +526,15 @@ export async function processAIReply(payload: AIReplyPayload): Promise<{
 
 export async function POST(request: NextRequest) {
   try {
-    const payload = (await request.json()) as AIReplyPayload;
+    const rawBody = await request.text();
+    const isAuthorized = await verifyJobAuth(request, rawBody);
+
+    if (!isAuthorized) {
+      console.warn("⚠️ Unauthorized attempt to trigger /api/jobs/ai-reply");
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const payload = JSON.parse(rawBody) as AIReplyPayload;
     const result = await processAIReply(payload);
     return NextResponse.json(result, { status: result.error ? 500 : 200 });
   } catch (err) {

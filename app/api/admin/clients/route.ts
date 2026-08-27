@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import * as bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
 import { edgeCache, cachedJsonResponse } from "@/lib/cache";
+import { encrypt } from "@/lib/crypto";
+import crypto from "crypto";
 
 // GET: List all clients with user/lead counts
 export async function GET(request: NextRequest) {
@@ -136,13 +138,14 @@ export async function POST(request: NextRequest) {
       });
 
       // Default mock configs to get WhatsApp/Sheets settings structured for editing
+      const initialSecret = crypto.randomBytes(32).toString("hex");
       await tx.whatsAppConfig.create({
         data: {
           clientId: client.id,
           phoneNumberId: "",
           wabaId: "",
           accessToken: "",
-          webhookSecret: Math.random().toString(36).substring(2, 15),
+          webhookSecret: encrypt(initialSecret),
           displayPhone: "",
         },
       });

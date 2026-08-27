@@ -337,14 +337,12 @@ export async function getAvailableSlots(
     const accessToken = await getValidAccessToken(clientId);
     const tz = config.timezone || "Asia/Kolkata";
 
-    // 1. Fetch events for the target date
-    const startOfDay = new Date(date);
-    startOfDay.setUTCHours(0, 0, 0, 0);
-    const endOfDay = new Date(date);
-    endOfDay.setUTCHours(23, 59, 59, 999);
+    // 1. Fetch events for the target date with a +/- 24h buffer to prevent any timezone clipping
+    const queryTimeMin = new Date(date.getTime() - 24 * 60 * 60 * 1000);
+    const queryTimeMax = new Date(date.getTime() + 48 * 60 * 60 * 1000);
 
     const calendarId = encodeURIComponent(config.calendarId);
-    const queryUrl = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events?timeMin=${startOfDay.toISOString()}&timeMax=${endOfDay.toISOString()}&singleEvents=true&orderBy=startTime`;
+    const queryUrl = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events?timeMin=${queryTimeMin.toISOString()}&timeMax=${queryTimeMax.toISOString()}&singleEvents=true&orderBy=startTime`;
 
     const response = await fetch(queryUrl, {
       headers: {
@@ -370,22 +368,50 @@ export async function getAvailableSlots(
       day: "2-digit",
     });
     const parts = formatter.formatToParts(date);
-    const year = parts.find((p) => p.type === "year")?.value;
-    const month = parts.find((p) => p.type === "month")?.value;
-    const day = parts.find((p) => p.type === "day")?.value;
+    const yearVal = parts.find((p) => p.type === "year")?.value;
+    const monthVal = parts.find((p) => p.type === "month")?.value;
+    const dayVal = parts.find((p) => p.type === "day")?.value;
 
-    if (!year || !month || !day) {
+    if (!yearVal || !monthVal || !dayVal) {
       return [];
     }
 
-    // Helper to get local slot hour/minute converted to UTC Date
-    const getUTCOffsetDate = (hour: number, minute: number) => {
-      const dateString = `${year}-${month}-${day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
-      const localDate = new Date(dateString);
-      const tzString = localDate.toLocaleString("en-US", { timeZone: tz });
-      const tzDate = new Date(tzString);
-      const diff = localDate.getTime() - tzDate.getTime();
-      return new Date(localDate.getTime() + diff);
+    const yearNum = parseInt(yearVal, 10);
+    const monthNum = parseInt(monthVal, 10);
+    const dayNum = parseInt(dayVal, 10);
+
+    // Helper to get local slot hour/minute converted to UTC Date reliably without fragile string parsing
+    const getUTCOffsetDate = (hour: number, minute: number): Date => {
+      const utcCandidate = new Date(Date.UTC(yearNum, monthNum - 1, dayNum, hour, minute));
+      const partFormatter = new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        second: "numeric",
+        hour12: false,
+      });
+      const localParts = partFormatter.formatToParts(utcCandidate);
+      const map: Record<string, string> = {};
+      localParts.forEach(({ type, value }) => {
+        map[type] = value;
+      });
+      let h = parseInt(map.hour || "0", 10);
+      if (h === 24) h = 0;
+      const localAsUtc = new Date(
+        Date.UTC(
+          parseInt(map.year || "0", 10),
+          parseInt(map.month || "1", 10) - 1,
+          parseInt(map.day || "1", 10),
+          h,
+          parseInt(map.minute || "0", 10),
+          parseInt(map.second || "0", 10),
+        ),
+      );
+      const offset = localAsUtc.getTime() - utcCandidate.getTime();
+      return new Date(utcCandidate.getTime() - offset);
     };
 
     // 3. Generate candidate slots

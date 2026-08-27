@@ -126,6 +126,12 @@ export async function middleware(request: NextRequest) {
 
   if (clientSlugInUrl) {
     if (token.role !== "SUPER_ADMIN" && token.clientSlug !== clientSlugInUrl) {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json(
+          { error: "Forbidden: Access denied to this client workspace" },
+          { status: 403 },
+        );
+      }
       if (token.clientSlug) {
         return NextResponse.redirect(
           new URL(`/dashboard/${token.clientSlug}`, request.url)

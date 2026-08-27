@@ -11,7 +11,7 @@ const HANDOFF_KEYWORDS = [
   "speak to person",
   "call me",
   "phone call",
-  "urgent",
+  "urgent call",
   "no ai",
   "stop bot",
   "are you a bot",
@@ -22,9 +22,14 @@ const HANDOFF_KEYWORDS = [
   "human representative",
   "speak with someone",
   "talk to someone",
-  "representative",
-  "manager",
-  "executive",
+  "talk to manager",
+  "speak to manager",
+  "connect with manager",
+  "talk to executive",
+  "speak to executive",
+  "connect with executive",
+  "human support",
+  "customer care executive",
 ];
 
 /**
@@ -34,7 +39,14 @@ const HANDOFF_KEYWORDS = [
 export function detectHandoffIntent(messageText: string): boolean {
   const text = messageText.toLowerCase().trim();
 
-  // 1. Simple Keyword Check
+  // 1. Natural phrasing regex (handles "speak to an agent", "talk with the manager", etc.)
+  const handoffPattern = /(?:speak|talk|connect)\s+(?:to|with)\s+(?:an?\s+|the\s+)?(?:agent|human|representative|person|manager|executive)/i;
+  if (handoffPattern.test(text)) {
+    console.log(`⚠️ Handoff trigger detected by phrase pattern match`);
+    return true;
+  }
+
+  // 2. Keyword check for direct expressions
   for (const keyword of HANDOFF_KEYWORDS) {
     if (text.includes(keyword)) {
       console.log(`⚠️ Handoff trigger detected by keyword match: "${keyword}"`);

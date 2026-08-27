@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { checkLeadQuota } from "@/lib/quotas";
 import { LeadStatus, ConversationStatus } from "@prisma/client";
 import { verifySession } from "@/lib/auth";
+import { normalizePhoneNumber } from "@/lib/phone";
 
 export async function POST(
   request: NextRequest,
@@ -60,8 +61,8 @@ export async function POST(
           }
 
           // Normalize phone to E.164
-          const normalizedPhone = "+" + row.phone.toString().replace(/\D/g, "");
-          if (normalizedPhone.length < 7) {
+          const normalizedPhone = normalizePhoneNumber(row.phone);
+          if (normalizedPhone.length < 8) {
             skipped++;
             continue;
           }
@@ -143,6 +144,6 @@ export async function POST(
     });
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
-    return NextResponse.json({ error: err.message }, { status: 550 });
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
