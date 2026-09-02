@@ -338,31 +338,29 @@ export default function LandingPage() {
                   alt="Heirview"
                   className="h-4 w-4 object-contain"
                 />
-                <span>Real Estate AI CRM</span>
+                <span>⚡ Autonomous AI Voice Agent & WhatsApp Radar v2.5</span>
                 <span className="text-slate-300">•</span>
                 <span className="text-sky-600 font-bold">
-                  Official Meta Cloud API
+                  Official Meta Cloud API & AI Voice Notes
                 </span>
               </div>
 
               {/* High-Impact Headline */}
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
-                Never Lose a Property Lead to{" "}
+                Convert 5x More WhatsApp Leads With{" "}
                 <span className="bg-linear-to-r from-sky-600 via-blue-600 to-indigo-600 bg-clip-text text-transparent">
-                  Slow Response Times.
+                  Autonomous AI Voice & Radar Brokers.
                 </span>
               </h1>
 
               {/* Concrete Sub-Headline */}
               <p className="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
-                Autonomous 24/7 AI sales assistant on WhatsApp engineered for
-                real estate developers & brokerages. Answers complex pricing &
-                floor plan questions in{" "}
+                Autonomous 24/7 AI sales assistant on WhatsApp engineered with
+                instant voice notes, $199/mo Pro Tier telemetry, and verified RAG
+                that schedules site tours and qualifies leads in{" "}
                 <strong className="text-slate-900 font-bold">
-                  &lt; 3 seconds
-                </strong>{" "}
-                with verified RAG, schedules Google Calendar site tours, and
-                transfers to human brokers with 1 click.
+                  &lt; 1 second with instant broker alerts
+                </strong>.
               </p>
 
               {/* Action Buttons */}
@@ -372,7 +370,7 @@ export default function LandingPage() {
                   id="hero-primary-cta"
                   className="px-6 py-3.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold rounded-xl transition-all shadow-md hover:shadow-lg hover:shadow-sky-600/20 flex items-center justify-center gap-2 group"
                 >
-                  Contact Sales
+                  Get Started in 60s
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </a>
                 <a

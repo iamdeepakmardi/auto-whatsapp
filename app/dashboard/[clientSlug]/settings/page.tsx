@@ -867,7 +867,7 @@ export default function SettingsPage() {
       {/* ========================================================================= */}
       {activeTab === "integrations" && (
         <div className="space-y-6">
-          {/* 1. Meta WhatsApp Cloud API Card */}
+          {/* 1. WhatsApp Messaging Configuration Card (Kapso & Meta) */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3">
@@ -875,11 +875,16 @@ export default function SettingsPage() {
                   <Phone className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Meta WhatsApp Cloud API Configuration
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-slate-900">
+                      WhatsApp Messaging Configuration
+                    </h2>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Kapso & Meta Compatible
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500">
-                    Connect your verified Meta developer account to send & receive WhatsApp messages.
+                    Connect via <strong>Kapso (Recommended — no developer review hurdles)</strong> or Meta WhatsApp Cloud API.
                   </p>
                 </div>
               </div>
@@ -892,7 +897,7 @@ export default function SettingsPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 1048291048190"
+                  placeholder="e.g. Kapso Phone ID or Meta Phone Number ID"
                   value={phoneId}
                   onChange={(e) => setPhoneId(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
@@ -905,7 +910,7 @@ export default function SettingsPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 109283019283"
+                  placeholder="e.g. Kapso WABA ID or Meta WABA ID"
                   value={wabaId}
                   onChange={(e) => setWabaId(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
@@ -927,11 +932,11 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Meta Permanent Access Token
+                  API Key / Access Token
                 </label>
                 <input
                   type="password"
-                  placeholder="Paste new System User Token (leave blank to keep current)"
+                  placeholder="Paste Kapso Project API Key (or Meta Permanent Token)"
                   value={metaToken}
                   onChange={(e) => setMetaToken(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
@@ -954,9 +959,14 @@ export default function SettingsPage() {
 
             {/* Webhook Endpoint Box */}
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-              <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                Meta Webhook Settings
-              </h3>
+              <div>
+                <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  Webhook Settings (Kapso & Meta)
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  In Kapso, create a Webhook for your Phone Number with <strong>Kind: &quot;meta&quot; (Raw)</strong> or standard Kapso format, and paste these values:
+                </p>
+              </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200">

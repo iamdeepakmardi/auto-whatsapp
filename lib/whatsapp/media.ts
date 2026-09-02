@@ -1,42 +1,50 @@
 // lib/whatsapp/media.ts
 import { getAIGatewayEndpoint, getAIGatewayHeaders } from "@/lib/ai/gateway";
 import { uploadMediaFile } from "@/lib/storage";
+import { getWhatsAppBaseUrl } from "./client";
 
 /**
- * Retrieves the direct download URL for a Meta media ID and downloads its binary buffer.
+ * Retrieves the direct download URL for a WhatsApp media ID and downloads its binary buffer.
+ * Compatible with both Kapso and Meta Cloud API.
  */
 export async function downloadMetaMedia(
   mediaId: string,
   accessToken: string,
 ): Promise<{ buffer: Buffer; mimeType: string }> {
-  // 1. Get direct media download URL from Meta
-  const metaMediaUrl = `https://graph.facebook.com/v18.0/${mediaId}`;
-  const infoRes = await fetch(metaMediaUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+  // 1. Get direct media download URL from WhatsApp provider
+  const baseUrl = getWhatsAppBaseUrl();
+  const mediaEndpoint = `${baseUrl}/${mediaId}`;
+  const authHeaders: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    "X-API-Key": accessToken,
+  };
+
+  const infoRes = await fetch(mediaEndpoint, {
+    headers: authHeaders,
   });
 
   if (!infoRes.ok) {
     throw new Error(
-      `Failed to retrieve media URL from Meta: ${infoRes.statusText}`,
+      `Failed to retrieve media URL from WhatsApp provider: ${infoRes.statusText}`,
     );
   }
 
   const infoData = await infoRes.json();
-  const directUrl = infoData.url;
+  const directUrl = infoData.url || infoData.download_url;
   const mimeType = infoData.mime_type || "application/octet-stream";
 
   if (!directUrl) {
-    throw new Error("No download URL returned from Meta Graph API");
+    throw new Error("No download URL returned from WhatsApp provider API");
   }
 
   // 2. Fetch media binary with auth header
   const fileRes = await fetch(directUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: authHeaders,
   });
 
   if (!fileRes.ok) {
     throw new Error(
-      `Failed to download media binary from Meta: ${fileRes.statusText}`,
+      `Failed to download media binary from WhatsApp provider: ${fileRes.statusText}`,
     );
   }
 

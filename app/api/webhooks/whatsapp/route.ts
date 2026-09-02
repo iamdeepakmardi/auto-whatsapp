@@ -31,6 +31,16 @@ function timingSafeEqualStr(a: string, b: string): boolean {
 }
 
 /**
+ * Compares incoming signature with expected HMAC hex, supporting both raw hex and "sha256=" prefix.
+ */
+function matchesHmacSignature(providedSig: string, expectedHex: string): boolean {
+  const cleanProvided = providedSig.startsWith("sha256=")
+    ? providedSig.slice(7)
+    : providedSig;
+  return timingSafeEqualStr(cleanProvided.toLowerCase(), expectedHex.toLowerCase());
+}
+
+/**
  * Compute HMAC-SHA256 using the Web Crypto API (Cloudflare-edge safe).
  */
 async function computeHmacSha256(secret: string, body: string): Promise<string> {
@@ -48,7 +58,7 @@ async function computeHmacSha256(secret: string, body: string): Promise<string> 
     .join("");
 }
 
-// GET: Verification for Meta Webhook setup
+// GET: Verification for Meta & Kapso Webhook setup
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("hub.mode");
@@ -78,13 +88,18 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // If no hub.mode/token (e.g. Kapso ping or general healthcheck), return 200 OK
+  if (!mode && !token) {
+    return new Response("WhatsApp webhook endpoint active", { status: 200 });
+  }
+
   console.warn(
     "❌ Webhook verification failed. Invalid subscribe mode or verify token.",
   );
   return new Response("Forbidden", { status: 403 });
 }
 
-// POST: Handles incoming WhatsApp messages from Meta
+// POST: Handles incoming WhatsApp messages from Kapso & Meta
 export async function POST(request: NextRequest) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "webhook-client";
@@ -94,11 +109,16 @@ export async function POST(request: NextRequest) {
     }
 
     const rawBody = await request.text();
-    const signature = request.headers.get("x-hub-signature-256");
+    const metaSignature = request.headers.get("x-hub-signature-256");
+    const kapsoSignature =
+      request.headers.get("x-webhook-signature") ||
+      request.headers.get("X-Webhook-Signature");
+
+    const signature = metaSignature || kapsoSignature;
 
     if (!signature) {
       console.warn(
-        "⚠️ Missing x-hub-signature-256 header. Request unauthenticated.",
+        "⚠️ Missing x-hub-signature-256 or x-webhook-signature header. Request unauthenticated.",
       );
       return new Response("Unauthorized", { status: 401 });
     }
@@ -106,8 +126,12 @@ export async function POST(request: NextRequest) {
     const payload = JSON.parse(rawBody);
 
     // Get metadata phone number id to resolve target tenant client
+    // Supports both Meta raw payload and Kapso forwarded formats
     const value = payload?.entry?.[0]?.changes?.[0]?.value;
-    const phoneNumberId = value?.metadata?.phone_number_id;
+    const phoneNumberId =
+      value?.metadata?.phone_number_id ||
+      payload?.phone_number_id ||
+      payload?.conversation?.phone_number_id;
 
     if (!phoneNumberId) {
       // Not a message event we parse, return 200 to acknowledge receipt
@@ -128,7 +152,7 @@ export async function POST(request: NextRequest) {
       console.warn(
         `⚠️ Received message for unconfigured or inactive WhatsApp number: ${phoneNumberId}`,
       );
-      return NextResponse.json({ ok: true }); // Acknowledge Meta to prevent webhook retries
+      return NextResponse.json({ ok: true }); // Acknowledge to prevent webhook retries
     }
 
     // Decrypt the webhook secret
@@ -136,30 +160,33 @@ export async function POST(request: NextRequest) {
 
     // Primary check: Verify HMAC-SHA256 against the client's webhook secret
     const expectedHex = await computeHmacSha256(decryptedWebhookSecret, rawBody);
-    const expectedSignature = `sha256=${expectedHex}`;
+    let isSignatureValid = matchesHmacSignature(signature, expectedHex);
 
-    const isClientSecretValid = timingSafeEqualStr(signature, expectedSignature);
+    if (!isSignatureValid) {
+      // Secondary check: Global Kapso Webhook Secret (if configured in env)
+      const kapsoWebhookSecret = process.env.KAPSO_WEBHOOK_SECRET;
+      if (kapsoWebhookSecret) {
+        const kapsoHex = await computeHmacSha256(kapsoWebhookSecret, rawBody);
+        isSignatureValid = matchesHmacSignature(signature, kapsoHex);
+      }
+    }
 
-    if (!isClientSecretValid) {
+    if (!isSignatureValid) {
       // Fallback: Verify against the global Meta App Secret (if configured)
       const metaAppSecret = process.env.META_APP_SECRET;
-      let metaSecretValid = false;
-
       if (metaAppSecret) {
         const metaHex = await computeHmacSha256(metaAppSecret, rawBody);
-        metaSecretValid = timingSafeEqualStr(signature, `sha256=${metaHex}`);
+        isSignatureValid = matchesHmacSignature(signature, metaHex);
       }
+    }
 
-      if (metaSecretValid) {
-        console.log("✅ Webhook signature verified using META_APP_SECRET.");
-      } else {
-        console.warn(
-          `⚠️ Webhook signature validation failed for phoneNumberId ${phoneNumberId}. Rejecting request.`,
-        );
-        // Return 200 to prevent Meta from retrying with bad signatures,
-        // but do NOT process the payload.
-        return NextResponse.json({ ok: true });
-      }
+    if (!isSignatureValid) {
+      console.warn(
+        `⚠️ Webhook signature validation failed for phoneNumberId ${phoneNumberId}. Rejecting request.`,
+      );
+      // Return 200 to prevent provider from indefinitely retrying with bad signatures,
+      // but do NOT process the unverified payload.
+      return NextResponse.json({ ok: true });
     }
 
     // Handle Meta delivery/read status updates and persist them to Message records

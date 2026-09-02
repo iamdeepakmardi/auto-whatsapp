@@ -30,7 +30,22 @@ export interface PreloadedClientData {
 }
 
 /**
- * Sends a WhatsApp message via Meta Cloud API using the client's WhatsApp config.
+ * Resolves the base URL for WhatsApp messaging API.
+ * Supports Kapso (default/recommended) and direct Meta Cloud API.
+ */
+export function getWhatsAppBaseUrl(): string {
+  if (process.env.WHATSAPP_API_BASE_URL) {
+    return process.env.WHATSAPP_API_BASE_URL.replace(/\/+$/, "");
+  }
+  const provider = (process.env.WHATSAPP_PROVIDER || "kapso").toLowerCase();
+  if (provider === "meta") {
+    return "https://graph.facebook.com/v18.0";
+  }
+  return "https://api.kapso.ai/meta/whatsapp/v24.0";
+}
+
+/**
+ * Sends a WhatsApp message via Kapso or Meta Cloud API using the client's WhatsApp config.
  */
 export async function sendWhatsAppMessage(
   clientId: string,
@@ -85,7 +100,13 @@ export async function sendWhatsAppMessage(
       `📱 Sending WhatsApp to ${normalizedPhone} for client ${client.name} (media: ${mediaType || "none"}, buttons: ${buttons?.length || 0})...`,
     );
 
-    const url = `https://graph.facebook.com/v18.0/${config.phoneNumberId}/messages`;
+    const baseUrl = getWhatsAppBaseUrl();
+    const url = `${baseUrl}/${config.phoneNumberId}/messages`;
+    const requestHeaders: Record<string, string> = {
+      Authorization: `Bearer ${decryptedAccessToken}`,
+      "X-API-Key": decryptedAccessToken,
+      "Content-Type": "application/json",
+    };
 
     let bodyPayload: Record<string, unknown>;
 
@@ -102,16 +123,13 @@ export async function sendWhatsAppMessage(
 
       const trimmedText = messageText?.trim() || "";
 
-      // Meta interactive messages strictly enforce a max body length of 1024 characters.
+      // Meta & Kapso interactive messages strictly enforce a max body length of 1024 characters.
       // If the message is longer, send the full body as a standard text message first,
       // followed by the interactive buttons with a short prompt.
       if (trimmedText.length > 1024) {
         const textRes = await fetch(url, {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${decryptedAccessToken}`,
-            "Content-Type": "application/json",
-          },
+          headers: requestHeaders,
           body: JSON.stringify({
             messaging_product: "whatsapp",
             recipient_type: "individual",
@@ -196,10 +214,7 @@ export async function sendWhatsAppMessage(
 
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${decryptedAccessToken}`,
-        "Content-Type": "application/json",
-      },
+      headers: requestHeaders,
       body: JSON.stringify(bodyPayload),
     });
 
@@ -207,18 +222,21 @@ export async function sendWhatsAppMessage(
 
     if (!response.ok) {
       console.error(
-        `[WhatsApp API Error] Meta responded with status ${response.status}:`,
+        `[WhatsApp API Error] Provider responded with status ${response.status}:`,
         JSON.stringify(data),
       );
-      throw new Error(
-        data.error?.message || "Failed to send WhatsApp message via Meta",
-      );
+      const errMsg =
+        data.error?.message ||
+        data.message ||
+        (typeof data.error === "string" ? data.error : null) ||
+        "Failed to send WhatsApp message";
+      throw new Error(typeof errMsg === "string" ? errMsg : JSON.stringify(errMsg));
     }
 
     const metaRes = data as MetaSendMessageResponse;
     const messageId = metaRes.messages?.[0]?.id || null;
     console.log(
-      `✅ WhatsApp successfully delivered via Meta. Msg ID: ${messageId}`,
+      `✅ WhatsApp successfully delivered. Msg ID: ${messageId}`,
     );
     return messageId;
   } catch (error) {

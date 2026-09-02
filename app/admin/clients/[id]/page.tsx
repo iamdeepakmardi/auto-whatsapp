@@ -692,13 +692,13 @@ export default function ClientConfigurePage() {
           {/* WhatsApp Config */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2.5">
-              WhatsApp Business Integration (Meta)
+              WhatsApp Business Integration (Kapso & Meta)
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                  Meta Phone Number ID
+                  Phone Number ID (Kapso / Meta)
                 </label>
                 <input
                   type="text"
@@ -709,13 +709,13 @@ export default function ClientConfigurePage() {
                       phoneNumberId: e.target.value,
                     })
                   }
-                  placeholder="e.g. 104576395248175"
+                  placeholder="e.g. Kapso Phone ID or Meta Phone Number ID"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                  WhatsApp Business Account ID
+                  WhatsApp Business Account ID (WABA)
                 </label>
                 <input
                   type="text"
@@ -723,7 +723,7 @@ export default function ClientConfigurePage() {
                   onChange={(e) =>
                     setWhatsappData({ ...whatsappData, wabaId: e.target.value })
                   }
-                  placeholder="e.g. 293847501928475"
+                  placeholder="e.g. Kapso WABA ID or Meta WABA ID"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
@@ -749,7 +749,7 @@ export default function ClientConfigurePage() {
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Permanent Access Token
+                API Key / Access Token
               </label>
               <input
                 type="password"
@@ -760,7 +760,7 @@ export default function ClientConfigurePage() {
                     accessToken: e.target.value,
                   })
                 }
-                placeholder="Paste Access Token from Meta Developer dashboard"
+                placeholder="Paste Kapso Project API Key or Meta Permanent Token"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
               />
             </div>
