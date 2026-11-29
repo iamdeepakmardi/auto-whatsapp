@@ -338,7 +338,7 @@ export default function LandingPage() {
                   alt="Heirview"
                   className="h-4 w-4 object-contain"
                 />
-                <span>⚡ Autonomous AI Voice Agent & WhatsApp Radar v2.5</span>
+                <span>⚡ Autonomous AI Voice Agent & WhatsApp Radar v5.0</span>
                 <span className="text-slate-300">•</span>
                 <span className="text-sky-600 font-bold">
                   Official Meta Cloud API & AI Voice Notes
@@ -356,11 +356,12 @@ export default function LandingPage() {
               {/* Concrete Sub-Headline */}
               <p className="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
                 Autonomous 24/7 AI sales assistant on WhatsApp engineered with
-                instant voice notes, $199/mo Pro Tier telemetry, and verified RAG
-                that schedules site tours and qualifies leads in{" "}
+                instant voice notes, $199/mo Pro Tier telemetry, and verified
+                RAG that schedules site tours and qualifies leads in{" "}
                 <strong className="text-slate-900 font-bold">
                   &lt; 1 second with instant broker alerts
-                </strong>.
+                </strong>
+                .
               </p>
 
               {/* Action Buttons */}
